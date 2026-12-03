@@ -161,6 +161,9 @@ only way to do so, and only the classes on `TENANCY_BYPASS_ALLOWED` in
 | --- | --- |
 | `UserOrganizations` | a person's active memberships, for the switcher and the landing choice |
 | `InvitationCodes` | an invitation found by code, or the invitee's pending invitations, before an organization is chosen; the daily cleanup |
+| `FileRetention` | the daily stored-file cleanup; each file is then handled inside its own organization |
+| `OrganizationDirectory` | the platform console's organization list: names, statuses and counts only |
+| `StaffSupportGrants` | a platform staff member's own support grants, across organizations |
 | `DemoUserSeeder` | console seeding of the demo organizations |
 | `Database\Factories\Concerns` | test factories |
 
@@ -481,6 +484,46 @@ Roles and permissions use `spatie/laravel-permission` with its teams feature (RO
 ### Deferred
 
 Branch, course and batch scopes, assignment start and end dates, and permission locks (ROL-04, ROL-05, ROL-11) are not built yet: every role applies to the whole organization.
+
+## Platform staff and support access
+
+Platform staff run the platform, not any one organization (ORG-01, ORG-08, ROL-12, PRV-16, ACC-02). Requirements: `openspec/specs/platform-administration/spec.md` and `openspec/specs/support-access/spec.md`.
+
+### Authority
+
+- `users.platform_role` holds `administrator`, `support` or nothing (`App\Enums\PlatformRole`). It is not an organization role: no spatie role or permission grants it, and it is never mass-assignable. Only an operator changes it, with `herd php artisan lms:platform-staff {mobile} {administrator|support}` or `--revoke`; each change is a platform audit entry (`platform.role_granted`, `platform.role_revoked`).
+- `/platform/...` (`routes/platform.php`) needs the role (`EnsurePlatformStaff` answers 404 to everyone else) and confirmed two-factor authentication (`EnsurePlatformTwoFactor` sends staff without it to the security page). Creating an organization, changing its status and requesting support also ask for the password again (`RequireRecentPassword`, which returns to the page the form was on).
+- Platform administrators create organizations and suspend, reactivate or archive them (`ChangeOrganizationStatus`, with the allowed moves in `OrganizationStatus::canMoveTo()`). The entry lands in that organization's own history with the administrator as actor. Platform support can only list organizations and request support access.
+- Staff land on `/platform` after sign-in. Staff should not hold organization memberships in production; a membership would let them into the organization as an ordinary member, outside any grant.
+
+### Support grant lifecycle
+
+A `SupportGrant` belongs to the organization it opens, and its state comes from its stored status and times (`SupportGrant::state()`):
+
+```
+pending --approve--> active --ends_at passes--> expired
+   |                   |
+   |                   +--owner ends, requester gives up,
+   |                   |  organization stops being active--> ended
+   +--deny--> denied
+   +--requester cancels, organization stops being active--> cancelled
+   +--24 h without an answer--> lapsed
+```
+
+- `RequestSupportGrant`: staff only, the organization must be active, a reason and 1 to 24 hours, one open grant per person and organization. The organization's active owners are sent `SupportAccessRequested` (SMS, and mail when they have an email) after the commit.
+- `ApproveSupportGrant`, `DenySupportGrant`, `EndSupportGrant`: owners only, from Settings → Support access, never on their own request. The clock starts at approval.
+- `CancelSupportGrant`: the requester, from `/platform/support`.
+- Actions cannot read the current organization, so every grant read and write goes through `App\Support\Platform\SupportGrants`, which takes the organization as an argument.
+
+### Admission
+
+`ResolveOrganization` admits a person without a membership only through `SupportVisit`:
+
+1. platform staff, with an active grant of their own for that organization, else 404 as for any outsider;
+2. the organization is active, else the "not available" page;
+3. two-factor is confirmed, else the security page.
+
+It then sets the current organization without remembering it for the person, and `Access` gives them `Permission::supportViewSet()` (view users, the permission matrix and the audit history) and nothing else. Any request other than GET or HEAD is refused with 403 and recorded as `support.change_refused`, a security event. Every page opened is recorded as `support.page_viewed` with the method, route and path. Every entry written during the visit carries `support_grant_id`, and the audit history shows the grant and its reason. The shared `supportVisit` prop drives the banner above every page.
 
 ## Tests
 

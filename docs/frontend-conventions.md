@@ -5,7 +5,7 @@ Stack: Inertia 3, React 19, TypeScript, Tailwind 4, shadcn/ui (`resources/js/com
 ## Adding a page
 
 1. Create `resources/js/pages/<area>/<name>.tsx` and render it with `Inertia::render('<area>/<name>')`.
-2. The layout is chosen by page name in `resources/js/app.tsx` (`auth/*`, `no-organization` and `organizations/unavailable` → auth layout, `settings/*`, `organizations/settings` and `organizations/periods/*` → app + settings layout, everything else → app layout). Do not set a layout component on the page; pass layout props only (`Page.layout = { breadcrumbs: [...] }`).
+2. The layout is chosen by page name in `resources/js/app.tsx` (`auth/*`, `no-organization` and `organizations/unavailable` → auth layout, `settings/*`, `organizations/settings`, `organizations/support-access` and `organizations/periods/*` → app + settings layout, everything else → app layout). Do not set a layout component on the page; pass layout props only (`Page.layout = { breadcrumbs: [...] }`).
 3. Start the page with `<Head title={t('...')} />` and one `<h1>` (see `pages/dashboard.tsx`).
 4. Link with Wayfinder route helpers (`@/routes/...`), never hard-coded URLs.
 5. Before pushing: `npm run check`, `npm run types:check`, `npm run build`.

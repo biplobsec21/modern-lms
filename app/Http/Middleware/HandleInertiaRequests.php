@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\Access;
+use App\Support\Access\SupportVisit;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Http\Request;
@@ -65,6 +66,9 @@ class HandleInertiaRequests extends Middleware
             // navigation and controls only; every action is authorized again
             // on the server (ROL-08).
             'permissions' => fn () => $user ? $this->permissions($request, $user) : [],
+            // Set while platform staff look in under a support grant (PRV-16):
+            // the persistent read-only banner reads it.
+            'supportVisit' => fn () => $this->supportVisit(),
             'organizations' => fn () => $user
                 ? app(UserOrganizations::class)->activeFor($user)->map(fn (Organization $organization) => $user->toUserOrganization($organization))->values()
                 : [],
@@ -91,6 +95,7 @@ class HandleInertiaRequests extends Middleware
      *     mobile_verified_at: string|null,
      *     must_change_password: bool,
      *     two_factor_enabled: bool,
+     *     platformRole: string|null,
      *     created_at: string|null,
      *     updated_at: string|null,
      * }
@@ -106,6 +111,7 @@ class HandleInertiaRequests extends Middleware
             'mobile_verified_at' => $user->mobile_verified_at?->toJSON(),
             'must_change_password' => (bool) $user->must_change_password,
             'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
+            'platformRole' => $user->platform_role?->value,
             'created_at' => $user->created_at?->toJSON(),
             'updated_at' => $user->updated_at?->toJSON(),
         ];
@@ -122,6 +128,27 @@ class HandleInertiaRequests extends Middleware
             fn (Permission $permission) => $permission->value,
             app(Access::class)->permissionsIn($user, $organization),
         );
+    }
+
+    /**
+     * @return array{grant: string, organizationName: string, timezone: string, endsAt: string|null, requester: string}|null
+     */
+    private function supportVisit(): ?array
+    {
+        $grant = app(SupportVisit::class)->grant();
+        $organization = app(CurrentOrganization::class)->getOrNull();
+
+        if ($grant === null || $organization === null) {
+            return null;
+        }
+
+        return [
+            'grant' => $grant->public_id,
+            'organizationName' => $organization->name,
+            'timezone' => $organization->timezone,
+            'endsAt' => $grant->ends_at?->toJSON(),
+            'requester' => $grant->requester->name,
+        ];
     }
 
     private function organization(Request $request, User $user): ?Organization

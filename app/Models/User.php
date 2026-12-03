@@ -6,6 +6,7 @@ use App\Concerns\HasOrganizations;
 use App\Concerns\HasPublicId;
 use App\Domain\Identity\InvalidMobileNumber;
 use App\Domain\Identity\MobileNumber;
+use App\Enums\PlatformRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -33,6 +34,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $password
  * @property bool $must_change_password
  * @property Carbon|null $first_signed_in_at
+ * @property PlatformRole|null $platform_role Set only by an operator command (ROL-12)
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -95,7 +97,30 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'first_signed_in_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'platform_role' => PlatformRole::class,
         ];
+    }
+
+    /**
+     * Whether the person holds any platform role (ROL-12).
+     */
+    public function isPlatformStaff(): bool
+    {
+        return $this->platform_role !== null;
+    }
+
+    public function isPlatformAdministrator(): bool
+    {
+        return $this->platform_role === PlatformRole::Administrator;
+    }
+
+    /**
+     * Whether a second factor is confirmed, as platform staff need (ACC-02).
+     * Passkeys alone do not count yet.
+     */
+    public function hasConfirmedTwoFactor(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
     /**

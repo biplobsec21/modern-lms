@@ -15,9 +15,9 @@ Laravel 13, PHP 8.4, Inertia 3 + React 19 + TypeScript, Tailwind 4, shadcn/ui, P
 
 ## Demo accounts
 
-- `DEMO_MODE=true` in `.env` plus `herd php artisan db:seed` (or `migrate:fresh --seed`) gives one user per user type in `/demo-training-center/`: mobiles `01300000001` (platform administrator) to `01300000008` (guardian), listed in `README.md` and `config/demo.php`. The training manager `01300000004` also belongs to `/demo-skills-institute/`, for checking switching and isolation.
+- `DEMO_MODE=true` in `.env` plus `herd php artisan db:seed` (or `migrate:fresh --seed`) gives one user per user type in `/demo-training-center/`: mobiles `01300000001` (platform administrator: platform role, no membership, needs two-factor) to `01300000008` (guardian), listed in `README.md` and `config/demo.php`. The training manager `01300000004` also belongs to `/demo-skills-institute/`, for checking switching and isolation.
 - Password is `DEMO_USER_PASSWORD`, the passcode accepted everywhere is `DEMO_OTP` (both in `.env`). Never put demo values in `.env.testing`; tests turn demo mode on with `config()`.
-- First owner of a real organization: `herd php artisan lms:create-admin`. Users cannot create organizations.
+- First owner of a real organization: `herd php artisan lms:create-admin`, or a platform administrator at `/platform/organizations`. Platform roles: `herd php artisan lms:platform-staff`. Users cannot create organizations.
 
 ## Commands
 

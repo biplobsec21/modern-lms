@@ -10,7 +10,6 @@ declare(strict_types=1);
  */
 
 use App\Enums\Permission;
-use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -18,76 +17,6 @@ use Illuminate\Support\Facades\Route;
 require_once __DIR__.'/Support.php';
 
 pest()->group('isolation');
-
-/**
- * Route parameter name => the value naming that record of the given side of
- * the fixture. Add an entry when a route introduces a new parameter.
- *
- * @return array<string, Closure(array<string, mixed>): string>
- */
-function routeParameterFixtures(): array
-{
-    return [
-        'organization' => fn (array $side): string => $side['organization']->slug,
-        'user' => fn (array $side): string => $side['member']->public_id,
-        'invitation' => fn (array $side): string => $side['invitation']->public_id,
-        'role' => fn (array $side): string => $side['role']->public_id,
-        'period' => fn (array $side): string => $side['period']->public_id,
-        'file' => fn (array $side): string => $side['file']->public_id,
-    ];
-}
-
-/**
- * Every organization route and method, with the parameters it needs.
- *
- * @param  array<string, Closure(array<string, mixed>): string>  $fixtures
- * @return list<array{name: string, method: string, route: RoutingRoute}>
- */
-function organizationRoutes(array $fixtures): array
-{
-    $routes = [];
-    $missing = [];
-
-    foreach (Route::getRoutes()->getRoutes() as $route) {
-        if (! str_starts_with($route->uri(), '{organization}')) {
-            continue;
-        }
-
-        $name = $route->getName() ?? $route->uri();
-
-        foreach ($route->parameterNames() as $parameter) {
-            if (! array_key_exists($parameter, $fixtures)) {
-                $missing[] = "Route [{$name}] has parameter {{$parameter}} with no entry in routeParameterFixtures().";
-            }
-        }
-
-        foreach (array_diff($route->methods(), ['HEAD']) as $method) {
-            $routes[] = ['name' => $name, 'method' => $method, 'route' => $route];
-        }
-    }
-
-    if ($missing !== []) {
-        throw new RuntimeException(implode("\n", array_unique($missing)));
-    }
-
-    return $routes;
-}
-
-/**
- * @param  array<string, mixed>  $organizationSide
- * @param  array<string, mixed>  $childSide
- */
-function routeUrl(RoutingRoute $route, array $organizationSide, array $childSide): string
-{
-    $fixtures = routeParameterFixtures();
-    $parameters = [];
-
-    foreach ($route->parameterNames() as $parameter) {
-        $parameters[$parameter] = $fixtures[$parameter]($parameter === 'organization' ? $organizationSide : $childSide);
-    }
-
-    return route($route->getName(), $parameters, absolute: false);
-}
 
 it('has a fixture for every parameter of every organization route', function () {
     expect(organizationRoutes(routeParameterFixtures()))->not->toBeEmpty();
@@ -145,6 +74,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
         DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
         $a['organization']->fresh()->logo_media_file_id,
+        DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -167,5 +97,6 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
         DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
         $a['organization']->fresh()->logo_media_file_id,
+        DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
 });

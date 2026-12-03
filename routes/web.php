@@ -26,5 +26,6 @@ Route::middleware(['auth'])->group(function () {
 
 require __DIR__.'/password-reset.php';
 require __DIR__.'/settings.php';
+require __DIR__.'/platform.php';
 // Last: /{organization}/... must not shadow any fixed path above.
 require __DIR__.'/organization.php';

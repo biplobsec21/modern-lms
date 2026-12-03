@@ -2,6 +2,7 @@ import type { TextDirection, Translations } from '@/lib/i18n';
 import type { Auth } from '@/types/auth';
 import type { UserOrganization } from '@/types/organizations';
 import type { PermissionKey } from '@/types/roles';
+import type { SupportVisit } from '@/types/support-visit';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -19,6 +20,8 @@ declare module '@inertiajs/core' {
             organizations: UserOrganization[];
             /** Permission keys held in the current organization. */
             permissions: PermissionKey[];
+            /** Set while platform staff look in under a support grant (PRV-16). */
+            supportVisit: SupportVisit | null;
             locale: string;
             direction: TextDirection;
             translations: Translations;

@@ -36,6 +36,10 @@ const TENANCY_BYPASS_ALLOWED = [
     'App\Support\Tenancy\InvitationCodes',
     // Daily cleanup of stored files; each file is then handled inside its own organization.
     'App\Support\Tenancy\FileRetention',
+    // The platform console's organization list: counts only, no data inside an organization (ROL-12).
+    'App\Support\Platform\OrganizationDirectory',
+    // A platform staff member's own support grants, across organizations (PRV-16).
+    'App\Support\Platform\StaffSupportGrants',
     // Seeds demo organizations from the console.
     'Database\Seeders\DemoUserSeeder',
     // Test factories write rows for whichever organization a test names.

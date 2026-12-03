@@ -20,6 +20,8 @@ enum AuditActionGroup: string
     case Account = 'account';
     case Security = 'security';
     case Audit = 'audit';
+    case Support = 'support';
+    case Platform = 'platform';
 
     /**
      * The English label, also the translation key.
@@ -38,6 +40,8 @@ enum AuditActionGroup: string
             self::Account => 'Account',
             self::Security => 'Security',
             self::Audit => 'Audit log',
+            self::Support => 'Support access',
+            self::Platform => 'Platform staff',
         };
     }
 

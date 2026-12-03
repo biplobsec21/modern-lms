@@ -10,6 +10,7 @@ use App\Models\Invitation;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\Role;
+use App\Models\SupportGrant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -40,6 +41,8 @@ final readonly class AuditSubject
             $model instanceof AcademicPeriod => new self('period', $model->public_id, $model->name),
             // The original name as uploaded, never the storage path.
             $model instanceof MediaFile => new self('file', $model->public_id, $model->original_name),
+            // Named by the requester, never by anything the organization stores.
+            $model instanceof SupportGrant => new self('support_grant', $model->public_id, $model->requester->name),
             default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
         };
     }

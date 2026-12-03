@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
@@ -167,6 +168,28 @@ final class MemberRoles
             ->where('organization_memberships.status', MembershipStatus::Active->value)
             ->lockForUpdate()
             ->count();
+    }
+
+    /**
+     * People who hold the owner role with an active membership: those who
+     * decide on support access (PRV-16).
+     *
+     * @return Collection<int, User>
+     */
+    public function activeOwners(Organization $organization): Collection
+    {
+        $ids = DB::table('model_has_roles')
+            ->join('organization_memberships', function (JoinClause $join): void {
+                $join->on('organization_memberships.user_id', '=', 'model_has_roles.model_id')
+                    ->on('organization_memberships.organization_id', '=', 'model_has_roles.organization_id');
+            })
+            ->where('model_has_roles.organization_id', $organization->id)
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->where('model_has_roles.role_id', $this->template(SystemRole::Owner)->id)
+            ->where('organization_memberships.status', MembershipStatus::Active->value)
+            ->pluck('model_has_roles.model_id');
+
+        return User::query()->whereIn('id', $ids)->orderBy('name')->get();
     }
 
     /**

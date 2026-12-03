@@ -9,18 +9,24 @@ use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\MediaFile;
 use App\Models\Organization;
+use App\Models\SupportGrant;
 use App\Models\User;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
  * Two organizations, A and B, each with an owner, an administrator, a member,
- * a branch, a pending invitation and a logo file, plus one person who belongs to both.
+ * a branch, a pending invitation, a logo file and a pending support request,
+ * plus one person who belongs to both and one platform support person who
+ * holds an active support grant for A only.
  * Names carry a random marker so a leak is easy to spot in page data.
  *
  * @return array{
  *     a: array{organization: Organization, owner: User, admin: User, member: User, branch: Branch, invitation: Invitation},
  *     b: array{organization: Organization, owner: User, admin: User, member: User, branch: Branch, invitation: Invitation},
  *     shared: User,
+ *     support: User,
  * }
  */
 function twoOrganizations(): array
@@ -61,6 +67,11 @@ function twoOrganizations(): array
                 'invited_by' => $people['owner']->id,
                 'invitee_id' => User::factory()->create(['name' => "{$label} Invitee {$marker}"])->id,
             ]),
+            // A pending request from platform staff (PRV-16).
+            'supportGrant' => SupportGrant::factory()->create([
+                'organization_id' => $organization->id,
+                'reason' => "{$label} support reason {$marker}",
+            ]),
         ];
     };
 
@@ -71,5 +82,83 @@ function twoOrganizations(): array
     $a['organization']->addMember($shared, SystemRole::Learner);
     $b['organization']->addMember($shared, SystemRole::Learner);
 
-    return ['a' => $a, 'b' => $b, 'shared' => $shared];
+    // Platform support looking in at A under an active grant (ROL-12, PRV-16).
+    $support = User::factory()->platformStaff()->create(['name' => 'Platform Support Person']);
+    $a['activeGrant'] = SupportGrant::factory()->active()->create([
+        'organization_id' => $a['organization']->id,
+        'requested_by' => $support->id,
+    ]);
+
+    return ['a' => $a, 'b' => $b, 'shared' => $shared, 'support' => $support];
+}
+
+/**
+ * Route parameter name => the value naming that record of the given side of
+ * the fixture. Add an entry when a route introduces a new parameter.
+ *
+ * @return array<string, Closure(array<string, mixed>): string>
+ */
+function routeParameterFixtures(): array
+{
+    return [
+        'organization' => fn (array $side): string => $side['organization']->slug,
+        'user' => fn (array $side): string => $side['member']->public_id,
+        'invitation' => fn (array $side): string => $side['invitation']->public_id,
+        'role' => fn (array $side): string => $side['role']->public_id,
+        'period' => fn (array $side): string => $side['period']->public_id,
+        'file' => fn (array $side): string => $side['file']->public_id,
+        'supportGrant' => fn (array $side): string => $side['supportGrant']->public_id,
+    ];
+}
+
+/**
+ * Every organization route and method, with the parameters it needs.
+ *
+ * @param  array<string, Closure(array<string, mixed>): string>  $fixtures
+ * @return list<array{name: string, method: string, route: RoutingRoute}>
+ */
+function organizationRoutes(array $fixtures): array
+{
+    $routes = [];
+    $missing = [];
+
+    foreach (Route::getRoutes()->getRoutes() as $route) {
+        if (! str_starts_with($route->uri(), '{organization}')) {
+            continue;
+        }
+
+        $name = $route->getName() ?? $route->uri();
+
+        foreach ($route->parameterNames() as $parameter) {
+            if (! array_key_exists($parameter, $fixtures)) {
+                $missing[] = "Route [{$name}] has parameter {{$parameter}} with no entry in routeParameterFixtures().";
+            }
+        }
+
+        foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+            $routes[] = ['name' => $name, 'method' => $method, 'route' => $route];
+        }
+    }
+
+    if ($missing !== []) {
+        throw new RuntimeException(implode("\n", array_unique($missing)));
+    }
+
+    return $routes;
+}
+
+/**
+ * @param  array<string, mixed>  $organizationSide
+ * @param  array<string, mixed>  $childSide
+ */
+function routeUrl(RoutingRoute $route, array $organizationSide, array $childSide): string
+{
+    $fixtures = routeParameterFixtures();
+    $parameters = [];
+
+    foreach ($route->parameterNames() as $parameter) {
+        $parameters[$parameter] = $fixtures[$parameter]($parameter === 'organization' ? $organizationSide : $childSide);
+    }
+
+    return route($route->getName(), $parameters, absolute: false);
 }

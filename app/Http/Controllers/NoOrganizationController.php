@@ -27,6 +27,11 @@ class NoOrganizationController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        // Platform staff without an organization work from the console (ROL-12).
+        if ($user->isPlatformStaff()) {
+            return redirect()->route('platform.home');
+        }
+
         return Inertia::render('no-organization', [
             'pendingInvitations' => PendingInvitation::for($user),
         ]);

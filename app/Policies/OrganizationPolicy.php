@@ -9,9 +9,9 @@ use App\Support\Access\Access;
 
 /**
  * What a signed-in person may do with an organization they belong to.
- * Nobody creates, deletes or leaves an organization from the web interface:
- * operators create organizations (ORG-01) and administrators manage
- * memberships. Every check asks Access: membership first, then the
+ * Only platform administrators create organizations or change their status
+ * from the web interface (ORG-01, ROL-12); nobody deletes or leaves one, and
+ * administrators manage memberships. Every check asks Access: membership first, then the
  * permission (ROL-08).
  */
 class OrganizationPolicy
@@ -25,7 +25,16 @@ class OrganizationPolicy
 
     public function create(User $user): bool
     {
-        return false;
+        return $user->isPlatformAdministrator();
+    }
+
+    /**
+     * Suspend, reactivate or archive (ORG-01). Platform authority, never an
+     * organization role.
+     */
+    public function changeStatus(User $user, Organization $organization): bool
+    {
+        return $user->isPlatformAdministrator();
     }
 
     public function update(User $user, Organization $organization): bool

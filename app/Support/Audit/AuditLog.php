@@ -9,6 +9,7 @@ use App\Models\AuditEntry;
 use App\Models\Organization;
 use App\Models\PlatformAuditEntry;
 use App\Models\User;
+use App\Support\Access\SupportVisit;
 use App\Support\RequestId;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\OrganizationMismatch;
@@ -31,7 +32,10 @@ use InvalidArgumentException;
  */
 final class AuditLog
 {
-    public function __construct(private readonly CurrentOrganization $current) {}
+    public function __construct(
+        private readonly CurrentOrganization $current,
+        private readonly SupportVisit $supportVisit,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $changes  usually AuditChanges::between()
@@ -123,6 +127,11 @@ final class AuditLog
         $entry->reason = $reason === null || trim($reason) === '' ? null : mb_substr($reason, 0, AuditChanges::MAX_VALUE_LENGTH);
         $entry->metadata = $metadata === [] ? null : AuditChanges::clean($metadata);
         $this->fillRequest($entry);
+        // An entry written while platform staff act under a support grant
+        // names the grant (AUD-08). Platform entries never do.
+        $entry->support_grant_id = $entry instanceof AuditEntry
+            ? $this->supportVisit->grantFor($entry->organization_id)?->id
+            : null;
         $entry->key_version = $keyVersion;
 
         DB::transaction(function () use ($entry, $chain): void {

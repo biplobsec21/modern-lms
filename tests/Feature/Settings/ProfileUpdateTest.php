@@ -148,12 +148,13 @@ class ProfileUpdateTest extends TestCase
                 ->where('mustVerifyEmail', false)
                 ->where('auth.user', fn ($shared) => array_keys(collect($shared)->all()) === [
                     'publicId', 'name', 'mobile', 'email', 'email_verified_at', 'mobile_verified_at',
-                    'must_change_password', 'two_factor_enabled', 'created_at', 'updated_at',
+                    'must_change_password', 'two_factor_enabled', 'platformRole', 'created_at', 'updated_at',
                 ])
                 ->where('auth.user.mobile', '+8801712345678')
                 ->where('auth.user.email', $user->email)
                 ->where('auth.user.must_change_password', false)
-                ->where('auth.user.two_factor_enabled', true),
+                ->where('auth.user.two_factor_enabled', true)
+                ->where('auth.user.platformRole', null),
             );
     }
 

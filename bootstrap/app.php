@@ -51,9 +51,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? app(UserOrganizations::class)->landingFor($request->user())
                 : null;
 
-            return $organization
-                ? route('dashboard', ['organization' => $organization->slug])
-                : route('no-organization');
+            if ($organization !== null) {
+                return route('dashboard', ['organization' => $organization->slug]);
+            }
+
+            return $request->user()?->isPlatformStaff() ? route('platform.home') : route('no-organization');
         });
 
         $middleware->alias([

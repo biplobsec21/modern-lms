@@ -40,15 +40,17 @@ return [
     |--------------------------------------------------------------------------
     |
     | One entry per user type. Each entry needs a "mobile" key (local or E.164
-    | form), a "name" and a "role": the name of a system role template
-    | (App\Enums\SystemRole). Numbers listed here are treated as demo numbers
-    | as well. The platform administrator holds the administrator template
-    | until platform administration has its own authority.
+    | form), a "name" and either a "role" (the name of a system role template,
+    | App\Enums\SystemRole, held in the demo organization) or a
+    | "platform_role" (App\Enums\PlatformRole: platform authority and no
+    | organization membership, ROL-12). Numbers listed here are treated as
+    | demo numbers as well. Platform staff must set up two-factor
+    | authentication before the console opens (ACC-02).
     |
     */
 
     'personas' => [
-        'platform_administrator' => ['name' => 'Demo Platform Administrator', 'mobile' => '01300000001', 'role' => 'administrator'],
+        'platform_administrator' => ['name' => 'Demo Platform Administrator', 'mobile' => '01300000001', 'platform_role' => 'administrator'],
         'organization_owner' => ['name' => 'Demo Organization Owner', 'mobile' => '01300000002', 'role' => 'owner'],
         'organization_administrator' => ['name' => 'Demo Organization Administrator', 'mobile' => '01300000003', 'role' => 'administrator'],
         // Also a member of the second demo organization, with a different
