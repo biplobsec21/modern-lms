@@ -20,6 +20,8 @@ export type RoleSelectProps = {
     /** The roles the server says may be chosen. The value is a role id. */
     roles: RoleOption[];
     defaultValue?: string;
+    /** Called with the chosen role id. The select stays uncontrolled. */
+    onValueChange?: (value: string) => void;
     required?: boolean;
     /** `data-test` hook on the trigger. */
     dataTest?: string;
@@ -38,13 +40,19 @@ export function RoleSelect({
     'aria-describedby': ariaDescribedBy,
     roles,
     defaultValue,
+    onValueChange,
     required = true,
     dataTest,
 }: RoleSelectProps) {
     const { t } = useTranslation();
 
     return (
-        <Select name={name} defaultValue={defaultValue} required={required}>
+        <Select
+            name={name}
+            defaultValue={defaultValue}
+            onValueChange={onValueChange}
+            required={required}
+        >
             <SelectTrigger
                 id={id}
                 data-test={dataTest}

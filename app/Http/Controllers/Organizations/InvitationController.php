@@ -6,6 +6,7 @@ use App\Actions\Invitations\AcceptInvitation;
 use App\Actions\Invitations\CancelInvitation;
 use App\Actions\Invitations\CreateInvitation;
 use App\Actions\Invitations\DeclineInvitation;
+use App\Actions\Invitations\ResendInvitation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\CreateInvitationRequest;
 use App\Http\Requests\Organizations\RespondToInvitationRequest;
@@ -30,7 +31,7 @@ class InvitationController extends Controller
         $createInvitation->handle(
             $actor,
             $organization,
-            $request->validated('email'),
+            $request->invitee(),
             $request->role(),
         );
 
@@ -60,6 +61,17 @@ class InvitationController extends Controller
      * Invitations are answered before an organization is selected, so the
      * answer runs inside the invitation's organization.
      */
+    public function resend(Request $request, Organization $organization, Invitation $invitation, ResendInvitation $resendInvitation): RedirectResponse
+    {
+        Gate::authorize('inviteMember', $organization);
+
+        $resendInvitation->handle($request->user(), $organization, $invitation);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation resent.')]);
+
+        return back();
+    }
+
     public function accept(RespondToInvitationRequest $request, CurrentOrganization $current, AcceptInvitation $acceptInvitation): RedirectResponse
     {
         /** @var User $user */

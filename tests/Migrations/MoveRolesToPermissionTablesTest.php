@@ -15,11 +15,16 @@ use Illuminate\Support\Str;
  * the per-test transaction and leaves a freshly migrated, empty database.
  */
 
+const ROLES_MIGRATION = 'database/migrations/2026_12_03_000310_move_roles_to_permission_tables.php';
+const ROLES_MIGRATION_LATER = 'database/migrations/2026_12_03_000400_bind_invitations_to_invitees.php';
+
 beforeEach(fn () => $this->artisan('migrate:fresh'));
 afterEach(fn () => $this->artisan('migrate:fresh'));
 
 it('moves membership and invitation roles to the package and back', function () {
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    // Back to just before this migration: later ones are rolled back too.
+    $this->artisan('migrate:rollback', ['--path' => ROLES_MIGRATION_LATER])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--path' => ROLES_MIGRATION])->assertSuccessful();
 
     expect(Schema::hasColumn('organization_memberships', 'role'))->toBeTrue()
         ->and(Schema::hasColumn('invitations', 'role_id'))->toBeFalse();
@@ -49,7 +54,7 @@ it('moves membership and invitation roles to the package and back', function () 
         ]);
     }
 
-    $this->artisan('migrate')->assertSuccessful();
+    $this->artisan('migrate', ['--path' => ROLES_MIGRATION])->assertSuccessful();
 
     $roleNames = DB::table('roles')->pluck('name', 'id');
     $held = DB::table('model_has_roles')->where('organization_id', $organization->id)->pluck('role_id', 'model_id');
@@ -62,7 +67,7 @@ it('moves membership and invitation roles to the package and back', function () 
         ->and(DB::table('invitations')->orderBy('email')->pluck('role_id')->map(fn ($id) => $roleNames[$id])->all())
         ->toBe(['administrator', 'learner']);
 
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--path' => ROLES_MIGRATION])->assertSuccessful();
 
     expect(DB::table('organization_memberships')->orderBy('id')->pluck('role')->all())->toBe(['owner', 'admin', 'member'])
         ->and(DB::table('invitations')->orderBy('email')->pluck('role')->all())->toBe(['admin', 'member'])

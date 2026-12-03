@@ -56,6 +56,11 @@ export default function UsersEdit({
                                     {t('You')}
                                 </StatusBadge>
                             ) : null}
+                            {user.status === 'suspended' ? (
+                                <StatusBadge tone="danger">
+                                    {t('Suspended')}
+                                </StatusBadge>
+                            ) : null}
                         </span>
                     }
                     description={t(
@@ -78,7 +83,10 @@ export default function UsersEdit({
                     <UserDetailsCard user={user} />
 
                     {nothingAllowed ? (
-                        <NothingToChangeCard isSelf={user.is_self} />
+                        <NothingToChangeCard
+                            isSelf={user.is_self}
+                            suspended={user.status === 'suspended'}
+                        />
                     ) : null}
 
                     {can.manageRoles ? (

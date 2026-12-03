@@ -47,7 +47,7 @@ function twoOrganizations(): array
             'invitation' => Invitation::factory()->create([
                 'organization_id' => $organization->id,
                 'invited_by' => $people['owner']->id,
-                'email' => Str::lower("{$label}-{$marker}@example.com"),
+                'invitee_id' => User::factory()->create(['name' => "{$label} Invitee {$marker}"])->id,
             ]),
         ];
     };

@@ -33,7 +33,6 @@ class AuthenticationTest extends TestCase
 
         $invitation = Invitation::factory()->create([
             'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
             'invited_by' => $owner->id,
         ]);
 

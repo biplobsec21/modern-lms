@@ -1,5 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { Field } from '@/components/form/field';
+import { MobileInput } from '@/components/form/mobile-input';
 import { RoleSelect } from '@/components/form/role-select';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import { focusFirstError } from '@/lib/focus-first-error';
 import { store as storeInvitation } from '@/routes/organization/invitations';
@@ -26,9 +26,10 @@ type InviteMemberModalProps = {
 };
 
 /**
- * Invites someone to the organization by email address, offering one of the
- * roles the signed-in user may grant. The form is re-mounted each time the
- * dialog opens, so it starts empty again.
+ * Invites an existing account to the organization by its mobile number,
+ * offering one of the roles the signed-in user may grant. There is no public
+ * sign-up, so the person must already have an account. The form is
+ * re-mounted each time the dialog opens, so it starts empty again.
  */
 export function InviteMemberModal({
     organization,
@@ -63,14 +64,17 @@ export function InviteMemberModal({
 
                             <div className="grid gap-4">
                                 <Field
-                                    name="email"
-                                    label={t('Email address')}
-                                    error={errors.email}
+                                    name="mobile"
+                                    label={t('Mobile number')}
+                                    error={errors.mobile}
+                                    hint={t(
+                                        'The person must already have an account with this number.',
+                                    )}
                                 >
-                                    <Input
-                                        type="email"
-                                        autoComplete="off"
-                                        data-test="invite-email"
+                                    <MobileInput
+                                        autoComplete="tel"
+                                        maxLength={30}
+                                        data-test="invite-mobile"
                                         required
                                     />
                                 </Field>

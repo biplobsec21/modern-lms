@@ -1,6 +1,3 @@
-import { router } from '@inertiajs/react';
-import { useState } from 'react';
-import InvitationController from '@/actions/App/Http/Controllers/Organizations/InvitationController';
 import {
     Dialog,
     DialogContent,
@@ -8,12 +5,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { PendingInvitationCard } from '@/features/organizations/components/pending-invitation-card';
+import { PendingInvitationsList } from '@/features/organizations/components/pending-invitations-list';
 import { useTranslation } from '@/hooks/use-translation';
-import type { DashboardInvitation } from '@/types';
+import type { PendingInvitation } from '@/types';
 
 type PendingInvitationsModalProps = {
-    invitations: DashboardInvitation[];
+    invitations: PendingInvitation[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
 };
@@ -25,26 +22,6 @@ export function PendingInvitationsModal({
     onOpenChange,
 }: PendingInvitationsModalProps) {
     const { t } = useTranslation();
-    const [processingCode, setProcessingCode] = useState<string | null>(null);
-
-    const acceptInvitation = (invitation: DashboardInvitation) => {
-        router.visit(InvitationController.accept(invitation), {
-            onStart: () => setProcessingCode(invitation.code),
-            onFinish: () => setProcessingCode(null),
-        });
-    };
-
-    const declineInvitation = (invitation: DashboardInvitation) => {
-        router.visit(InvitationController.decline(invitation), {
-            onStart: () => setProcessingCode(invitation.code),
-            onFinish: () => setProcessingCode(null),
-            onSuccess: () => {
-                if (invitations.length === 1) {
-                    onOpenChange(false);
-                }
-            },
-        });
-    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -58,17 +35,10 @@ export function PendingInvitationsModal({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="grid gap-4">
-                    {invitations.map((invitation) => (
-                        <PendingInvitationCard
-                            key={invitation.code}
-                            invitation={invitation}
-                            processing={processingCode === invitation.code}
-                            onAccept={() => acceptInvitation(invitation)}
-                            onDecline={() => declineInvitation(invitation)}
-                        />
-                    ))}
-                </div>
+                <PendingInvitationsList
+                    invitations={invitations}
+                    onLastDeclined={() => onOpenChange(false)}
+                />
             </DialogContent>
         </Dialog>
     );

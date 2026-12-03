@@ -30,7 +30,7 @@ function routeParameterFixtures(): array
     return [
         'organization' => fn (array $side): string => $side['organization']->slug,
         'user' => fn (array $side): string => $side['member']->public_id,
-        'invitation' => fn (array $side): string => $side['invitation']->code,
+        'invitation' => fn (array $side): string => $side['invitation']->public_id,
         'role' => fn (array $side): string => $side['role']->public_id,
     ];
 }

@@ -86,20 +86,28 @@ herd php artisan lms:audit:prune
 Both run daily from the scheduler. People holding "View audit history" read their
 organization's history under Settings → Audit log; exporting needs "Export audit history".
 
+## Members and invitations
+
+- Owners and admins invite someone who already has an account by their **mobile number**, with a role, under Settings → Organization. The person gets an SMS (and an email if their account has one) and sees the invitation on their dashboard; they accept or decline it there. An invitation works only for the account it was sent to, and expires after 3 days.
+- Pending invitations can be **resent** (a new link; the old one stops working; at most once a minute) or **revoked**.
+- Adding a user whose mobile number already has an account offers "Invite to this organization instead".
+- Members can be **suspended**, with an optional reason, and **reinstated**. A suspended member cannot open the organization but keeps their roles; their other organizations are unaffected. An organization always keeps at least one active owner.
+- Upgrade note: invitations used to be addressed by email. The migration `2026_12_03_000400_bind_invitations_to_invitees` links each pending invitation to the account with that email and **deletes invitations whose email matches no account**, printing how many it deleted. Invite those people again once they have an account.
+
 ## Demo accounts (local only)
 
 Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Running it again resets their names, roles and password.
 
-| User type                  | Mobile      | Role (template)   | Can do today                                                    |
-| -------------------------- | ----------- | ----------------- | --------------------------------------------------------------- |
-| Platform administrator     | 01300000001 | Administrator     | Everything in the organization except managing roles           |
-| Organization owner         | 01300000002 | Owner             | Everything, including custom roles and the owner role          |
-| Organization administrator | 01300000003 | Administrator     | Users, members, invitations, role grants, audit log            |
-| Training manager           | 01300000004 | Training manager  | View users and the permission matrix                           |
-| Teacher                    | 01300000005 | Teacher           | Dashboard and own account (teaching permissions come later)   |
+| User type                  | Mobile      | Role (template)      | Can do today                                                |
+| -------------------------- | ----------- | -------------------- | ----------------------------------------------------------- |
+| Platform administrator     | 01300000001 | Administrator        | Everything in the organization except managing roles        |
+| Organization owner         | 01300000002 | Owner                | Everything, including custom roles and the owner role       |
+| Organization administrator | 01300000003 | Administrator        | Users, members, invitations, role grants, audit log         |
+| Training manager           | 01300000004 | Training manager     | View users and the permission matrix                        |
+| Teacher                    | 01300000005 | Teacher              | Dashboard and own account (teaching permissions come later) |
 | Assessor                   | 01300000006 | Assistant / assessor | Dashboard and own account                                   |
-| Learner                    | 01300000007 | Learner           | Dashboard and own account                                      |
-| Guardian                   | 01300000008 | Guardian          | Dashboard and own account                                      |
+| Learner                    | 01300000007 | Learner              | Dashboard and own account                                   |
+| Guardian                   | 01300000008 | Guardian             | Dashboard and own account                                   |
 
 - The training manager (`01300000004`) is also a teacher in Demo Skills Institute. Sign in as them to try the organization switcher and to see that each organization shows only its own users.
 - Every organization page lives under its address, for example `/demo-training-center/dashboard` and `/demo-training-center/users`. Someone who is not a member of an organization gets "not found" there.

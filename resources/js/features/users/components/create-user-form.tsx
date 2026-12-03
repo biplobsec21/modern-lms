@@ -6,7 +6,10 @@ import { RoleSelect } from '@/components/form/role-select';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InviteExistingAccount } from '@/features/users/components/invite-existing-account';
 import { TemporaryPasswordField } from '@/features/users/components/temporary-password-field';
+import { existingAccountFrom } from '@/features/users/lib/existing-account';
+import type { ExistingAccountFlash } from '@/features/users/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, store } from '@/routes/users';
@@ -16,7 +19,11 @@ export type CreateUserFormProps = {
     assignableRoles: RoleOption[];
 };
 
-/** New account: name, mobile, optional email, role and temporary password. */
+/**
+ * New account: name, mobile, optional email, role and temporary password.
+ * When the number already has an account, the server flashes
+ * `existingAccount` and the form offers to invite that account instead.
+ */
 export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
@@ -31,6 +38,11 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                 : least,
         undefined,
     )?.id;
+    const [role, setRole] = useState(defaultRole);
+    // Set from the flash of the submit that found the number taken, cleared
+    // when the form is submitted again.
+    const [existingAccount, setExistingAccount] =
+        useState<ExistingAccountFlash | null>(null);
 
     return (
         <Form
@@ -43,6 +55,8 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                         ? data.email.trim().toLowerCase()
                         : data.email,
             })}
+            onStart={() => setExistingAccount(null)}
+            onFlash={(flash) => setExistingAccount(existingAccountFrom(flash))}
             className="grid gap-4"
         >
             {({ errors, processing }) => (
@@ -90,6 +104,13 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                         </Field>
                     </div>
 
+                    {existingAccount ? (
+                        <InviteExistingAccount
+                            mobile={existingAccount.mobile}
+                            role={role}
+                        />
+                    ) : null}
+
                     <Field
                         name="role"
                         label={t('Role')}
@@ -100,6 +121,7 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                         <RoleSelect
                             roles={assignableRoles}
                             defaultValue={defaultRole}
+                            onValueChange={setRole}
                         />
                     </Field>
 

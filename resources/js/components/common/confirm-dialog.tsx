@@ -18,8 +18,10 @@ export type ConfirmDialogProps = {
     description: ReactNode;
     /** Label of the button that closes the dialog without acting. */
     cancelLabel: string;
-    /** Label of the destructive button that performs the action. */
+    /** Label of the button that performs the action. */
     confirmLabel: string;
+    /** Style of the confirm button: destructive unless the action is not. */
+    confirmVariant?: 'destructive' | 'default';
     onConfirm: () => void;
     processing?: boolean;
     /** `data-test` hook for the confirm button. */
@@ -27,8 +29,8 @@ export type ConfirmDialogProps = {
 };
 
 /**
- * A yes/no dialog for a destructive action that needs no form fields (leave,
- * remove, cancel). Labels are passed in already translated.
+ * A yes/no dialog for an action that needs no form fields (leave, remove,
+ * cancel, reinstate). Labels are passed in already translated.
  */
 export function ConfirmDialog({
     open,
@@ -37,6 +39,7 @@ export function ConfirmDialog({
     description,
     cancelLabel,
     confirmLabel,
+    confirmVariant = 'destructive',
     onConfirm,
     processing = false,
     confirmTestId,
@@ -55,7 +58,7 @@ export function ConfirmDialog({
                     </DialogClose>
 
                     <Button
-                        variant="destructive"
+                        variant={confirmVariant}
                         data-test={confirmTestId}
                         disabled={processing}
                         aria-busy={processing || undefined}

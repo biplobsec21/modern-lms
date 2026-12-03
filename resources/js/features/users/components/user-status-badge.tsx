@@ -4,13 +4,27 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { ManagedUser } from '@/features/users/types';
 
 type Props = {
-    user: Pick<ManagedUser, 'must_change_password' | 'first_signed_in_at'>;
+    user: Pick<
+        ManagedUser,
+        'status' | 'must_change_password' | 'first_signed_in_at'
+    >;
     variant?: StatusBadgeProps['variant'];
 };
 
-/** Account status: a dot and a word, never colour alone. */
+/**
+ * Account status in this organization: a dot and a word, never colour
+ * alone. A suspended membership outranks the sign-in state.
+ */
 export function UserStatusBadge({ user, variant = 'plain' }: Props) {
     const { t } = useTranslation();
+
+    if (user.status === 'suspended') {
+        return (
+            <StatusBadge tone="danger" variant={variant}>
+                {t('Suspended')}
+            </StatusBadge>
+        );
+    }
 
     if (user.must_change_password) {
         return (

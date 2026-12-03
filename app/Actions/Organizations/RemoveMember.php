@@ -67,7 +67,7 @@ class RemoveMember
                 $this->rules->assertOwnerRemains($owners);
             }
 
-            $this->guard->assertCanManage($actor, $organization, $target);
+            $this->guard->assertCanManageMembership($actor, $organization, $target);
 
             if ($owners !== null) {
                 $this->rules->assertOwnerRemains($owners);

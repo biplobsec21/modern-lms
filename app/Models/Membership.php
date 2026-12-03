@@ -52,6 +52,17 @@ class Membership extends Pivot
     }
 
     /**
+     * The membership status of a user loaded through `Organization::members()`.
+     */
+    public static function statusOf(User $member): MembershipStatus
+    {
+        /** @var self $membership */
+        $membership = $member->getRelation('pivot');
+
+        return $membership->status;
+    }
+
+    /**
      * @param  Builder<Membership>  $query
      */
     public function scopeActive(Builder $query): void

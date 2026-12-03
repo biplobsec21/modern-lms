@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\PendingInvitation;
+use App\Models\User;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +24,11 @@ class NoOrganizationController extends Controller
             return redirect()->route('dashboard', ['organization' => $landing->slug]);
         }
 
-        return Inertia::render('no-organization');
+        /** @var User $user */
+        $user = $request->user();
+
+        return Inertia::render('no-organization', [
+            'pendingInvitations' => PendingInvitation::for($user),
+        ]);
     }
 }

@@ -4,7 +4,9 @@ import { Heading } from '@/components/common/heading';
 import { Button } from '@/components/ui/button';
 import { InviteMemberModal } from '@/features/organizations/components/invite-member-modal';
 import { OrganizationMemberRow } from '@/features/organizations/components/organization-member-row';
+import { ReinstateMemberModal } from '@/features/organizations/components/reinstate-member-modal';
 import { RemoveMemberModal } from '@/features/organizations/components/remove-member-modal';
+import { SuspendMemberModal } from '@/features/organizations/components/suspend-member-modal';
 import { useTranslation } from '@/hooks/use-translation';
 import type {
     OrganizationMember,
@@ -20,7 +22,12 @@ type OrganizationMembersListProps = {
     availableRoles: RoleOption[];
 };
 
-/** "Members" section with the invite and remove-member dialogs. */
+type MemberAction = 'suspend' | 'reinstate' | 'remove';
+
+/**
+ * "Members" section (active and suspended members) with the invite,
+ * suspend, reinstate and remove dialogs.
+ */
 export function OrganizationMembersList({
     organization,
     members,
@@ -29,17 +36,25 @@ export function OrganizationMembersList({
 }: OrganizationMembersListProps) {
     const { t } = useTranslation();
     const [inviteOpen, setInviteOpen] = useState(false);
-    const [removeOpen, setRemoveOpen] = useState(false);
-    const [memberToRemove, setMemberToRemove] =
-        useState<OrganizationMember | null>(null);
+    // The member stays selected after a dialog closes, so its text does not
+    // change while the closing animation runs.
+    const [action, setAction] = useState<MemberAction | null>(null);
+    const [selected, setSelected] = useState<OrganizationMember | null>(null);
 
-    const confirmRemove = (member: OrganizationMember) => {
-        setMemberToRemove(member);
-        setRemoveOpen(true);
+    const openDialog = (next: MemberAction) => (member: OrganizationMember) => {
+        setSelected(member);
+        setAction(next);
     };
 
+    const dialogProps = (dialog: MemberAction) => ({
+        organization,
+        member: selected,
+        open: action === dialog,
+        onOpenChange: (open: boolean) => setAction(open ? dialog : null),
+    });
+
     return (
-        <section className="space-y-6">
+        <section className="space-y-4">
             <div className="flex items-center justify-between">
                 <Heading
                     variant="small"
@@ -61,12 +76,14 @@ export function OrganizationMembersList({
                 ) : null}
             </div>
 
-            <ul className="space-y-3">
+            <ul className="space-y-2">
                 {members.map((member) => (
                     <OrganizationMemberRow
                         key={member.publicId}
                         member={member}
-                        onRemove={confirmRemove}
+                        onSuspend={openDialog('suspend')}
+                        onReinstate={openDialog('reinstate')}
+                        onRemove={openDialog('remove')}
                     />
                 ))}
             </ul>
@@ -80,12 +97,9 @@ export function OrganizationMembersList({
                 />
             ) : null}
 
-            <RemoveMemberModal
-                organization={organization}
-                member={memberToRemove}
-                open={removeOpen}
-                onOpenChange={setRemoveOpen}
-            />
+            <SuspendMemberModal {...dialogProps('suspend')} />
+            <ReinstateMemberModal {...dialogProps('reinstate')} />
+            <RemoveMemberModal {...dialogProps('remove')} />
         </section>
     );
 }

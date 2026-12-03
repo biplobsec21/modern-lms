@@ -37,7 +37,14 @@ Route::prefix('{organization}')
         Route::get('settings/organization', [OrganizationController::class, 'edit'])->name('organization.settings.edit');
         Route::patch('settings/organization', [OrganizationController::class, 'update'])->name('organization.settings.update');
         Route::delete('settings/organization/members/{user}', [OrganizationMemberController::class, 'destroy'])->name('organization.members.destroy');
-        Route::post('settings/organization/invitations', [InvitationController::class, 'store'])->name('organization.invitations.store');
+        Route::post('settings/organization/members/{user}/suspension', [OrganizationMemberController::class, 'suspend'])->name('organization.members.suspend');
+        Route::delete('settings/organization/members/{user}/suspension', [OrganizationMemberController::class, 'reinstate'])->name('organization.members.reinstate');
+        Route::post('settings/organization/invitations', [InvitationController::class, 'store'])
+            ->middleware('throttle:invitations')
+            ->name('organization.invitations.store');
+        Route::post('settings/organization/invitations/{invitation}/resend', [InvitationController::class, 'resend'])
+            ->middleware('throttle:invitations')
+            ->name('organization.invitations.resend');
         Route::delete('settings/organization/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('organization.invitations.destroy');
 
         // Roles and the permission matrix (ROL-01, ROL-03, ROL-12). {role} binds

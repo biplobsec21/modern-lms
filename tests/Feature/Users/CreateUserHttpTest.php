@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Events\Users\UserCreated;
+use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\UserOrganizations;
@@ -215,4 +216,69 @@ it('refuses an email address that already belongs to an account', function () {
         ->assertSessionHasErrors(['email' => 'This email address already belongs to an account.']);
 
     expect(User::findByMobile('01712345678'))->toBeNull();
+});
+
+describe('offering to invite an existing account (ACC-04)', function () {
+    /**
+     * @return array{organization: Organization, admin: User, existing: User}
+     */
+    function existingAccountSetup(): array
+    {
+        ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
+        ['organization' => $other] = organizationWithStaff('Other Org');
+        $existing = organizationUser($other, SystemRole::Learner, ['mobile' => '+8801712345678']);
+
+        return ['organization' => $organization, 'admin' => $admin, 'existing' => $existing];
+    }
+
+    it('offers the invitation to an administrator who may send invitations', function () {
+        ['organization' => $organization, 'admin' => $admin] = existingAccountSetup();
+
+        $this->actingAs($admin)
+            ->from(route('users.create', ['organization' => $organization]))
+            ->post(route('users.store', ['organization' => $organization]), newUserForm(['mobile' => '01712-345678']))
+            ->assertSessionHasErrors(['mobile' => 'This mobile number already belongs to an account.'])
+            ->assertInertiaFlash('existingAccount', ['mobile' => '+8801712345678']);
+    });
+
+    it('offers nothing to someone who may create users but not send invitations', function () {
+        ['organization' => $organization] = existingAccountSetup();
+        $creator = organizationUser($organization, SystemRole::Learner);
+        revokeRoles($creator, $organization);
+        grantRole($creator, $organization, customRole($organization, 'User clerk', [Permission::ViewUsers, Permission::CreateUser]));
+
+        $this->actingAs($creator)
+            ->post(route('users.store', ['organization' => $organization]), newUserForm())
+            ->assertSessionHasErrors('mobile')
+            ->assertInertiaFlashMissing('existingAccount');
+    });
+
+    it('offers nothing when the account is already a member here', function () {
+        ['organization' => $organization, 'admin' => $admin, 'existing' => $existing] = existingAccountSetup();
+        $organization->addMember($existing, SystemRole::Learner);
+
+        $this->actingAs($admin)
+            ->post(route('users.store', ['organization' => $organization]), newUserForm())
+            ->assertSessionHasErrors('mobile')
+            ->assertInertiaFlashMissing('existingAccount');
+    });
+
+    it('invites the existing account with the chosen role when the offer is taken, creating no user', function () {
+        ['organization' => $organization, 'admin' => $admin, 'existing' => $existing] = existingAccountSetup();
+        $before = User::count();
+        $role = roleTemplate(SystemRole::Teacher);
+
+        $this->actingAs($admin)
+            ->from(route('users.create', ['organization' => $organization]))
+            ->post(route('organization.invitations.store', ['organization' => $organization]), ['mobile' => '+8801712345678', 'role' => $role->public_id])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('organization.settings.edit', ['organization' => $organization]));
+
+        $invitation = Invitation::query()->withoutGlobalScopes()->where('organization_id', $organization->id)->sole();
+
+        expect($invitation->invitee_id)->toBe($existing->id)
+            ->and($invitation->role_id)->toBe($role->id)
+            ->and($invitation->accepted_at)->toBeNull()
+            ->and(User::count())->toBe($before);
+    });
 });

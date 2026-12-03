@@ -26,7 +26,8 @@ class InvitationFactory extends Factory
     {
         return [
             'organization_id' => Organization::factory(),
-            'email' => fake()->unique()->safeEmail(),
+            'invitee_id' => User::factory(),
+            'mobile' => fn (array $attributes) => User::query()->whereKey($attributes['invitee_id'])->value('mobile'),
             'role_id' => fn () => Role::query()->system()->where('name', SystemRole::Learner->value)->value('id'),
             'invited_by' => User::factory(),
             'expires_at' => null,

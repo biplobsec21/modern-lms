@@ -6,9 +6,11 @@ use App\Actions\Users\CreateUser;
 use App\Data\RoleOption;
 use App\Domain\Users\EmailAddressTaken;
 use App\Domain\Users\MobileNumberTaken;
+use App\Enums\MembershipStatus;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\StoreUserRequest;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\User;
@@ -97,6 +99,8 @@ class UserController extends Controller
         try {
             $createUser->handle($request->actor(), $organization, $request->toData());
         } catch (MobileNumberTaken $exception) {
+            $request->offerInvitation();
+
             throw ValidationException::withMessages(['mobile' => __($exception->getMessage())]);
         } catch (EmailAddressTaken $exception) {
             throw ValidationException::withMessages(['email' => __($exception->getMessage())]);
@@ -126,8 +130,10 @@ class UserController extends Controller
         $can = $this->abilities($actor, $organization);
         $held = $this->roles->ofUser($organization, $member);
 
-        // Never your own account, never someone holding a permission you lack (ROL-06).
-        $manageable = $this->guard->canManage($actor, $organization, $member);
+        // Never your own account, never someone holding a permission you lack
+        // (ROL-06), and nothing while suspended: reinstate first (ACC-07).
+        $manageable = Membership::statusOf($member) === MembershipStatus::Active
+            && $this->guard->canManage($actor, $organization, $member);
         $isOwner = $this->access->isOwner($actor, $organization);
 
         return Inertia::render('users/edit', [
@@ -190,6 +196,7 @@ class UserController extends Controller
      *     name: string,
      *     mobile: string,
      *     email: string|null,
+     *     status: string,
      *     roles: list<RoleOption>,
      *     must_change_password: bool,
      *     first_signed_in_at: string|null,
@@ -204,6 +211,7 @@ class UserController extends Controller
             'name' => $user->name,
             'mobile' => $user->mobile,
             'email' => $user->email,
+            'status' => Membership::statusOf($user)->value,
             'roles' => RoleOption::list($roles, withPermissions: false),
             'must_change_password' => $user->must_change_password,
             'first_signed_in_at' => $user->first_signed_in_at?->toISOString(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Invitations;
 
 use App\Domain\Access\AccessDenied;
+use App\Domain\Invitations\CannotInvite;
 use App\Enums\AuditAction;
 use App\Models\Invitation;
 use App\Models\Organization;
@@ -15,8 +16,8 @@ use App\Support\Access\Guard;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Invitations\Invitees;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 
 class CreateInvitation
 {
@@ -25,35 +26,43 @@ class CreateInvitation
     public function __construct(
         private readonly AuditLog $audit,
         private readonly Guard $guard,
+        private readonly Invitees $invitees,
     ) {}
 
     /**
-     * Invite a person by email to join the organization with a role.
+     * Invite an existing account to join the organization with a role.
      *
      * The caller authorizes the actor; the role must be one the actor may
-     * grant (ROL-06). The email is sent only once the invitation and its
-     * audit entry are committed (AUD-01).
+     * grant (ROL-06). The invitee's row is locked so two simultaneous
+     * invitations cannot both pass the pending check. The notice is sent
+     * only once the invitation and its audit entry are committed (AUD-01).
      *
      * @throws AccessDenied
+     * @throws CannotInvite
      */
-    public function handle(User $actor, Organization $organization, string $email, Role $role): Invitation
+    public function handle(User $actor, Organization $organization, User $invitee, Role $role): Invitation
     {
-        $invitation = DB::transaction(function () use ($actor, $organization, $email, $role): Invitation {
+        $invitation = DB::transaction(function () use ($actor, $organization, $invitee, $role): Invitation {
             $this->guard->assertCanGrant($actor, $organization, $role);
 
+            $invitee = User::query()->whereKey($invitee->id)->lockForUpdate()->firstOrFail();
+            $this->invitees->assertInvitable($organization, $invitee);
+
             $invitation = $organization->invitations()->create([
-                'email' => $email,
+                'invitee_id' => $invitee->id,
+                'mobile' => $invitee->mobile,
                 'role_id' => $role->id,
                 'invited_by' => $actor->id,
                 'expires_at' => now()->addDays(self::VALID_DAYS),
+                'last_sent_at' => now(),
             ]);
 
-            // Named by public id and email, never by the secret code.
+            // Named by public id and mobile, never by the secret code.
             $this->audit->record(
                 $organization,
                 AuditAction::InvitationCreated,
                 AuditSubject::for($invitation),
-                AuditChanges::between([], ['email' => $invitation->email, 'role' => $role->name]),
+                AuditChanges::between([], ['mobile' => $invitation->mobile, 'role' => $role->name]),
                 metadata: ['expires_at' => $invitation->expires_at],
                 actor: $actor,
             );
@@ -61,7 +70,7 @@ class CreateInvitation
             return $invitation;
         });
 
-        DB::afterCommit(fn () => Notification::route('mail', $invitation->email)->notify(new OrganizationInvitation($invitation)));
+        DB::afterCommit(fn () => $invitation->invitee->notify(new OrganizationInvitation($invitation)));
 
         return $invitation;
     }

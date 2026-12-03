@@ -27,22 +27,41 @@ export type OrganizationSummary = {
     slug: string;
 };
 
+/** A person's membership status in one organization. */
+export type MembershipStatus = 'active' | 'suspended';
+
 export type OrganizationMember = {
     publicId: string;
     name: string;
     email: string | null;
     /** Sent without permissions. */
     roles: RoleOption[];
+    /** Suspended members are listed too. */
+    status: MembershipStatus;
     /** The signed-in user may remove this member. */
     canRemove: boolean;
+    /** The signed-in user may suspend this (active) member. */
+    canSuspend: boolean;
+    /** The signed-in user may reinstate this (suspended) member. */
+    canReinstate: boolean;
 };
 
+/**
+ * A pending invitation as the organization sees it. It is addressed to an
+ * existing account by mobile number; the secret code never reaches
+ * organization pages, so it is named by its public id.
+ */
 export type OrganizationInvitation = {
-    code: string;
-    email: string;
+    publicId: string;
+    /** E.164, e.g. "+8801712345678". */
+    mobile: string;
     /** The role offered (without permissions), or null when it is gone. */
     role: RoleOption | null;
-    created_at: string | null;
+    /** ISO 8601. */
+    createdAt: string | null;
+    /** ISO 8601. */
+    expiresAt: string | null;
+    expired: boolean;
 };
 
 /** The invitation a signed-out visitor follows to the login page. */
@@ -51,13 +70,22 @@ export type OrganizationInvitationContext = {
     organizationName: string;
 };
 
-export type DashboardInvitation = {
+/**
+ * An invitation waiting for the signed-in user (`App\Data\PendingInvitation`),
+ * sent on the dashboard and no-organization pages. Only the invitee receives
+ * the code.
+ */
+export type PendingInvitation = {
     code: string;
     inviterName: string;
     organization: {
         name: string;
         slug: string;
     };
+    /** Name of the role offered, or null when it is gone. */
+    role: string | null;
+    /** ISO 8601. */
+    expiresAt: string | null;
 };
 
 /** What the signed-in user may do on the organization settings page. */
@@ -66,4 +94,5 @@ export type OrganizationAbilities = {
     inviteMember: boolean;
     cancelInvitation: boolean;
     removeMember: boolean;
+    suspendMember: boolean;
 };

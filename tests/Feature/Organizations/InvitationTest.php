@@ -1,447 +1,560 @@
 <?php
 
-namespace Tests\Feature\Organizations;
+declare(strict_types=1);
 
+/*
+ * Inviting an existing account by mobile number (ORG-06, ACC-04, ACC-05,
+ * SEC-16): who can be invited, the notice, binding to the invited account,
+ * accepting, declining and revoking.
+ */
+
+use App\Actions\Invitations\CreateInvitation;
+use App\Domain\Invitations\CannotInvite;
 use App\Enums\AuditAction;
+use App\Enums\MembershipStatus;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\Invitation;
 use App\Models\Organization;
-use App\Models\Role;
 use App\Models\User;
-use App\Notifications\Organizations\OrganizationInvitation as InvitationNotification;
-use App\Support\Access\MemberRoles;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Notifications\Channels\SmsChannel;
+use App\Notifications\Organizations\OrganizationInvitation;
+use App\Support\Sms\SmsSender;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Tests\TestCase;
+use Illuminate\Testing\TestResponse;
 
-class InvitationTest extends TestCase
+/**
+ * @return array{organization: Organization, owner: User, admin: User, invitee: User, home: Organization}
+ */
+function invitationSetup(): array
 {
-    use RefreshDatabase;
+    $organization = Organization::factory()->create();
+    $owner = User::factory()->create();
+    $admin = User::factory()->create();
+    $organization->addMember($owner, SystemRole::Owner);
+    $organization->addMember($admin, SystemRole::Administrator);
 
-    public function test_invitations_can_be_created()
-    {
+    // An account that belongs to another organization.
+    $invitee = User::factory()->create(['mobile' => '+8801712345678', 'email' => null]);
+    $home = Organization::factory()->create();
+    $home->addMember($invitee, SystemRole::Teacher);
+
+    return ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'invitee' => $invitee, 'home' => $home];
+}
+
+function invite(User $actor, Organization $organization, string $mobile, SystemRole $role = SystemRole::Teacher): TestResponse
+{
+    return test()->actingAs($actor)->post(route('organization.invitations.store', $organization), [
+        'mobile' => $mobile,
+        'role' => roleTemplate($role)->public_id,
+    ]);
+}
+
+function pendingInvitation(Organization $organization, User $invitee, User $inviter, SystemRole $role = SystemRole::Teacher, array $attributes = []): Invitation
+{
+    return Invitation::factory()->create([
+        'organization_id' => $organization->id,
+        'invitee_id' => $invitee->id,
+        'mobile' => $invitee->mobile,
+        'role_id' => roleTemplate($role)->id,
+        'invited_by' => $inviter->id,
+        'expires_at' => now()->addDays(3),
+        ...$attributes,
+    ]);
+}
+
+describe('inviting', function () {
+    it('invites an existing account by mobile number with a role', function () {
         Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
 
-        $owner = User::factory()->create();
-        $organization = Organization::factory()->create();
+        invite($admin, $organization, '01712345678')
+            ->assertRedirect(route('organization.settings.edit', $organization))
+            ->assertSessionHasNoErrors();
 
-        $organization->addMember($owner, SystemRole::Owner);
+        $invitation = withinOrganization($organization, fn () => Invitation::query()->sole());
 
-        $response = $this
-            ->actingAs($owner)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $this->template(SystemRole::Learner)->public_id,
-            ]);
+        expect($invitation->invitee_id)->toBe($invitee->id)
+            ->and($invitation->mobile)->toBe('+8801712345678')
+            ->and($invitation->role_id)->toBe(roleTemplate(SystemRole::Teacher)->id)
+            ->and($invitation->expires_at->isSameDay(now()->addDays(3)))->toBeTrue()
+            ->and($invitation->last_sent_at)->not->toBeNull();
 
-        $response->assertRedirect(route('organization.settings.edit', $organization));
-
-        $this->assertDatabaseHas('invitations', [
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'role_id' => $this->template(SystemRole::Learner)->id,
-        ]);
-
-        $invitation = withinOrganization($organization, fn () => Invitation::query()->where('email', 'invited@example.com')->sole());
         $entry = auditEntries($organization, AuditAction::InvitationCreated)->sole();
-        $this->assertSame($owner->public_id, $entry->actor_public_id);
-        $this->assertSame($invitation->public_id, $entry->subject_public_id);
-        $this->assertSame('invited@example.com', $entry->subject_label);
-        $this->assertSame(['email' => ['from' => null, 'to' => 'invited@example.com'], 'role' => ['from' => null, 'to' => 'learner']], $entry->changes);
-        // Never the secret invitation code.
-        $this->assertStringNotContainsString($invitation->code, json_encode($entry->getAttributes()));
-    }
+        expect($entry->actor_public_id)->toBe($admin->public_id)
+            ->and($entry->subject_public_id)->toBe($invitation->public_id)
+            ->and($entry->subject_label)->toBe('+8801712345678')
+            ->and($entry->changes)->toBe(['mobile' => ['from' => null, 'to' => '+8801712345678'], 'role' => ['from' => null, 'to' => 'teacher']])
+            ->and(json_encode($entry->getAttributes()))->not->toContain($invitation->code);
+    });
 
-    public function test_invitation_email_for_existing_users_uses_login_route()
-    {
-        $owner = User::factory()->create();
-        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => $invitedUser->email,
-            'invited_by' => $owner->id,
-        ]);
-
-        $mail = (new InvitationNotification($invitation))->toMail($invitedUser);
-
-        $this->assertSame(route('login', ['invitation' => $invitation->code]), $mail->actionUrl);
-        $this->assertStringContainsString('dashboard', implode(' ', $mail->introLines));
-    }
-
-    public function test_invitation_email_for_unknown_users_uses_login_route()
-    {
-        $owner = User::factory()->create();
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'unknown@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $mail = (new InvitationNotification($invitation))->toMail((object) []);
-
-        $this->assertSame(route('login', ['invitation' => $invitation->code]), $mail->actionUrl);
-        $this->assertStringContainsString('log in', strtolower(implode(' ', $mail->introLines)));
-    }
-
-    public function test_invitations_can_be_created_by_admins()
-    {
+    it('finds the same account whatever format the number is typed in', function (string $typed) {
         Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
 
-        $owner = User::factory()->create();
-        $admin = User::factory()->create();
-        $organization = Organization::factory()->create();
+        invite($admin, $organization, $typed)->assertSessionHasNoErrors();
 
-        $organization->addMember($owner, SystemRole::Owner);
-        $organization->addMember($admin, SystemRole::Administrator);
+        expect(withinOrganization($organization, fn () => Invitation::query()->sole()->invitee_id))->toBe($invitee->id);
+    })->with(['+8801712345678', '+880 1712-345678', '8801712345678']);
 
-        $response = $this
-            ->actingAs($admin)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $this->template(SystemRole::Learner)->public_id,
-            ]);
-
-        $response->assertRedirect(route('organization.settings.edit', $organization));
-    }
-
-    public function test_existing_organization_memberships_cannot_be_invited()
-    {
+    it('refuses a number no account uses and sends nothing', function () {
         Notification::fake();
+        ['organization' => $organization, 'admin' => $admin] = invitationSetup();
 
-        $owner = User::factory()->create();
-        $member = User::factory()->create(['email' => 'member@example.com']);
-        $organization = Organization::factory()->create();
+        invite($admin, $organization, '01899999999')
+            ->assertSessionHasErrors(['mobile' => 'No account uses this mobile number. Add the person as a new user instead.']);
 
-        $organization->addMember($owner, SystemRole::Owner);
-        $organization->addMember($member, SystemRole::Learner);
+        expect(withinOrganization($organization, fn () => Invitation::query()->count()))->toBe(0);
+        Notification::assertNothingSent();
+    });
 
-        $response = $this
-            ->actingAs($owner)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'member@example.com',
-                'role' => $this->template(SystemRole::Learner)->public_id,
-            ]);
+    it('refuses an invalid number', function () {
+        ['organization' => $organization, 'admin' => $admin] = invitationSetup();
 
-        $response->assertSessionHasErrors('email');
-    }
+        invite($admin, $organization, 'not-a-number')->assertSessionHasErrors('mobile');
+    });
 
-    public function test_duplicate_invitations_cannot_be_created()
-    {
+    it('refuses an active member', function () {
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        $organization->addMember($invitee, SystemRole::Learner);
+
+        invite($admin, $organization, '01712345678')
+            ->assertSessionHasErrors(['mobile' => 'This person is already a member of the organization.']);
+    });
+
+    it('refuses a suspended member and says to reinstate them', function () {
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        $organization->addMember($invitee, SystemRole::Learner, MembershipStatus::Suspended);
+
+        invite($admin, $organization, '01712345678')
+            ->assertSessionHasErrors(['mobile' => 'This person\'s membership is suspended. Reinstate them instead.']);
+    });
+
+    it('refuses a second invitation while one is pending', function () {
+        ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        pendingInvitation($organization, $invitee, $owner);
+
+        invite($admin, $organization, '01712345678')
+            ->assertSessionHasErrors(['mobile' => 'An invitation is already pending for this person.']);
+    });
+
+    it('allows a new invitation once the earlier one expired', function () {
         Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        pendingInvitation($organization, $invitee, $owner, attributes: ['expires_at' => now()->subMinute()]);
 
-        $owner = User::factory()->create();
-        $organization = Organization::factory()->create();
-        $organization->addMember($owner, SystemRole::Owner);
+        invite($admin, $organization, '01712345678')->assertSessionHasNoErrors();
+    });
 
-        Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($owner)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $this->template(SystemRole::Learner)->public_id,
-            ]);
-
-        $response->assertSessionHasErrors('email');
-    }
-
-    public function test_invitations_cannot_be_created_by_members()
-    {
-        $owner = User::factory()->create();
-        $member = User::factory()->create();
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-        $organization->addMember($member, SystemRole::Learner);
-
-        $response = $this
-            ->actingAs($member)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $this->template(SystemRole::Learner)->public_id,
-            ]);
-
-        $response->assertForbidden();
-
-        $this->assertCount(0, auditEntries($organization));
-    }
-
-    public function test_invitations_can_be_cancelled_by_owners()
-    {
-        $owner = User::factory()->create();
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($owner)
-            ->delete(route('organization.invitations.destroy', [$organization, $invitation]));
-
-        $response->assertRedirect(route('organization.settings.edit', $organization));
-
-        $this->assertDatabaseMissing('invitations', [
-            'id' => $invitation->id,
-        ]);
-
-        $entry = auditEntries($organization, AuditAction::InvitationCancelled)->sole();
-        $this->assertSame($owner->public_id, $entry->actor_public_id);
-        $this->assertSame($invitation->public_id, $entry->subject_public_id);
-    }
-
-    public function test_invitations_can_be_accepted()
-    {
-        $owner = User::factory()->create();
-        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'role_id' => $this->template(SystemRole::Teacher)->id,
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($invitedUser)
-            ->post(route('invitations.accept', $invitation));
-
-        $response->assertRedirect(route('dashboard', ['organization' => $organization->slug]));
-        $response->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Invitation accepted.']);
-
-        $this->assertTrue($invitedUser->fresh()->belongsToOrganization($organization));
-        $this->assertNotNull($invitation->fresh()->accepted_at);
-        // Accepting gives the invitation's role.
-        $this->assertSame(['teacher'], array_map(fn (Role $role) => $role->name, app(MemberRoles::class)->ofUser($organization, $invitedUser)));
-
-        $this->assertSame(
-            ['invitation.accepted', 'member.joined'],
-            auditEntries($organization)->pluck('action')->all(),
-        );
-        $joined = auditEntries($organization, AuditAction::MemberJoined)->sole();
-        $this->assertSame($invitedUser->public_id, $joined->actor_public_id);
-        $this->assertSame($invitedUser->public_id, $joined->subject_public_id);
-        $this->assertSame(['role' => ['from' => null, 'to' => 'teacher']], $joined->changes);
-    }
-
-    public function test_invitations_can_be_declined_by_the_invited_user()
-    {
-        $owner = User::factory()->create();
-        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($invitedUser)
-            ->delete(route('invitations.decline', $invitation));
-
-        $response->assertRedirect(route('no-organization'));
-
-        $this->assertDatabaseMissing('invitations', [
-            'id' => $invitation->id,
-        ]);
-
-        $entry = auditEntries($organization, AuditAction::InvitationDeclined)->sole();
-        $this->assertSame($invitedUser->public_id, $entry->actor_public_id);
-        $this->assertSame($invitation->public_id, $entry->subject_public_id);
-    }
-
-    public function test_invitations_cannot_be_declined_by_uninvited_user()
-    {
-        $owner = User::factory()->create();
-        $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($uninvitedUser)
-            ->delete(route('invitations.decline', $invitation));
-
-        $response->assertSessionHasErrors('invitation');
-
-        $this->assertDatabaseHas('invitations', [
-            'id' => $invitation->id,
-        ]);
-    }
-
-    public function test_accepted_invitations_cannot_be_declined()
-    {
-        $owner = User::factory()->create();
-        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->accepted()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($invitedUser)
-            ->delete(route('invitations.decline', $invitation));
-
-        $response->assertSessionHasErrors('invitation');
-
-        $this->assertDatabaseHas('invitations', [
-            'id' => $invitation->id,
-        ]);
-    }
-
-    public function test_invitations_cannot_be_accepted_by_uninvited_user()
-    {
-        $owner = User::factory()->create();
-        $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($uninvitedUser)
-            ->post(route('invitations.accept', $invitation));
-
-        $response->assertSessionHasErrors('invitation');
-
-        $this->assertFalse($uninvitedUser->fresh()->belongsToOrganization($organization));
-
-        $this->assertCount(0, auditEntries($organization));
-    }
-
-    public function test_expired_invitations_cannot_be_accepted()
-    {
-        $owner = User::factory()->create();
-        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
-        $organization = Organization::factory()->create();
-
-        $organization->addMember($owner, SystemRole::Owner);
-
-        $invitation = Invitation::factory()->expired()->create([
-            'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
-            'invited_by' => $owner->id,
-        ]);
-
-        $response = $this
-            ->actingAs($invitedUser)
-            ->post(route('invitations.accept', $invitation));
-
-        $response->assertSessionHasErrors('invitation');
-
-        $this->assertFalse($invitedUser->fresh()->belongsToOrganization($organization));
-    }
-
-    public function test_inviting_with_a_role_holding_a_permission_you_lack_is_refused()
-    {
+    it('refuses the second of two invitations racing past the request check', function () {
         Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
 
-        $owner = User::factory()->create();
-        $admin = User::factory()->create();
-        $organization = Organization::factory()->create();
+        withinOrganization($organization, fn () => app(CreateInvitation::class)->handle($admin, $organization, $invitee, roleTemplate(SystemRole::Teacher)));
 
-        $organization->addMember($owner, SystemRole::Owner);
-        $organization->addMember($admin, SystemRole::Administrator);
+        expect(fn () => withinOrganization($organization, fn () => app(CreateInvitation::class)->handle($admin, $organization, $invitee, roleTemplate(SystemRole::Learner))))
+            ->toThrow(CannotInvite::class, 'An invitation is already pending for this person.');
 
+        expect(withinOrganization($organization, fn () => Invitation::query()->count()))->toBe(1);
+    });
+
+    it('refuses a member without the invitation permission', function () {
+        Notification::fake();
+        ['organization' => $organization, 'invitee' => $invitee] = invitationSetup();
+        $teacher = User::factory()->create();
+        $organization->addMember($teacher, SystemRole::Teacher);
+
+        invite($teacher, $organization, '01712345678')->assertForbidden();
+
+        expect(withinOrganization($organization, fn () => Invitation::query()->count()))->toBe(0);
+        Notification::assertNothingSent();
+    });
+
+    it('refuses a role holding a permission the inviter lacks', function () {
+        Notification::fake();
+        ['organization' => $organization, 'admin' => $admin] = invitationSetup();
         // Administrators hold every permission but managing roles.
         $roleManager = customRole($organization, 'Role manager', [Permission::ManageRoles]);
 
-        $response = $this
-            ->actingAs($admin)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $roleManager->public_id,
-            ]);
+        test()->actingAs($admin)->post(route('organization.invitations.store', $organization), [
+            'mobile' => '01712345678',
+            'role' => $roleManager->public_id,
+        ])->assertSessionHasErrors('role');
 
-        $response->assertSessionHasErrors('role');
-        $this->assertDatabaseMissing('invitations', ['email' => 'invited@example.com']);
-        $this->assertCount(0, auditEntries($organization, AuditAction::InvitationCreated));
+        expect(auditEntries($organization, AuditAction::InvitationCreated))->toHaveCount(0);
+    });
+
+    it('lets only an owner invite to the owner role', function () {
+        Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = invitationSetup();
+
+        invite($admin, $organization, '01712345678', SystemRole::Owner)->assertSessionHasErrors('role');
+        invite($owner, $organization, '01712345678', SystemRole::Owner)->assertSessionHasNoErrors();
+    });
+
+    it('answers not found for another organization\'s role', function () {
+        ['organization' => $organization, 'owner' => $owner] = invitationSetup();
+        $foreign = customRole(Organization::factory()->create(), 'Foreign auditor', [Permission::ViewAudit]);
+
+        test()->actingAs($owner)->post(route('organization.invitations.store', $organization), [
+            'mobile' => '01712345678',
+            'role' => $foreign->public_id,
+        ])->assertNotFound();
+    });
+});
+
+describe('the notice', function () {
+    it('sends an SMS to an account with no email', function () {
+        Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+
+        invite($admin, $organization, '01712345678');
+
+        Notification::assertSentTo($invitee, OrganizationInvitation::class, fn ($notification, array $channels) => $channels === [SmsChannel::class]);
+    });
+
+    it('also sends an email when the account has one', function () {
+        Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        $invitee->forceFill(['email' => 'rahim@example.com'])->save();
+
+        invite($admin, $organization, '01712345678');
+
+        Notification::assertSentTo($invitee, OrganizationInvitation::class, fn ($notification, array $channels) => $channels === [SmsChannel::class, 'mail']);
+    });
+
+    it('names the inviter and organization, links to sign-in and shows no permissions', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = withinOrganization($organization, fn () => pendingInvitation($organization, $invitee, $owner));
+
+        $text = withinOrganization($organization, fn () => (new OrganizationInvitation($invitation))->toSms($invitee));
+        $mail = withinOrganization($organization, fn () => (new OrganizationInvitation($invitation))->toMail($invitee));
+
+        expect($text)->toContain($owner->name)
+            ->toContain($organization->name)
+            ->toContain(route('login', ['invitation' => $invitation->code]))
+            ->not->toContain(':inviterName')
+            ->and($mail->actionUrl)->toBe(route('login', ['invitation' => $invitation->code]));
+
+        foreach (Permission::cases() as $permission) {
+            expect($text)->not->toContain($permission->value);
+        }
+    });
+
+    it('sends the SMS through the configured driver', function () {
+        ['organization' => $organization, 'admin' => $admin] = invitationSetup();
+        $sent = new ArrayObject;
+        app()->instance(SmsSender::class, new class($sent) implements SmsSender
+        {
+            public function __construct(private readonly ArrayObject $sent) {}
+
+            public function send(string $mobileE164, string $message): void
+            {
+                $this->sent->append([$mobileE164, $message]);
+            }
+        });
+
+        invite($admin, $organization, '01712345678');
+
+        expect($sent)->toHaveCount(1)
+            ->and($sent[0][0])->toBe('+8801712345678');
+    });
+
+    it('sends nothing when the surrounding transaction rolls back', function () {
+        Notification::fake();
+        ['organization' => $organization, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+
+        try {
+            DB::transaction(function () use ($organization, $admin, $invitee) {
+                withinOrganization($organization, fn () => app(CreateInvitation::class)->handle($admin, $organization, $invitee, roleTemplate(SystemRole::Teacher)));
+
+                throw new RuntimeException('later step failed');
+            });
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        Notification::assertNothingSent();
+    });
+});
+
+describe('responding', function () {
+    it('accepts into the organization with the invited role and keeps the first membership', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee, 'home' => $home] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))
+            ->assertRedirect(route('dashboard', ['organization' => $organization->slug]))
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Invitation accepted.']);
+
+        expect($invitee->fresh()->belongsToOrganization($organization))->toBeTrue()
+            ->and($invitee->fresh()->belongsToOrganization($home))->toBeTrue()
+            ->and($invitation->fresh()->accepted_at)->not->toBeNull()
+            ->and(auditEntries($organization)->pluck('action')->all())->toBe(['invitation.accepted', 'member.joined']);
+    });
+
+    it('holds staff and learner roles in two organizations with one account', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee, 'home' => $first] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, SystemRole::Learner);
+
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code));
+
+        expect(heldRoleNames($invitee, $first))->toBe(['teacher'])
+            ->and(heldRoleNames($invitee, $organization))->toBe(['learner'])
+            ->and(User::query()->where('mobile', '+8801712345678')->count())->toBe(1);
+    });
+
+    it('refuses another signed-in account presenting the code, without saying whom it is for', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+        $stranger = User::factory()->create(['email' => $invitee->email]);
+
+        test()->actingAs($stranger)->post(route('invitations.accept', $invitation->code))
+            ->assertSessionHasErrors(['invitation' => 'This invitation is not for your account.']);
+        test()->actingAs($stranger)->delete(route('invitations.decline', $invitation->code))
+            ->assertSessionHasErrors('invitation');
+
+        expect($stranger->fresh()->belongsToOrganization($organization))->toBeFalse()
+            ->and($invitation->fresh()->isPending())->toBeTrue()
+            ->and(auditEntries($organization))->toHaveCount(0);
+    });
+
+    it('still lets the invitee accept after their number was corrected', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+        $invitee->forceFill(['mobile' => '+8801811111111'])->save();
+
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))->assertSessionHasNoErrors();
+
+        expect($invitee->fresh()->belongsToOrganization($organization))->toBeTrue();
+    });
+
+    it('declines without a membership', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        test()->actingAs($invitee)->delete(route('invitations.decline', $invitation->code))->assertRedirect(route('no-organization'));
+
+        expect($invitee->fresh()->belongsToOrganization($organization))->toBeFalse()
+            ->and(Invitation::query()->withoutGlobalScopes()->whereKey($invitation->id)->exists())->toBeFalse()
+            ->and(auditEntries($organization, AuditAction::InvitationDeclined)->sole()->actor_public_id)->toBe($invitee->public_id);
+    });
+
+    it('refuses an expired invitation', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['expires_at' => now()->subMinute()]);
+
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))
+            ->assertSessionHasErrors(['invitation' => 'This invitation has expired.']);
+
+        expect($invitee->fresh()->belongsToOrganization($organization))->toBeFalse();
+    });
+
+    it('refuses an accepted invitation', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['accepted_at' => now()]);
+
+        test()->actingAs($invitee)->delete(route('invitations.decline', $invitation->code))->assertSessionHasErrors('invitation');
+    });
+
+    it('lists pending invitations on the dashboard and the no-organization page', function () {
+        ['organization' => $organization, 'owner' => $owner] = invitationSetup();
+        $loner = User::factory()->create();
+        $invitation = pendingInvitation($organization, $loner, $owner);
+
+        test()->actingAs($loner)->get(route('no-organization'))
+            ->assertInertia(fn ($page) => $page->component('no-organization')
+                ->where('pendingInvitations.0.code', $invitation->code)
+                ->where('pendingInvitations.0.organization.name', $organization->name)
+                ->where('pendingInvitations.0.role', 'Teacher'));
+    });
+});
+
+describe('revoking', function () {
+    it('revokes an invitation so it can no longer be accepted', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        test()->actingAs($owner)->delete(route('organization.invitations.destroy', [$organization, $invitation->public_id]))
+            ->assertRedirect(route('organization.settings.edit', $organization));
+
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))->assertSessionHasErrors('invitation');
+
+        expect($invitee->fresh()->belongsToOrganization($organization))->toBeFalse()
+            ->and(auditEntries($organization, AuditAction::InvitationCancelled)->sole()->subject_public_id)->toBe($invitation->public_id);
+    });
+
+    it('refuses a member without the cancel permission', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+        $teacher = User::factory()->create();
+        $organization->addMember($teacher, SystemRole::Teacher);
+
+        test()->actingAs($teacher)->delete(route('organization.invitations.destroy', [$organization, $invitation->public_id]))->assertForbidden();
+
+        expect($invitation->fresh())->not->toBeNull();
+    });
+
+    it('does not address invitations by their code', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        test()->actingAs($owner)->delete(route('organization.invitations.destroy', [$organization, $invitation->code]))->assertNotFound();
+
+        expect($invitation->fresh())->not->toBeNull();
+    });
+});
+
+describe('codes stay with the invitee', function () {
+    it('keeps invitation codes out of the settings page', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        $response = test()->actingAs($owner)->get(route('organization.settings.edit', $organization));
+
+        $response->assertInertia(fn ($page) => $page->where('invitations.0.publicId', $invitation->public_id)
+            ->where('invitations.0.mobile', '+8801712345678')
+            ->missing('invitations.0.code'));
+        expect($response->getContent())->not->toContain($invitation->code);
+    });
+
+    it('generates organization invitation addresses with the public id', function () {
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+
+        expect(route('organization.invitations.destroy', [$organization, $invitation]))
+            ->toContain($invitation->public_id)
+            ->not->toContain($invitation->code);
+    });
+});
+
+describe('resending', function () {
+    function resend(User $actor, Organization $organization, Invitation $invitation): TestResponse
+    {
+        return test()->actingAs($actor)
+            ->from(route('organization.settings.edit', $organization))
+            ->post(route('organization.invitations.resend', [$organization, $invitation->public_id]));
     }
 
-    public function test_inviting_an_administrator_to_the_owner_role_is_refused()
-    {
+    it('sends again with a new code and expiry, and the old link stops working', function () {
         Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['expires_at' => now()->addHour(), 'last_sent_at' => now()->subHour()]);
+        $oldCode = $invitation->code;
 
-        $owner = User::factory()->create();
-        $admin = User::factory()->create();
-        $organization = Organization::factory()->create();
+        resend($admin, $organization, $invitation)
+            ->assertRedirect(route('organization.settings.edit', $organization))
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Invitation resent.']);
 
-        $organization->addMember($owner, SystemRole::Owner);
-        $organization->addMember($admin, SystemRole::Administrator);
+        $invitation->refresh();
+        expect($invitation->code)->not->toBe($oldCode)
+            ->and($invitation->expires_at->isSameDay(now()->addDays(3)))->toBeTrue();
+        Notification::assertSentTo($invitee, OrganizationInvitation::class, fn (OrganizationInvitation $notification) => $notification->invitation->code === $invitation->code);
 
-        $this
-            ->actingAs($admin)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $this->template(SystemRole::Owner)->public_id,
-            ])
-            ->assertSessionHasErrors('role');
+        test()->actingAs($invitee)->post(route('invitations.accept', $oldCode))->assertSessionHasErrors('invitation');
+        test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))->assertSessionHasNoErrors();
 
-        $this->assertDatabaseMissing('invitations', ['email' => 'invited@example.com']);
-    }
+        $entry = auditEntries($organization, AuditAction::InvitationResent)->sole();
+        expect($entry->actor_public_id)->toBe($admin->public_id)
+            ->and($entry->subject_public_id)->toBe($invitation->public_id)
+            ->and($entry->subject_label)->toBe('+8801712345678')
+            ->and(json_encode($entry->getAttributes()))->not->toContain($oldCode)->not->toContain($invitation->code);
+    });
 
-    public function test_inviting_with_another_organization_s_role_is_not_found()
-    {
+    it('makes an expired invitation pending again', function () {
         Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['expires_at' => now()->subDay(), 'last_sent_at' => now()->subDays(4)]);
 
-        $owner = User::factory()->create();
-        $organization = Organization::factory()->create();
-        $organization->addMember($owner, SystemRole::Owner);
+        resend($owner, $organization, $invitation)->assertSessionHasNoErrors();
 
+        expect($invitation->fresh()->isPending())->toBeTrue();
+    });
+
+    it('refuses a second resend within a minute and sends nothing', function () {
+        Notification::fake();
+        $this->freezeSecond();
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['last_sent_at' => now()->subHour()]);
+
+        resend($owner, $organization, $invitation);
+        $code = $invitation->fresh()->code;
+
+        $this->travel(30)->seconds();
+        resend($owner, $organization, $invitation)
+            ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Please wait 30 seconds before resending this invitation.']);
+
+        expect($invitation->fresh()->code)->toBe($code);
+        Notification::assertSentToTimes($invitee, OrganizationInvitation::class, 1);
+
+        $this->travel(31)->seconds();
+        resend($owner, $organization, $invitation)->assertSessionHasNoErrors();
+        Notification::assertSentToTimes($invitee, OrganizationInvitation::class, 2);
+    });
+
+    it('refuses an accepted invitation', function () {
+        Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, attributes: ['accepted_at' => now()]);
+
+        resend($owner, $organization, $invitation)
+            ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This invitation has already been accepted.']);
+
+        Notification::assertNothingSent();
+    });
+
+    it('refuses a member without the invitation permission', function () {
+        Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
+        $teacher = User::factory()->create();
+        $organization->addMember($teacher, SystemRole::Teacher);
+
+        resend($teacher, $organization, $invitation)->assertForbidden();
+
+        Notification::assertNothingSent();
+        expect(auditEntries($organization, AuditAction::InvitationResent))->toHaveCount(0);
+    });
+
+    it('re-checks the role against the resender\'s permissions', function () {
+        Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner, SystemRole::Owner);
+
+        resend($admin, $organization, $invitation)
+            ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Only an owner can grant or revoke the owner role.']);
+
+        Notification::assertNothingSent();
+    });
+
+    it('answers not found for another organization\'s invitation under either address', function () {
+        Notification::fake();
+        ['organization' => $organization, 'owner' => $owner, 'invitee' => $invitee] = invitationSetup();
+        $invitation = pendingInvitation($organization, $invitee, $owner);
         $other = Organization::factory()->create();
-        $foreign = customRole($other, 'Foreign auditor', [Permission::ViewAudit]);
+        $otherOwner = User::factory()->create();
+        $other->addMember($otherOwner, SystemRole::Owner);
 
-        $this
-            ->actingAs($owner)
-            ->post(route('organization.invitations.store', $organization), [
-                'email' => 'invited@example.com',
-                'role' => $foreign->public_id,
-            ])
-            ->assertNotFound();
+        resend($otherOwner, $organization, $invitation)->assertNotFound();
+        resend($otherOwner, $other, $invitation)->assertNotFound();
 
-        $this->assertDatabaseMissing('invitations', ['email' => 'invited@example.com']);
-    }
+        Notification::assertNothingSent();
+    });
+});
 
-    private function template(SystemRole $role): Role
-    {
-        return app(MemberRoles::class)->template($role);
-    }
-}
+describe('rate limits', function () {
+    it('refuses the eleventh invitation request in a minute', function () {
+        Notification::fake();
+        ['organization' => $organization, 'admin' => $admin] = invitationSetup();
+
+        foreach (range(1, 10) as $attempt) {
+            invite($admin, $organization, '01899999999')->assertSessionHasErrors('mobile');
+        }
+
+        invite($admin, $organization, '01712345678')->assertTooManyRequests();
+
+        expect(withinOrganization($organization, fn () => Invitation::query()->count()))->toBe(0);
+        Notification::assertNothingSent();
+    });
+});

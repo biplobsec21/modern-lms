@@ -49,7 +49,17 @@ class ResolveOrganization
 
         $this->current->set($organization);
         $request->route()?->setParameter('organization', $organization);
-        $request->session()->put(self::SESSION_KEY, $organization->id);
+        $session = $request->session();
+        $previous = $session->get(self::SESSION_KEY);
+
+        // Opening a different organization issues a new session id, keeping
+        // the data and the CSRF token so other open tabs keep working (SEC-05).
+        // Sign-in already rotates it, so the first organization does not.
+        if ($previous !== null && (int) $previous !== $organization->id) {
+            $session->migrate(true);
+        }
+
+        $session->put(self::SESSION_KEY, $organization->id);
         $user->rememberOrganization($organization);
 
         URL::defaults(['organization' => $organization->slug]);

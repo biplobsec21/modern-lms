@@ -13,6 +13,7 @@ use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Testing\TestResponse;
 
 pest()->group('isolation');
 
@@ -81,4 +82,43 @@ it('takes the organization from the address, never from the session or the reque
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('currentOrganization.slug', $mine->slug))
         ->assertSessionHas(ResolveOrganization::SESSION_KEY, $mine->id);
+});
+
+describe('switching organization (SEC-05)', function () {
+    /**
+     * Sends the session cookie a browser would, so the session id carries
+     * over between requests and a change to it shows.
+     */
+    function visitWithSessionCookie(string $url): TestResponse
+    {
+        return test()->withCookie(config('session.cookie'), session()->getId())->get($url);
+    }
+
+    it('issues a new session id, keeping the sign-in and the CSRF token', function () {
+        $user = User::factory()->inOrganization()->create();
+        $first = $user->currentOrganization;
+        $second = Organization::factory()->create();
+        $second->addMember($user, SystemRole::Learner);
+
+        $this->actingAs($user)->get(route('dashboard', $first))->assertOk();
+        [$id, $token] = [session()->getId(), session()->token()];
+
+        visitWithSessionCookie(route('dashboard', $second))->assertOk();
+
+        expect(session()->getId())->not->toBe($id)
+            ->and(session()->token())->toBe($token);
+        $this->assertAuthenticatedAs($user);
+    });
+
+    it('keeps the session id between pages of the same organization', function () {
+        $user = User::factory()->inOrganization()->create();
+        $organization = $user->currentOrganization;
+
+        $this->actingAs($user)->get(route('dashboard', $organization))->assertOk();
+        $id = session()->getId();
+
+        visitWithSessionCookie(route('organization.settings.edit', $organization))->assertOk();
+
+        expect(session()->getId())->toBe($id);
+    });
 });

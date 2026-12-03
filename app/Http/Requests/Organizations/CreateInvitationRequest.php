@@ -6,7 +6,8 @@ use App\Models\Organization;
 use App\Models\Role;
 use App\Models\User;
 use App\Rules\GrantableRole;
-use App\Rules\UniqueInvitation;
+use App\Rules\InvitableMobile;
+use App\Rules\Mobile;
 use App\Support\Access\MemberRoles;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,7 +36,7 @@ class CreateInvitationRequest extends FormRequest
         abort_if(! $actor instanceof User, 403);
 
         return [
-            'email' => ['required', 'string', 'email', 'max:255', new UniqueInvitation($this->organization())],
+            'mobile' => ['bail', 'required', 'string', 'max:30', new Mobile, new InvitableMobile($this->organization())],
             'role' => ['bail', 'required', 'string', new GrantableRole($actor, $this->organization())],
         ];
     }
@@ -47,6 +48,18 @@ class CreateInvitationRequest extends FormRequest
         abort_if(! $organization instanceof Organization, 404);
 
         return $organization;
+    }
+
+    /**
+     * The account named by the validated `mobile` field.
+     */
+    public function invitee(): User
+    {
+        $invitee = User::findByMobile((string) $this->validated('mobile'));
+
+        abort_if($invitee === null, 404);
+
+        return $invitee;
     }
 
     /**

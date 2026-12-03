@@ -36,22 +36,16 @@ final class InvitationCodes
     }
 
     /**
-     * Pending invitations addressed to this person's email, in any
-     * organization. An account without an email has none.
+     * Pending invitations for this person's account, in any active
+     * organization (ORG-06).
      *
      * @return Collection<int, Invitation>
      */
     public function pendingFor(User $user): Collection
     {
-        $email = strtolower((string) $user->email);
-
-        if ($email === '') {
-            return new Collection;
-        }
-
         return Tenancy::acrossOrganizations(fn (): Collection => Invitation::query()
-            ->with(['inviter', 'organization'])
-            ->whereRaw('LOWER(email) = ?', [$email])
+            ->with(['inviter', 'organization', 'role'])
+            ->where('invitee_id', $user->id)
             ->whereNull('accepted_at')
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
             ->whereHas('organization', fn ($query) => $query->where('status', OrganizationStatus::Active))
@@ -59,9 +53,6 @@ final class InvitationCodes
             ->get());
     }
 
-    /**
-     * Deletes expired invitations in every organization (scheduled daily).
-     */
     public function deleteExpired(): int
     {
         return Tenancy::acrossOrganizations(fn (): int => Invitation::query()

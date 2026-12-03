@@ -3,6 +3,8 @@
 namespace App\Notifications\Organizations;
 
 use App\Models\Invitation as InvitationModel;
+use App\Models\User;
+use App\Notifications\Channels\SmsChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -27,7 +29,27 @@ class OrganizationInvitation extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        // Every account has a mobile number; email is optional (ACC-01).
+        $channels = [SmsChannel::class];
+
+        if ($notifiable instanceof User && filled($notifiable->email)) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
+    }
+
+    /**
+     * The SMS text: who invited, to which organization, and where to sign in.
+     * It names no role permissions and no organization data.
+     */
+    public function toSms(object $notifiable): string
+    {
+        return __(':inviterName invited you to join :organizationName. Sign in to accept or decline: :url', [
+            'inviterName' => $this->invitation->inviter->name,
+            'organizationName' => $this->invitation->organization->name,
+            'url' => $this->link(),
+        ]);
     }
 
     /**
@@ -47,7 +69,7 @@ class OrganizationInvitation extends Notification implements ShouldQueue
             ->line(__('Log in and visit your dashboard to accept or decline this invitation.'))
             ->action(
                 __('Log in'),
-                route('login', ['invitation' => $this->invitation->code]),
+                $this->link(),
             );
     }
 
@@ -64,5 +86,10 @@ class OrganizationInvitation extends Notification implements ShouldQueue
             'organization_name' => $this->invitation->organization->name,
             'role' => $this->invitation->role?->name,
         ];
+    }
+
+    private function link(): string
+    {
+        return route('login', ['invitation' => $this->invitation->code]);
     }
 }

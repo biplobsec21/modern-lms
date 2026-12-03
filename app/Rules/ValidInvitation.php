@@ -22,8 +22,10 @@ class ValidInvitation implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! $value instanceof Invitation || ! $this->user instanceof User) {
-            $fail(__('This invitation was sent to a different email address.'));
+        // An invitation for another account answers like an unknown one, so
+        // the code never reveals whom it is for (SEC-16).
+        if (! $value instanceof Invitation || ! $this->user instanceof User || (int) $value->invitee_id !== (int) $this->user->id) {
+            $fail(__('This invitation is not for your account.'));
 
             return;
         }
@@ -38,10 +40,6 @@ class ValidInvitation implements ValidationRule
             $fail(__('This invitation has expired.'));
 
             return;
-        }
-
-        if (strtolower($value->email) !== strtolower($this->user->email)) {
-            $fail(__('This invitation was sent to a different email address.'));
         }
     }
 }

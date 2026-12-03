@@ -4,12 +4,17 @@ namespace App\Http\Requests\Users;
 
 use App\Actions\Users\CreateUserData;
 use App\Domain\Identity\MobileNumber;
+use App\Domain\Invitations\CannotInvite;
+use App\Models\Organization;
 use App\Models\User;
 use App\Rules\Mobile;
+use App\Support\Invitations\Invitees;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 class StoreUserRequest extends OrganizationUserRequest
 {
@@ -69,7 +74,32 @@ class StoreUserRequest extends OrganizationUserRequest
 
             if ($mobile !== null && User::query()->where('mobile', $mobile)->exists()) {
                 $fail(__('This mobile number already belongs to an account.'));
+                $this->offerInvitation();
             }
         };
+    }
+
+    /**
+     * When the number already has an account, let the form offer to invite
+     * that account instead (ACC-04): only to someone who may send
+     * invitations, and only when the account could be invited here. The
+     * invitation itself goes through the invitation route and its rules.
+     */
+    public function offerInvitation(): void
+    {
+        $organization = $this->route('organization');
+        $mobile = Mobile::normalize($this->input('mobile'));
+
+        if (! $organization instanceof Organization || $mobile === null || ! Gate::allows('inviteMember', $organization)) {
+            return;
+        }
+
+        try {
+            app(Invitees::class)->assertInvitable($organization, User::findByMobile($mobile));
+        } catch (CannotInvite) {
+            return;
+        }
+
+        Inertia::flash('existingAccount', ['mobile' => $mobile]);
     }
 }

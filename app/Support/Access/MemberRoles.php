@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Access;
 
+use App\Enums\MembershipStatus;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\Organization;
@@ -11,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -147,16 +149,56 @@ final class MemberRoles
     }
 
     /**
-     * Number of owners, locking their assignment rows for the rest of the
-     * transaction so two owners cannot remove each other at the same time.
+     * Number of owners with an active membership, locking their assignment
+     * and membership rows for the rest of the transaction so two owners
+     * cannot remove or suspend each other at the same time. A suspended
+     * owner does not count (business rule 2).
      */
     public function lockOwners(Organization $organization): int
     {
         return DB::table('model_has_roles')
-            ->where('organization_id', $organization->id)
-            ->where('role_id', $this->template(SystemRole::Owner)->id)
+            ->join('organization_memberships', function (JoinClause $join): void {
+                $join->on('organization_memberships.user_id', '=', 'model_has_roles.model_id')
+                    ->on('organization_memberships.organization_id', '=', 'model_has_roles.organization_id');
+            })
+            ->where('model_has_roles.organization_id', $organization->id)
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->where('model_has_roles.role_id', $this->template(SystemRole::Owner)->id)
+            ->where('organization_memberships.status', MembershipStatus::Active->value)
             ->lockForUpdate()
             ->count();
+    }
+
+    /**
+     * Whether the person holds the owner role, whatever their membership
+     * status.
+     */
+    public function holdsOwnerRole(Organization $organization, User $user): bool
+    {
+        return DB::table('model_has_roles')
+            ->where('organization_id', $organization->id)
+            ->where('model_type', (new User)->getMorphClass())
+            ->where('model_id', $user->id)
+            ->where('role_id', $this->template(SystemRole::Owner)->id)
+            ->exists();
+    }
+
+    /**
+     * Permissions of the roles the person holds, whatever their membership
+     * status. Used to compare people when suspending or reinstating, where
+     * a suspended member would otherwise look permission-less.
+     *
+     * @return list<Permission>
+     */
+    public function heldPermissions(Organization $organization, User $user): array
+    {
+        $held = [];
+
+        foreach ($this->ofUser($organization, $user) as $role) {
+            array_push($held, ...self::permissionsOf($role));
+        }
+
+        return array_values(array_filter(Permission::cases(), fn (Permission $permission) => in_array($permission, $held, true)));
     }
 
     public function grant(Organization $organization, User $user, Role $role): void

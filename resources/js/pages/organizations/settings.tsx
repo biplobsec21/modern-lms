@@ -63,6 +63,7 @@ export default function OrganizationSettings({
                 <OrganizationInvitationsList
                     organization={organization}
                     invitations={invitations}
+                    canResendInvitation={can.inviteMember}
                     canCancelInvitation={can.cancelInvitation}
                 />
             </div>

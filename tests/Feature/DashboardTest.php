@@ -45,7 +45,7 @@ class DashboardTest extends TestCase
 
         $invitation = Invitation::factory()->create([
             'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
+            'invitee_id' => $invitedUser->id,
             'invited_by' => $owner->id,
         ]);
 
@@ -75,7 +75,7 @@ class DashboardTest extends TestCase
 
         Invitation::factory()->accepted()->create([
             'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
+            'invitee_id' => $invitedUser->id,
             'invited_by' => $owner->id,
         ]);
 
@@ -100,7 +100,7 @@ class DashboardTest extends TestCase
 
         $invitation = Invitation::factory()->expired()->create([
             'organization_id' => $organization->id,
-            'email' => 'invited@example.com',
+            'invitee_id' => $invitedUser->id,
             'invited_by' => $owner->id,
         ]);
 
@@ -129,7 +129,6 @@ class DashboardTest extends TestCase
 
         $invitation = Invitation::factory()->expired()->create([
             'organization_id' => $organization->id,
-            'email' => 'someone@example.com',
             'invited_by' => $owner->id,
         ]);
 

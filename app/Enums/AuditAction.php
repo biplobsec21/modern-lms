@@ -23,8 +23,11 @@ enum AuditAction: string
     case MemberRoleRevoked = 'member.role_revoked';
     case MemberRemoved = 'member.removed';
     case MemberJoined = 'member.joined';
+    case MemberSuspended = 'member.suspended';
+    case MemberReinstated = 'member.reinstated';
 
     case InvitationCreated = 'invitation.created';
+    case InvitationResent = 'invitation.resent';
     case InvitationCancelled = 'invitation.cancelled';
     case InvitationAccepted = 'invitation.accepted';
     case InvitationDeclined = 'invitation.declined';
@@ -64,8 +67,8 @@ enum AuditAction: string
     {
         return match ($this) {
             self::OrganizationCreated, self::OrganizationRenamed => AuditActionGroup::Organization,
-            self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined => AuditActionGroup::Membership,
-            self::InvitationCreated, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
+            self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
+            self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
             self::UserCreated, self::UserPasswordReset, self::UserMobileCorrected => AuditActionGroup::UserAdministration,
             self::RoleCreated, self::RoleUpdated, self::RoleDeleted, self::MemberRoleGranted, self::MemberRoleRevoked => AuditActionGroup::Access,
             self::SignedIn, self::SignInFailed, self::SignInLockedOut, self::SignedOut => AuditActionGroup::Authentication,
@@ -95,6 +98,8 @@ enum AuditAction: string
             self::MemberRoleChanged,
             self::MemberRoleGranted,
             self::MemberRoleRevoked,
+            self::MemberSuspended,
+            self::MemberReinstated,
             self::RoleCreated,
             self::RoleUpdated,
             self::RoleDeleted,
@@ -119,7 +124,10 @@ enum AuditAction: string
             self::RoleDeleted => 'Role deleted',
             self::MemberRemoved => 'Member removed',
             self::MemberJoined => 'Member joined',
+            self::MemberSuspended => 'Member suspended',
+            self::MemberReinstated => 'Member reinstated',
             self::InvitationCreated => 'Invitation sent',
+            self::InvitationResent => 'Invitation resent',
             self::InvitationCancelled => 'Invitation cancelled',
             self::InvitationAccepted => 'Invitation accepted',
             self::InvitationDeclined => 'Invitation declined',

@@ -15,7 +15,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { dashboard } from '@/routes';
-import type { DashboardInvitation } from '@/types';
+import type { PendingInvitation } from '@/types';
 
 /*
  * Reference implementation of the compact theme (openspec: compact-theme):
@@ -25,7 +25,7 @@ import type { DashboardInvitation } from '@/types';
  */
 
 type Props = {
-    pendingInvitations?: DashboardInvitation[];
+    pendingInvitations?: PendingInvitation[];
 };
 
 export default function Dashboard({ pendingInvitations = [] }: Props) {

@@ -17,18 +17,21 @@ use Illuminate\Support\Str;
  * @property string $public_id
  * @property string $code
  * @property int $organization_id
- * @property string $email
+ * @property int $invitee_id
+ * @property string $mobile
  * @property int|null $role_id
  * @property int $invited_by
  * @property Carbon|null $expires_at
  * @property Carbon|null $accepted_at
+ * @property Carbon|null $last_sent_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Organization $organization
  * @property-read User $inviter
+ * @property-read User $invitee
  * @property-read Role|null $role
  */
-#[Fillable(['organization_id', 'email', 'role_id', 'invited_by', 'expires_at', 'accepted_at'])]
+#[Fillable(['organization_id', 'invitee_id', 'mobile', 'role_id', 'invited_by', 'expires_at', 'accepted_at', 'last_sent_at'])]
 class Invitation extends Model
 {
     /** @use HasFactory<InvitationFactory> */
@@ -46,6 +49,16 @@ class Invitation extends Model
                 $invitation->code = Str::random(64);
             }
         });
+    }
+
+    /**
+     * Get the account the invitation is for.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function invitee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invitee_id');
     }
 
     /**
@@ -103,14 +116,24 @@ class Invitation extends Model
         return [
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
+            'last_sent_at' => 'datetime',
         ];
     }
 
     /**
-     * Get the route key for the model.
+     * Organization pages name an invitation by its public id; the secret code
+     * reaches only the invited account (SEC-16).
      */
     public function getRouteKeyName(): string
     {
-        return 'code';
+        return 'public_id';
+    }
+
+    /**
+     * Replace the secret code, so links carrying the old one stop working.
+     */
+    public function renewCode(): void
+    {
+        $this->code = Str::random(64);
     }
 }

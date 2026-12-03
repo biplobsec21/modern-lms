@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\MembershipStatus;
 use App\Enums\SystemRole;
+use App\Models\Membership;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -12,7 +14,7 @@ require_once __DIR__.'/Support.php';
 beforeEach(fn () => $this->withoutVite());
 
 const USER_ROW_KEYS = [
-    'publicId', 'name', 'mobile', 'email', 'roles',
+    'publicId', 'name', 'mobile', 'email', 'status', 'roles',
     'must_change_password', 'first_signed_in_at', 'created_at', 'is_self',
 ];
 
@@ -248,4 +250,28 @@ it('does not require a verified email address', function () {
     $staff->addMember($admin, SystemRole::Administrator);
 
     $this->actingAs($admin)->get(route('users.index', ['organization' => $staff]))->assertOk();
+});
+
+it('lists suspended members with their status (ACC-07)', function () {
+    ['organization' => $organization, 'owner' => $owner, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    Membership::query()->withoutGlobalScopes()
+        ->where('organization_id', $organization->id)->where('user_id', $member->id)
+        ->update(['status' => MembershipStatus::Suspended->value]);
+
+    $rows = collect($this->actingAs($admin)
+        ->get(route('users.index', ['organization' => $organization]))
+        ->assertOk()
+        ->inertiaProps('users.data'))->keyBy('publicId');
+
+    expect($rows[$member->public_id]['status'])->toBe('suspended')
+        ->and($rows[$owner->public_id]['status'])->toBe('active');
+
+    $this->actingAs($admin)
+        ->get(route('users.edit', ['organization' => $organization, 'user' => $member->public_id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('user.status', 'suspended')
+            ->where('revocableRoles', [])
+            ->where('can.manageRoles', false)
+            ->where('can.resetPassword', false)
+            ->where('can.updateMobile', false));
 });

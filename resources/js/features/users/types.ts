@@ -1,3 +1,4 @@
+import type { MembershipStatus } from '@/types/organizations';
 import type { PaginationMeta } from '@/types/pagination';
 import type { RoleOption } from '@/types/roles';
 
@@ -12,6 +13,8 @@ export type ManagedUser = {
     email: string | null;
     /** The roles held in this organization, without permissions. */
     roles: RoleOption[];
+    /** Membership status in this organization. */
+    status: MembershipStatus;
     must_change_password: boolean;
     /** ISO 8601, or null when the user has never signed in. */
     first_signed_in_at: string | null;
@@ -36,4 +39,10 @@ export type PaginatedUsers = {
 
 export type UserFilters = {
     search: string;
+};
+
+/** Flashed by the create-user route when the number already has an account that may be invited instead. */
+export type ExistingAccountFlash = {
+    /** E.164. */
+    mobile: string;
 };

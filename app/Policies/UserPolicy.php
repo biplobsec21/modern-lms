@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\Permission;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\Access;
@@ -29,9 +30,17 @@ class UserPolicy
     /**
      * Open another user's page in user administration.
      */
+    /**
+     * Suspended members can be looked at, though not changed (ACC-07).
+     */
     public function view(User $actor, User $target, Organization $organization): bool
     {
-        return $this->allows($actor, $target, $organization, Permission::ViewUsers);
+        return ! $actor->is($target)
+            && $this->access->allows($actor, Permission::ViewUsers, $organization)
+            && Membership::query()
+                ->where('organization_id', $organization->id)
+                ->where('user_id', $target->id)
+                ->exists();
     }
 
     public function create(User $actor, Organization $organization): bool

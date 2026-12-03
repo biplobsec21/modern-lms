@@ -4,11 +4,27 @@ import { useTranslation } from '@/hooks/use-translation';
 export type NothingToChangeCardProps = {
     /** The signed-in user is looking at their own account. */
     isSelf: boolean;
+    /** The user's membership is suspended: nothing changes until reinstated. */
+    suspended?: boolean;
 };
 
 /** Explains why the edit page offers no forms for this user. */
-export function NothingToChangeCard({ isSelf }: NothingToChangeCardProps) {
+export function NothingToChangeCard({
+    isSelf,
+    suspended = false,
+}: NothingToChangeCardProps) {
     const { t } = useTranslation();
+
+    if (suspended) {
+        return (
+            <SectionCard
+                title={t('This member is suspended')}
+                description={t(
+                    'Reinstate them under Settings → Organization to make changes.',
+                )}
+            />
+        );
+    }
 
     return (
         <SectionCard

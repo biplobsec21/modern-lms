@@ -38,6 +38,14 @@ class OrganizationPolicy
         return $this->access->allows($user, Permission::ManageMembers, $organization);
     }
 
+    /**
+     * Suspend or reinstate a membership (ACC-07).
+     */
+    public function suspendMember(User $user, Organization $organization): bool
+    {
+        return $this->access->allows($user, Permission::ManageMembers, $organization);
+    }
+
     public function inviteMember(User $user, Organization $organization): bool
     {
         return $this->access->allows($user, Permission::CreateInvitation, $organization);

@@ -103,6 +103,9 @@ the isolation suite (`tests/Feature/Tenancy`, `tests/Arch/TenancyTest.php`, Pest
   organization, then selects the organization in `CurrentOrganization`, sets the URL
   default, records it as the person's last organization, and clears it when the
   request ends. Membership is read from the database on every request (TEN-09).
+- Opening a different organization than the one the session last held issues a new
+  session id (`Session::migrate(true)`), keeping the sign-in and the CSRF token so other
+  tabs keep working (SEC-05). Pages within the same organization keep the id.
 - `CurrentOrganization` is a scoped binding: empty at the start of each request and
   job. `get()` and `id()` throw `NoOrganizationSelected` when it is empty. Outside
   Support, Http, Jobs and the service provider, code receives the organization as an
@@ -157,7 +160,7 @@ only way to do so, and only the classes on `TENANCY_BYPASS_ALLOWED` in
 | Class | Why |
 | --- | --- |
 | `UserOrganizations` | a person's active memberships, for the switcher and the landing choice |
-| `InvitationCodes` | an invitation found by code or invited email before an organization is chosen; the daily cleanup |
+| `InvitationCodes` | an invitation found by code, or the invitee's pending invitations, before an organization is chosen; the daily cleanup |
 | `DemoUserSeeder` | console seeding of the demo organizations |
 | `Database\Factories\Concerns` | test factories |
 
@@ -165,6 +168,35 @@ Use it only when the work is genuinely about more than one organization and ther
 request selecting one. Put the query in one small class in `app/Support/Tenancy`, add it
 to the allow-list with a reason, and give it a test. `withoutGlobalScope(s)` is never
 used.
+
+### Memberships and invitations
+
+Requirements: `openspec/specs/invitations/spec.md` and `openspec/specs/organizations/spec.md`
+(ORG-05, ORG-06, ACC-04, ACC-05, ACC-07, SEC-04, SEC-05, SEC-16).
+
+- **Invitations are bound to the invitee.** An invitation names an existing account
+  (`invitee_id`); `mobile` is the number the inviter typed, kept for display. Accepting
+  checks the signed-in account against `invitee_id`, so a forwarded link is useless to
+  anyone else. There is no invitation for someone without an account: the administrator
+  creates the user instead, and "Add user" with a taken number offers the invitation.
+  `App\Support\Invitations\Invitees` decides whether an account can be invited (no
+  membership of any status, no pending invitation), for both the form request and the
+  `CreateInvitation` action inside its lock.
+- **Codes never reach organization pages.** Organization pages and routes name an
+  invitation by `public_id` (its route key). The 64-character code travels only in the
+  SMS and email to the invitee and in the invitee's own `pendingInvitations` prop
+  (`App\Data\PendingInvitation`). Resending (`ResendInvitation`) issues a new code, so
+  the old link stops working, and is limited to once a minute per invitation; creating
+  and resending share the `invitations` rate limit (10 a minute per person).
+- **Notices** go through `OrganizationInvitation` on the SMS channel
+  (`App\Notifications\Channels\SmsChannel`, which uses `SmsSender`), plus mail when the
+  account has an email address, after the transaction commits.
+- **Suspension** (`SuspendMember`, `ReinstateMember`) sets `organization_memberships.status`.
+  A suspended member is refused by `ResolveOrganization` and holds no permissions in
+  `Access`, but keeps their role assignments, so reinstating needs no new grant. Both
+  actions, and `RemoveMember`, lock the two membership rows (`MembershipLocks`) and use
+  `Guard::assertCanManageMembership`: never yourself, never someone whose held roles carry
+  a permission you lack, whatever their status.
 
 ### Queued jobs
 
@@ -245,7 +277,7 @@ record is renamed or deleted.
    Account events use `recordPlatform()`.
 3. Pass only what changed. `AuditChanges` stores sensitive keys (password, token, code,
    secret, recovery, two_factor...) as `"changed"`, refuses values over 1,000 characters
-   and objects. Name invitations by public id and email, never by their code.
+   and objects. Name invitations by public id and mobile number, never by their code.
 4. Test it: `auditEntries($organization, AuditAction::...)` or `platformAuditEntries()`
    in the Action's test, including a refused case that leaves no entry.
    `tests/Arch/AuditTest.php` fails for a writing Action that never uses `AuditLog`;
@@ -339,7 +371,7 @@ Roles and permissions use `spatie/laravel-permission` with its teams feature (RO
 ### Checking and granting
 
 - **`App\Support\Access\Access`** answers "may this person do this here": an active membership first, then the permissions of the roles held in that organization. Policies and page data ask it; it is a scoped singleton, and Actions that change roles flush it.
-- **`App\Domain\Access\GrantRules`** holds the rules on plain values: grant only permissions you hold, the owner role only by owners, never act on yourself or on someone holding a permission you lack, never leave an organization without an owner, never edit a template or delete a held role. `App\Support\Access\Guard` gathers the values and applies them inside an Action's transaction.
+- **`App\Domain\Access\GrantRules`** holds the rules on plain values: grant only permissions you hold, the owner role only by owners, never act on yourself or on someone holding a permission you lack, never leave an organization without an *active* owner (`MemberRoles::lockOwners()` counts only owners whose membership is active, so suspending, removing or demoting the last active owner is refused), never edit a template or delete a held role. `App\Support\Access\Guard` gathers the values and applies them inside an Action's transaction.
 - **`App\Support\Access\MemberRoles`** and **`RoleDefinitions`** read and write assignments and custom roles; Actions in `app/Actions/Access` (`GrantRole`, `RevokeRole`, `CreateRole`, `UpdateRole`, `DeleteRole`) use them and record `access` audit entries.
 - An architecture test allows the package's checks and writes (`hasRole`, `assignRole`, `syncPermissions`, …) only in `App\Support\Access` and `App\Actions`.
 - Pages get the held permission keys as the shared `permissions` prop, for showing controls only; per-record answers come in a page's `can` prop.

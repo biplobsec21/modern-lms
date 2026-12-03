@@ -27,11 +27,15 @@ export function CancelInvitationModal({
             return;
         }
 
-        router.visit(destroyInvitation([organization.slug, invitation.code]), {
-            onStart: () => setProcessing(true),
-            onFinish: () => setProcessing(false),
-            onSuccess: () => onOpenChange(false),
-        });
+        router.visit(
+            destroyInvitation([organization.slug, invitation.publicId]),
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => onOpenChange(false),
+            },
+        );
     };
 
     return (
@@ -40,8 +44,8 @@ export function CancelInvitationModal({
             onOpenChange={onOpenChange}
             title={t('Cancel invitation')}
             description={t(
-                'Are you sure you want to cancel the invitation for :email?',
-                { email: invitation?.email ?? '' },
+                'Are you sure you want to cancel the invitation for :mobile?',
+                { mobile: invitation?.mobile ?? '' },
             )}
             cancelLabel={t('Keep invitation')}
             confirmLabel={t('Cancel invitation')}

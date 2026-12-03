@@ -31,8 +31,8 @@ final readonly class AuditSubject
         return match (true) {
             $model instanceof User => new self('user', $model->public_id, $model->name),
             $model instanceof Organization => new self('organization', $model->public_id, $model->name),
-            // The email, never the secret invitation code.
-            $model instanceof Invitation => new self('invitation', $model->public_id, $model->email),
+            // The invited mobile number, never the secret invitation code.
+            $model instanceof Invitation => new self('invitation', $model->public_id, $model->mobile),
             $model instanceof Branch => new self('branch', $model->public_id, $model->name),
             $model instanceof Role => new self('role', $model->public_id, $model->name),
             default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
