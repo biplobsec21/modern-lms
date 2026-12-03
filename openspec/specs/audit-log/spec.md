@@ -9,12 +9,12 @@ Keeps a trustworthy, tamper-evident history of security-relevant and administrat
 ### Requirement: Organization actions are audited
 The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-09):
 
-- an operator creates the organization, or it is renamed;
+- the organization is created or renamed, or its profile changes;
+- a period is created, edited or deleted;
 - a member is removed, suspended or reinstated;
-- an invitation is created, resent, cancelled, accepted or declined, including the person joining;
-- an administrator creates a user, resets a password or corrects a mobile number;
-- a role is granted to or revoked from a member;
-- a custom role is created, edited or deleted.
+- an invitation is created, resent, cancelled, accepted or declined, and the invitee joins;
+- a user is created, or their password is reset or mobile number corrected;
+- a role is granted or revoked, or a custom role is created, edited or deleted.
 
 #### Scenario: Administrator changes a role
 - **WHEN** an administrator grants a member the teacher role
@@ -36,6 +36,10 @@ The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-0
 #### Scenario: Invitation resent
 - **WHEN** an administrator resends an invitation
 - **THEN** one entry records the resend with the new expiry, naming the invitation by its public identifier and never by its code
+
+#### Scenario: Profile updated
+- **WHEN** an owner changes the time zone from Asia/Dhaka to Asia/Kolkata and adds a contact email
+- **THEN** one entry records the owner, the organization, the time zone change and the email added
 
 ### Requirement: Account and security actions are audited
 The system SHALL record an audit entry for: sign-in succeeded, failed or blocked after too many attempts; sign-out; password changed, reset by passcode or set for the first time; own mobile number changed; two-factor authentication enabled, confirmed or disabled; recovery codes regenerated; passkey added or removed; account deleted (AUD-01, AUD-06).

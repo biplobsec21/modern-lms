@@ -5,14 +5,12 @@
 ### Requirement: Organization actions are audited
 The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-09):
 
-- an operator creates the organization, or it is renamed;
-- the organization's contact details, time zone or default language change;
-- an academic or training period is created, edited or deleted;
+- the organization is created or renamed, or its profile changes;
+- a period is created, edited or deleted;
 - a member is removed, suspended or reinstated;
-- an invitation is created, resent, cancelled, accepted or declined, including the person joining;
-- an administrator creates a user, resets a password or corrects a mobile number;
-- a role is granted to or revoked from a member;
-- a custom role is created, edited or deleted.
+- an invitation is created, resent, cancelled, accepted or declined, and the invitee joins;
+- a user is created, or their password is reset or mobile number corrected;
+- a role is granted or revoked, or a custom role is created, edited or deleted.
 
 #### Scenario: Administrator changes a role
 - **WHEN** an administrator grants a member the teacher role
