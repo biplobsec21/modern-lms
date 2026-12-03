@@ -3,9 +3,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: Membership status
-The system SHALL record each person's membership of an organization with a status of active or suspended. What the person may do SHALL come from their role assignments, not from the membership. A suspended membership SHALL count as no membership for access, whatever role assignments it has (business rule 2).
+The system SHALL record each membership as active or suspended. Permissions SHALL come from role assignments, and a suspended membership SHALL count as no membership for access (business rule 2).
 
-A member holding "manage members" SHALL be able to suspend an active membership, with an optional reason, and reinstate a suspended one (ACC-07). Suspension SHALL keep the person's role assignments, records and history. Reinstatement SHALL restore access with the same role assignments. The limits on removing a member SHALL apply to suspension: a person cannot suspend themselves or someone holding a permission they lack.
+A member holding "manage members" SHALL be able to suspend an active membership, with an optional reason, and reinstate it (ACC-07). Suspension SHALL keep role assignments, records and history for reinstatement. No one may suspend themselves or someone holding a permission they lack.
 
 #### Scenario: Suspended member
 - **WHEN** a person whose membership is suspended opens any page of that organization

@@ -7,7 +7,7 @@ Lets an organization's administrators create user accounts and control each user
 ## Requirements
 
 ### Requirement: Administrators create users
-The system SHALL let a person holding the "create users" permission create a user in their organization by entering a name, mobile number, first role and temporary password, with email optional. The first role follows the same limits as any other role grant.
+The system SHALL let a person holding the "create users" permission create a user in their organization by entering a name, mobile number, first role and temporary password, with email optional. The first role follows the usual grant limits. When the mobile number already belongs to an account, the system SHALL refuse to create a second account. If the administrator also holds "create invitations", the system SHALL offer to invite that account with the chosen role instead (ACC-04).
 
 #### Scenario: User created
 - **WHEN** an administrator submits a valid name, an unused mobile number, the teacher role and a temporary password
@@ -24,6 +24,10 @@ The system SHALL let a person holding the "create users" permission create a use
 #### Scenario: Number already belongs to an account
 - **WHEN** the mobile number entered already belongs to an account
 - **THEN** creation is refused with a field error and no duplicate account is made
+
+#### Scenario: Invite the existing account instead
+- **WHEN** creation is refused because the number belongs to an account in another organization, and the administrator chooses to invite it
+- **THEN** an invitation is created for that account with the chosen role, under the same rules as any invitation, and no account is created
 
 ### Requirement: Role assignment and change
 The system SHALL let a person holding the "manage role assignments" permission view the roles a user holds in their organization, grant another of the organization's roles, and revoke a role the user holds. They SHALL be limited to roles they are allowed to grant. Nobody SHALL be able to change their own roles through user administration.

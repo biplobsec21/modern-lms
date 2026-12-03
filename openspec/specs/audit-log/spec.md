@@ -10,8 +10,8 @@ Keeps a trustworthy, tamper-evident history of security-relevant and administrat
 The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-09):
 
 - an operator creates the organization, or it is renamed;
-- a member is removed;
-- an invitation is created, cancelled, accepted or declined, including the person joining;
+- a member is removed, suspended or reinstated;
+- an invitation is created, resent, cancelled, accepted or declined, including the person joining;
 - an administrator creates a user, resets a password or corrects a mobile number;
 - a role is granted to or revoked from a member;
 - a custom role is created, edited or deleted.
@@ -28,6 +28,14 @@ The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-0
 #### Scenario: Invitation accepted
 - **WHEN** a person accepts an invitation
 - **THEN** one entry records the acceptance, and one records the person joining with the invited role
+
+#### Scenario: Member suspended
+- **WHEN** an administrator suspends a member with a reason
+- **THEN** one entry records the administrator as actor, the member as subject, the status change from active to suspended and the reason
+
+#### Scenario: Invitation resent
+- **WHEN** an administrator resends an invitation
+- **THEN** one entry records the resend with the new expiry, naming the invitation by its public identifier and never by its code
 
 ### Requirement: Account and security actions are audited
 The system SHALL record an audit entry for: sign-in succeeded, failed or blocked after too many attempts; sign-out; password changed, reset by passcode or set for the first time; own mobile number changed; two-factor authentication enabled, confirmed or disabled; recovery codes regenerated; passkey added or removed; account deleted (AUD-01, AUD-06).
@@ -70,8 +78,8 @@ An entry SHALL NOT contain passwords, password hashes, passcodes, recovery codes
 - **THEN** the entry says that the password changed, and holds neither the old nor the new password or its hash
 
 #### Scenario: Invitation entry
-- **WHEN** an invitation is created
-- **THEN** the entry identifies it by its public identifier and email, not by its secret code
+- **WHEN** an invitation is created or resent
+- **THEN** the entry identifies it by its public identifier and the invited mobile number, not by its secret code
 
 ### Requirement: Organization and platform scope
 Organization actions SHALL be recorded in that organization's audit history and be visible only within it. Account and sign-in events SHALL be recorded in the platform audit history, because they belong to a person, who may be a member of several organizations, rather than to one organization (TEN-01, AUD-04).

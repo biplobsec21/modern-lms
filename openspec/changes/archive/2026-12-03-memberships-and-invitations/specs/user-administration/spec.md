@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Administrators create users
-The system SHALL let a person holding the "create users" permission create a user in their organization by entering a name, mobile number, first role and temporary password, with email optional. The first role follows the same limits as any other role grant. When the mobile number already belongs to an account, the system SHALL refuse to create a second account. If the administrator also holds "create invitations", the system SHALL offer to invite that account with the chosen role instead (ACC-04).
+The system SHALL let a person holding the "create users" permission create a user in their organization by entering a name, mobile number, first role and temporary password, with email optional. The first role follows the usual grant limits. When the mobile number already belongs to an account, the system SHALL refuse to create a second account. If the administrator also holds "create invitations", the system SHALL offer to invite that account with the chosen role instead (ACC-04).
 
 #### Scenario: User created
 - **WHEN** an administrator submits a valid name, an unused mobile number, the teacher role and a temporary password
