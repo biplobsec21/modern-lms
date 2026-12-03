@@ -147,7 +147,7 @@ The system SHALL send a person who signs in to the organization they used last w
 ### Requirement: Organization settings page
 The system SHALL provide an organization settings page inside the organization's address. Each part SHALL be shown and accepted only for holders of its permission:
 
-- the profile (name, contact details, time zone, default language) needs "update organization";
+- the profile (name, logo, contact details, time zone, default language) needs "update organization";
 - members, including suspension, need "manage members";
 - invitations need "create invitations", and revoking them "cancel invitations".
 
@@ -203,3 +203,26 @@ The system SHALL show dates and times on an organization's pages in that organiz
 #### Scenario: Sign-in page
 - **WHEN** someone opens the sign-in page
 - **THEN** it is shown in the platform's default language
+
+### Requirement: Organization logo
+A holder of "update organization" SHALL be able to upload a logo for the organization, as a PNG, JPEG or WebP image of at most 2 MB, and to remove it (ORG-09 in part). A new logo SHALL take effect only once its file is clean (RES-09); until then the previous logo, or none, SHALL stay in place and the settings page SHALL show that the new one is being checked. The clean logo SHALL be shown to the organization's active members in the navigation and the organization switcher, and to no one else.
+
+#### Scenario: Logo uploaded
+- **WHEN** an owner uploads a PNG logo and its check comes back clean
+- **THEN** the logo appears in the organization's navigation for its members, and one profile update entry records the logo change
+
+#### Scenario: Logo still being checked
+- **WHEN** an owner uploads a new logo while the previous one is in use
+- **THEN** the previous logo stays in the navigation and the settings page shows the new one as being checked until the check finishes
+
+#### Scenario: Infected logo
+- **WHEN** an uploaded logo is found infected
+- **THEN** the organization keeps its previous logo, and the settings page tells the owner the file was refused
+
+#### Scenario: Logo removed
+- **WHEN** an administrator removes the logo
+- **THEN** the navigation shows the default mark and one profile update entry records the removal
+
+#### Scenario: Member without permission
+- **WHEN** a teacher sends a logo upload or removal for the organization
+- **THEN** the request is refused and the logo is unchanged
