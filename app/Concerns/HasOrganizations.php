@@ -3,11 +3,13 @@
 namespace App\Concerns;
 
 use App\Data\UserOrganization;
+use App\Models\MediaFile;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Support\Access\Access;
 use App\Support\Access\MemberRoles;
+use App\Support\Files\FileUrls;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -103,6 +105,25 @@ trait HasOrganizations
             timezone: $organization->timezone,
             locale: $organization->locale,
             isCurrent: $this->isCurrentOrganization($organization),
+            logoUrl: $this->logoUrlOf($organization),
         );
+    }
+
+    /**
+     * A signed link to the organization's logo, for its active members only
+     * (ORG-09). The logo is read inside its own organization, so the switcher
+     * can show every organization's logo whichever one is selected.
+     */
+    private function logoUrlOf(Organization $organization): ?string
+    {
+        if ($organization->logo_media_file_id === null || $this->activeMembershipIn($organization) === null) {
+            return null;
+        }
+
+        $logo = $organization->relationLoaded('logoFile')
+            ? $organization->logoFile
+            : app(CurrentOrganization::class)->runAs($organization, fn (): ?MediaFile => $organization->logoFile);
+
+        return $logo !== null && $logo->hasPassedCheck() ? app(FileUrls::class)->download($organization, $logo) : null;
     }
 }

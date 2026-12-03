@@ -4,15 +4,19 @@ namespace App\Http\Controllers\Organizations;
 
 use App\Actions\Organizations\UpdateOrganizationProfile;
 use App\Data\RoleOption;
+use App\Domain\Files\FilePurpose;
 use App\Enums\MembershipStatus;
+use App\Enums\ScanState;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\SaveOrganizationRequest;
 use App\Models\Invitation;
+use App\Models\MediaFile;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\Guard;
 use App\Support\Access\MemberRoles;
+use App\Support\Files\FileUrls;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +33,7 @@ class OrganizationController extends Controller
     public function __construct(
         private readonly MemberRoles $roles,
         private readonly Guard $guard,
+        private readonly FileUrls $fileUrls,
     ) {}
 
     public function edit(Request $request, Organization $organization): Response
@@ -58,7 +63,11 @@ class OrganizationController extends Controller
                 'timezone' => $organization->timezone,
                 'locale' => $organization->locale,
                 'status' => $organization->status->value,
+                'logo' => $this->logo($organization),
             ],
+            // The newest logo upload not yet in use, while it is checked or
+            // after it was refused (ORG-09, SEC-08).
+            'logoUpload' => fn () => Gate::allows('update', $organization) ? $this->logoUpload() : null,
             'timezones' => DateTimeZone::listIdentifiers(),
             'locales' => collect(config()->array('lms.locales'))
                 ->map(fn (string $label, string $code) => ['value' => $code, 'label' => $label])
@@ -107,6 +116,40 @@ class OrganizationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Organization updated.', locale: $organization->locale)]);
 
         return to_route('organization.settings.edit');
+    }
+
+    /**
+     * @return array{url: string, name: string}|null
+     */
+    private function logo(Organization $organization): ?array
+    {
+        $logo = $organization->logoFile;
+
+        return $logo !== null && $logo->hasPassedCheck()
+            ? ['url' => $this->fileUrls->download($organization, $logo), 'name' => $logo->original_name]
+            : null;
+    }
+
+    /**
+     * @return array{state: string, name: string}|null
+     */
+    private function logoUpload(): ?array
+    {
+        $upload = MediaFile::query()
+            ->where('purpose', FilePurpose::OrganizationLogo)
+            ->where('created_at', '>=', now()->subDay())
+            ->orderByDesc('id')
+            ->first();
+
+        if ($upload === null || $upload->attached_at !== null) {
+            return null;
+        }
+
+        return [
+            // A clean upload is in use a moment later; until then it is still being checked.
+            'state' => $upload->scan_state === ScanState::Clean ? ScanState::Pending->value : $upload->scan_state->value,
+            'name' => $upload->original_name,
+        ];
     }
 
     /**

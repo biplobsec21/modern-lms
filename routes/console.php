@@ -19,3 +19,11 @@ Schedule::command('lms:audit:verify')
     ->dailyAt('03:00')
     ->onOneServer()
     ->description('Check that no audit history was altered');
+
+// Stored files (RES-07, SEC-08): unused uploads, unfinished checks and old
+// refused records.
+Schedule::command('lms:files:prune')
+    ->dailyAt('02:15')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Clean up unused and refused uploads');

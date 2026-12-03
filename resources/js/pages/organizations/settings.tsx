@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { Heading } from '@/components/common/heading';
+import type { PendingUpload } from '@/types/files';
+import { OrganizationMark } from '@/features/organizations/components/organization-mark';
 import { OrganizationInvitationsList } from '@/features/organizations/components/organization-invitations-list';
 import { OrganizationMembersList } from '@/features/organizations/components/organization-members-list';
 import { OrganizationProfileForm } from '@/features/organizations/components/organization-profile-form';
@@ -20,14 +22,16 @@ import type {
 } from '@/types';
 
 /*
- * Settings of the organization in the address: its profile (name, contact
- * details, time zone, language), members and pending invitations. Organizations are created and archived by operators,
+ * Settings of the organization in the address: its profile (logo, name,
+ * contact details, time zone, language), members and pending invitations. Organizations are created and archived by operators,
  * so there is no create, delete or leave action here.
  */
 
 type Props = {
     organization: OrganizationSummary;
     profile: OrganizationProfile;
+    /** The newest logo upload not in use yet; null for people who cannot update. */
+    logoUpload: PendingUpload | null;
     /** IANA time zone identifiers for the profile form. */
     timezones: string[];
     locales: LocaleOption[];
@@ -41,6 +45,7 @@ type Props = {
 export default function OrganizationSettings({
     organization,
     profile,
+    logoUpload,
     timezones,
     locales,
     members,
@@ -64,9 +69,20 @@ export default function OrganizationSettings({
                         profile={profile}
                         timezones={timezones}
                         locales={locales}
+                        logoUpload={logoUpload}
+                        canUpdate={can.update}
                     />
                 ) : (
-                    <Heading variant="small" title={organization.name} />
+                    <div className="flex items-center gap-3">
+                        <OrganizationMark
+                            organization={{
+                                name: organization.name,
+                                logoUrl: profile.logo?.url ?? null,
+                            }}
+                            className="size-10 rounded-lg border border-border"
+                        />
+                        <Heading variant="small" title={organization.name} />
+                    </div>
                 )}
 
                 <OrganizationMembersList

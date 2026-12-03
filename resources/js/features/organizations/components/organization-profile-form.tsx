@@ -5,7 +5,9 @@ import { Field } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import type { PendingUpload } from '@/types/files';
 import { LanguageSelect } from '@/features/organizations/components/language-select';
+import { OrganizationLogoField } from '@/features/organizations/components/organization-logo-field';
 import { OrganizationStatusBadge } from '@/features/organizations/components/organization-status-badge';
 import type {
     LocaleOption,
@@ -22,11 +24,14 @@ type OrganizationProfileFormProps = {
     /** IANA time zone identifiers. */
     timezones: string[];
     locales: LocaleOption[];
+    /** The newest logo upload not in use yet. */
+    logoUpload: PendingUpload | null;
+    canUpdate: boolean;
 };
 
 /**
- * "Organization profile" section (ORG-02): name, contact details, time zone
- * and interface language. The slug in the address stays the same; the
+ * "Organization profile" section (ORG-02): logo (ORG-09, its own upload
+ * form), name, contact details, time zone and interface language. The slug in the address stays the same; the
  * status is set by platform operators and only shown here.
  */
 export function OrganizationProfileForm({
@@ -34,6 +39,8 @@ export function OrganizationProfileForm({
     profile,
     timezones,
     locales,
+    logoUpload,
+    canUpdate,
 }: OrganizationProfileFormProps) {
     const { t } = useTranslation();
     const timezoneOptions = timezones.map((zone) => ({
@@ -53,6 +60,13 @@ export function OrganizationProfileForm({
                 />
                 <OrganizationStatusBadge status={profile.status} />
             </div>
+
+            <OrganizationLogoField
+                organization={organization}
+                logo={profile.logo}
+                logoUpload={logoUpload}
+                canUpdate={canUpdate}
+            />
 
             <Form
                 {...update.form(organization.slug)}

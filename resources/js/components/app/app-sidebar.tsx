@@ -16,12 +16,18 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import type { OrganizationMarkComponent } from '@/types';
+
+type AppSidebarProps = {
+    /** Renders an organization's logo or initials (from the organizations feature). */
+    organizationMark: OrganizationMarkComponent;
+};
 
 /**
  * The app's sidebar: brand, organization switcher (when the user belongs to
  * more than one), search, navigation, user menu.
  */
-export function AppSidebar() {
+export function AppSidebar({ organizationMark }: AppSidebarProps) {
     const { organizations } = usePage().props;
     const { isMobile, state } = useSidebar();
     const [query, setQuery] = useState('');
@@ -36,11 +42,13 @@ export function AppSidebar() {
     return (
         <Sidebar collapsible="icon" variant="sidebar">
             <SidebarHeader>
-                <AppSidebarBrand />
+                <AppSidebarBrand organizationMark={organizationMark} />
                 {organizations.length > 1 ? (
                     <SidebarMenu>
                         <SidebarMenuItem>
-                            <OrganizationSwitcher />
+                            <OrganizationSwitcher
+                                organizationMark={organizationMark}
+                            />
                         </SidebarMenuItem>
                     </SidebarMenu>
                 ) : null}

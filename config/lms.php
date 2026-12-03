@@ -42,4 +42,47 @@ return [
         'bn' => 'বাংলা',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Stored files
+    |--------------------------------------------------------------------------
+    |
+    | Uploads (RES-06 to RES-09, SEC-08). Which types each purpose accepts is
+    | declared in code (App\Domain\Files\FilePurpose); the limits, scanner and
+    | retention periods are set here. Deployed environments must use the
+    | "clamav" scanner: the application refuses to boot in production with
+    | any other.
+    |
+    */
+
+    'files' => [
+        'disk' => env('FILES_DISK', 'files'),
+
+        // Maximum upload size in bytes, per purpose.
+        'limits' => [
+            'organization_logo' => 2 * 1024 * 1024,
+        ],
+
+        // Download links expire this many seconds after they are issued.
+        'link_lifetime' => 300,
+
+        'scanner' => env('FILE_SCANNER', 'local'),
+
+        'clamav' => [
+            'socket' => env('CLAMAV_SOCKET'),
+            'host' => env('CLAMAV_HOST', '127.0.0.1'),
+            'port' => (int) env('CLAMAV_PORT', 3310),
+            'timeout' => (int) env('CLAMAV_TIMEOUT', 30),
+        ],
+
+        'retention' => [
+            // Clean files nothing started using.
+            'unused_hours' => 24,
+            // Files whose check never finished are rejected.
+            'pending_days' => 7,
+            // Records of infected and rejected files.
+            'refused_days' => 30,
+        ],
+    ],
+
 ];

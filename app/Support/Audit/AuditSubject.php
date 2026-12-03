@@ -7,6 +7,7 @@ namespace App\Support\Audit;
 use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Invitation;
+use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\Role;
 use App\Models\User;
@@ -37,6 +38,8 @@ final readonly class AuditSubject
             $model instanceof Branch => new self('branch', $model->public_id, $model->name),
             $model instanceof Role => new self('role', $model->public_id, $model->name),
             $model instanceof AcademicPeriod => new self('period', $model->public_id, $model->name),
+            // The original name as uploaded, never the storage path.
+            $model instanceof MediaFile => new self('file', $model->public_id, $model->original_name),
             default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
         };
     }

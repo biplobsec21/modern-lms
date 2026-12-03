@@ -39,6 +39,11 @@ function organizationPages(array $side): array
             continue;
         }
 
+        // File downloads are not pages; FileIsolationTest covers them.
+        if (in_array('file', $route->parameterNames(), true)) {
+            continue;
+        }
+
         $pages[$route->getName()] = route($route->getName(), array_intersect_key($fill, array_flip($route->parameterNames())), absolute: false);
     }
 
@@ -78,6 +83,7 @@ it('shows organization B\'s pages without anything of organization A', function 
         $a['organization']->slug, $a['organization']->public_id, $a['organization']->name,
         $a['branch']->public_id, $a['branch']->name, $a['invitation']->code, $a['invitation']->public_id, $a['invitation']->mobile,
         $a['period']->public_id, $a['period']->name,
+        $a['file']->public_id, $a['file']->original_name, $a['file']->path,
     ];
 
     foreach (['owner', 'admin', 'member'] as $person) {
@@ -107,3 +113,16 @@ it('shows organization B\'s pages without anything of organization A', function 
         expect(integerIdKeys($props))->toBe([], "Page [{$name}] carries internal numeric ids.");
     }
 })->with(['owner', 'admin', 'member']);
+
+it('names a logo in page data only by slug, public identifier and signature', function () {
+    ['b' => $b] = twoOrganizations();
+
+    $props = $this->actingAs($b['member'])
+        ->get(route('dashboard', ['organization' => $b['organization']->slug]))
+        ->inertiaProps();
+    $logoUrl = $props['currentOrganization']['logoUrl'];
+
+    expect($logoUrl)->toMatch('#^http://[^/]+/'.preg_quote($b['organization']->slug, '#').'/files/'.$b['file']->public_id.'\?expires=\d+&signature=[0-9a-f]{64}$#')
+        ->and($logoUrl)->not->toContain($b['file']->path)
+        ->and($logoUrl)->not->toContain('/'.$b['file']->id.'?');
+});

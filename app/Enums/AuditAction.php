@@ -22,6 +22,9 @@ enum AuditAction: string
     case PeriodUpdated = 'period.updated';
     case PeriodDeleted = 'period.deleted';
 
+    case FileInfected = 'file.infected';
+    case FileRejected = 'file.rejected';
+
     /** Retired: kept so older entries display; never recorded (ROL-13). */
     case MemberRoleChanged = 'member.role_changed';
     case MemberRoleGranted = 'member.role_granted';
@@ -73,6 +76,7 @@ enum AuditAction: string
         return match ($this) {
             self::OrganizationCreated, self::OrganizationRenamed, self::OrganizationUpdated => AuditActionGroup::Organization,
             self::PeriodCreated, self::PeriodUpdated, self::PeriodDeleted => AuditActionGroup::Periods,
+            self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
             self::UserCreated, self::UserPasswordReset, self::UserMobileCorrected => AuditActionGroup::UserAdministration,
@@ -111,6 +115,7 @@ enum AuditAction: string
             self::RoleDeleted,
             self::UserPasswordReset,
             self::AuditExported,
+            self::FileInfected,
         ], true);
     }
 
@@ -126,6 +131,8 @@ enum AuditAction: string
             self::PeriodCreated => 'Period created',
             self::PeriodUpdated => 'Period updated',
             self::PeriodDeleted => 'Period deleted',
+            self::FileInfected => 'Uploaded file found infected',
+            self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',
             self::MemberRoleGranted => 'Role granted',
             self::MemberRoleRevoked => 'Role revoked',

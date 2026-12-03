@@ -10,9 +10,14 @@ import {
 } from '@/components/ui/sidebar';
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
+import type { OrganizationMarkComponent } from '@/types';
+
+type AppSidebarBrandProps = {
+    organizationMark: OrganizationMarkComponent;
+};
 
 /** Sidebar top row: home link with the logo, and a close button in the drawer. */
-export function AppSidebarBrand() {
+export function AppSidebarBrand({ organizationMark }: AppSidebarBrandProps) {
     const { currentOrganization } = usePage().props;
     const { t } = useTranslation();
     const { isMobile, setOpenMobile } = useSidebar();
@@ -26,7 +31,7 @@ export function AppSidebarBrand() {
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" asChild className="px-1.5">
                         <Link href={dashboardUrl} prefetch>
-                            <AppLogo />
+                            <AppLogo organizationMark={organizationMark} />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

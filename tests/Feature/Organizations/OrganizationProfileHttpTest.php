@@ -132,6 +132,7 @@ describe('the organization profile (ORG-02, ORG-03)', function () {
                     'timezone' => 'Asia/Kolkata',
                     'locale' => 'bn',
                     'status' => 'active',
+                    'logo' => null,
                 ])
                 ->where('locales', [['value' => 'en', 'label' => 'English'], ['value' => 'bn', 'label' => 'বাংলা']])
                 ->where('timezones', fn ($zones) => collect($zones)->contains('Asia/Dhaka') && collect($zones)->contains('UTC')));

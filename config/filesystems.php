@@ -33,8 +33,41 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Never serve private files through Laravel's built-in signed
+            // route: stored files go out only through the authorized,
+            // signed download route of their organization (RES-07, SEC-08).
+            'serve' => false,
             'throw' => false,
+            'report' => false,
+        ],
+
+        /*
+         * Uploaded files (RES-07, TEN-08). Private, never served directly.
+         * lms.files.disk (FILES_DISK) chooses this disk or "files-s3".
+         */
+        'files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/files'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // The same, on S3-compatible storage with server-side encryption (SEC-10).
+        'files-s3' => [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('FILES_BUCKET', env('AWS_BUCKET')),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'visibility' => 'private',
+            'options' => [
+                'ServerSideEncryption' => env('FILES_S3_ENCRYPTION', 'AES256'),
+            ],
+            'throw' => true,
             'report' => false,
         ],
 

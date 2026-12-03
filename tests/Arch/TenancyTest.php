@@ -34,6 +34,8 @@ const TENANCY_BYPASS_ALLOWED = [
     'App\Support\Tenancy\UserOrganizations',
     // Finds an invitation by code or invited email before an organization is chosen; daily cleanup.
     'App\Support\Tenancy\InvitationCodes',
+    // Daily cleanup of stored files; each file is then handled inside its own organization.
+    'App\Support\Tenancy\FileRetention',
     // Seeds demo organizations from the console.
     'Database\Seeders\DemoUserSeeder',
     // Test factories write rows for whichever organization a test names.
@@ -52,7 +54,8 @@ const CURRENT_ORGANIZATION_USERS_ALLOWED = [
     'App\Providers\TenancyServiceProvider',
     // Organization::addMember() writes the membership inside that organization.
     'App\Models\Organization',
-    // HasOrganizations::activeMembershipIn() reads one membership inside that organization.
+    // HasOrganizations::activeMembershipIn() reads one membership inside that organization;
+    // logoUrlOf() reads that organization's logo inside it, for the switcher.
     'App\Concerns\HasOrganizations',
     // Role::resolveRouteBindingQuery() binds only templates and the current
     // organization's custom roles. Roles cannot use the organization scope,

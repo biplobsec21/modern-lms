@@ -1,3 +1,4 @@
+import type { ComponentType, ReactNode } from 'react';
 import type { RoleOption } from '@/types/roles';
 
 /** A role the signed-in user holds in an organization. */
@@ -22,7 +23,25 @@ export type UserOrganization = {
     /** Interface language code, e.g. "bn". */
     locale: string;
     isCurrent?: boolean | null;
+    /** A signed, short-lived link to the logo, or null when it has none. */
+    logoUrl: string | null;
 };
+
+export type OrganizationMarkProps = {
+    organization: Pick<UserOrganization, 'name' | 'logoUrl'>;
+    /** Size and shape of the mark, e.g. "size-8 rounded-lg". */
+    className?: string;
+    /** Shown instead of the initials when there is no logo. */
+    fallback?: ReactNode;
+    /** Alternative text of the logo. Decorative (empty) by default. */
+    alt?: string;
+};
+
+/**
+ * Renders an organization's logo or initials. The app shell receives it as a
+ * prop from the layouts, because `components/` does not import `features/`.
+ */
+export type OrganizationMarkComponent = ComponentType<OrganizationMarkProps>;
 
 /** The organization on its settings page. */
 export type OrganizationSummary = {

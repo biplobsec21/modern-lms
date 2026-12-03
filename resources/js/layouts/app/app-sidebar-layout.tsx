@@ -3,6 +3,7 @@ import { AppShell } from '@/components/app/app-shell';
 import { AppSidebar } from '@/components/app/app-sidebar';
 import { AppSidebarHeader } from '@/components/app/app-sidebar-header';
 import { SidebarInset } from '@/components/ui/sidebar';
+import { OrganizationMark } from '@/features/organizations/components/organization-mark';
 import type { AppLayoutProps } from '@/types';
 
 /** Default app frame: sidebar, slim top bar and the main region. */
@@ -13,7 +14,7 @@ export default function AppSidebarLayout({
 }: AppLayoutProps) {
     return (
         <AppShell variant="sidebar">
-            <AppSidebar />
+            <AppSidebar organizationMark={OrganizationMark} />
             <SidebarInset className="min-w-0 overflow-x-clip">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} actions={actions} />
                 <AppContent variant="sidebar">{children}</AppContent>

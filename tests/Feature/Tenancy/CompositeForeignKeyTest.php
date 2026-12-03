@@ -11,6 +11,8 @@ declare(strict_types=1);
  * second connection to the same database and removes everything it made.
  */
 
+use App\Models\MediaFile;
+use App\Models\Organization;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
@@ -61,4 +63,25 @@ it('rejects a child row that points at another organization\'s parent', function
         $db->table('organizations')->whereIn('id', $organizations)->delete();
         $db->disconnect();
     }
+});
+
+it('refuses a logo that is another organization\'s file', function () {
+    $first = Organization::factory()->create();
+    $second = Organization::factory()->create();
+    $ownFile = MediaFile::factory()->clean()->create(['organization_id' => $first->id]);
+    $otherFile = MediaFile::factory()->clean()->create(['organization_id' => $second->id]);
+
+    DB::table('organizations')->where('id', $first->id)->update(['logo_media_file_id' => $ownFile->id]);
+
+    expect(fn () => DB::table('organizations')->where('id', $first->id)->update(['logo_media_file_id' => $otherFile->id]))
+        ->toThrow(QueryException::class)
+        ->and(DB::table('organizations')->where('id', $first->id)->value('logo_media_file_id'))->toBe($ownFile->id);
+});
+
+it('refuses to delete a file that is in use as a logo', function () {
+    $organization = Organization::factory()->create();
+    $file = MediaFile::factory()->clean()->create(['organization_id' => $organization->id]);
+    DB::table('organizations')->where('id', $organization->id)->update(['logo_media_file_id' => $file->id]);
+
+    expect(fn () => DB::table('media_files')->where('id', $file->id)->delete())->toThrow(QueryException::class);
 });

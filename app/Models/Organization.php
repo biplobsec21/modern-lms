@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -32,6 +33,7 @@ use LogicException;
  * @property string|null $contact_email
  * @property string|null $contact_phone
  * @property string|null $contact_address
+ * @property int|null $logo_media_file_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -39,6 +41,7 @@ use LogicException;
  * @property-read Collection<int, Membership> $memberships
  * @property-read Collection<int, User> $members
  * @property-read Collection<int, Branch> $branches
+ * @property-read MediaFile|null $logoFile
  */
 #[Fillable(['name', 'slug', 'status', 'timezone', 'locale', 'contact_email', 'contact_phone', 'contact_address'])]
 class Organization extends Model
@@ -130,6 +133,17 @@ class Organization extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(Invitation::class);
+    }
+
+    /**
+     * The clean logo in use (ORG-09). Set and cleared only by the logo
+     * Actions, never by mass assignment.
+     *
+     * @return BelongsTo<MediaFile, $this>
+     */
+    public function logoFile(): BelongsTo
+    {
+        return $this->belongsTo(MediaFile::class, 'logo_media_file_id');
     }
 
     /**

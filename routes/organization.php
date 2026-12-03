@@ -16,9 +16,11 @@
 */
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Files\FileDownloadController;
 use App\Http\Controllers\Organizations\AuditLogController;
 use App\Http\Controllers\Organizations\InvitationController;
 use App\Http\Controllers\Organizations\OrganizationController;
+use App\Http\Controllers\Organizations\OrganizationLogoController;
 use App\Http\Controllers\Organizations\OrganizationMemberController;
 use App\Http\Controllers\Organizations\RoleController;
 use App\Http\Controllers\Periods\AcademicPeriodController;
@@ -37,6 +39,11 @@ Route::prefix('{organization}')
         // Organization settings (rename, members, invitations).
         Route::get('settings/organization', [OrganizationController::class, 'edit'])->name('organization.settings.edit');
         Route::patch('settings/organization', [OrganizationController::class, 'update'])->name('organization.settings.update');
+        // The logo (ORG-09): a multipart upload of its own, checked in the background.
+        Route::post('settings/organization/logo', [OrganizationLogoController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('organization.logo.store');
+        Route::delete('settings/organization/logo', [OrganizationLogoController::class, 'destroy'])->name('organization.logo.destroy');
         Route::delete('settings/organization/members/{user}', [OrganizationMemberController::class, 'destroy'])->name('organization.members.destroy');
         Route::post('settings/organization/members/{user}/suspension', [OrganizationMemberController::class, 'suspend'])->name('organization.members.suspend');
         Route::delete('settings/organization/members/{user}/suspension', [OrganizationMemberController::class, 'reinstate'])->name('organization.members.reinstate');
@@ -64,6 +71,13 @@ Route::prefix('{organization}')
         Route::post('settings/periods', [AcademicPeriodController::class, 'store'])->name('organization.periods.store');
         Route::put('settings/periods/{period}', [AcademicPeriodController::class, 'update'])->name('organization.periods.update');
         Route::delete('settings/periods/{period}', [AcademicPeriodController::class, 'destroy'])->name('organization.periods.destroy');
+
+        // Stored files (RES-07, SEC-08): signed, expiring links only. {file}
+        // binds by public identifier within this organization, before the
+        // signature is checked, so another organization's file is "not found".
+        Route::get('files/{file}', [FileDownloadController::class, 'show'])
+            ->middleware('signed')
+            ->name('organization.files.show');
 
         // Audit history (AUD-04). The export is a POST: it records an entry.
         Route::get('settings/audit', [AuditLogController::class, 'index'])->name('organization.audit.index');

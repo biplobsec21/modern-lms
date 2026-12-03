@@ -33,6 +33,7 @@ function routeParameterFixtures(): array
         'invitation' => fn (array $side): string => $side['invitation']->public_id,
         'role' => fn (array $side): string => $side['role']->public_id,
         'period' => fn (array $side): string => $side['period']->public_id,
+        'file' => fn (array $side): string => $side['file']->public_id,
     ];
 }
 
@@ -142,6 +143,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
         DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
+        $a['organization']->fresh()->logo_media_file_id,
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -162,5 +165,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
         DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
+        $a['organization']->fresh()->logo_media_file_id,
     ]))->toBe($before);
 });

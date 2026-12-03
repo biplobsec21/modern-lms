@@ -8,17 +8,26 @@ import { Breadcrumbs } from '@/components/app/breadcrumbs';
 import { OrganizationSwitcher } from '@/components/app/organization-switcher';
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
-import type { BreadcrumbItem, NavItem } from '@/types';
+import type {
+    BreadcrumbItem,
+    NavItem,
+    OrganizationMarkComponent,
+} from '@/types';
 
 type AppHeaderProps = {
     breadcrumbs?: BreadcrumbItem[];
+    /** Renders an organization's logo or initials (from the organizations feature). */
+    organizationMark: OrganizationMarkComponent;
 };
 
 /**
  * Top-navigation variant of the shell (the sidebar layout is the default).
  * Same tokens and density as the sidebar shell.
  */
-export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
+export function AppHeader({
+    breadcrumbs = [],
+    organizationMark,
+}: AppHeaderProps) {
     const { currentOrganization } = usePage().props;
     const { t } = useTranslation();
     const dashboardUrl = currentOrganization
@@ -44,13 +53,16 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
                         prefetch
                         className="flex min-w-0 items-center gap-2 rounded-lg"
                     >
-                        <AppLogo />
+                        <AppLogo organizationMark={organizationMark} />
                     </Link>
 
                     <AppHeaderNav items={mainNavItems} />
 
                     <div className="ms-auto flex items-center gap-2">
-                        <OrganizationSwitcher inHeader />
+                        <OrganizationSwitcher
+                            inHeader
+                            organizationMark={organizationMark}
+                        />
                         <AppHeaderUserMenu />
                     </div>
                 </div>

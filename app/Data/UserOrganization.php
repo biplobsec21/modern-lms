@@ -20,6 +20,8 @@ readonly class UserOrganization
         public string $timezone,
         public string $locale,
         public ?bool $isCurrent = null,
+        // A signed link to the clean logo, or null for the initials mark (ORG-09).
+        public ?string $logoUrl = null,
     ) {
         //
     }

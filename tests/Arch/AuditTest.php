@@ -33,6 +33,9 @@ const ACTIONS_WITHOUT_AUDIT_ENTRY = [
     'app/Actions/Otp/VerifyOtp.php',
     'app/Actions/Auth/RequestPasswordReset.php',
     'app/Actions/Account/RequestMobileChange.php',
+    // Stores a pending upload; nothing changes until its check passes, and the
+    // outcome is recorded then (ApplyOrganizationLogo, file.infected, file.rejected).
+    'app/Actions/Files/StoreUpload.php',
 ];
 
 /** Signs that a file writes to the database. */

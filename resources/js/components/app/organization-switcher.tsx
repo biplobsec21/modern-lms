@@ -10,10 +10,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import type { OrganizationMarkComponent } from '@/types';
 
 type OrganizationSwitcherProps = {
     inHeader?: boolean;
+    /** Renders an organization's logo or initials. */
+    organizationMark: OrganizationMarkComponent;
 };
 
 const styles = {
@@ -45,6 +49,7 @@ const styles = {
  */
 export function OrganizationSwitcher({
     inHeader = false,
+    organizationMark: OrganizationMark,
 }: OrganizationSwitcherProps) {
     const { currentOrganization, organizations } = usePage().props;
     const isMobile = useIsMobile();
@@ -63,7 +68,20 @@ export function OrganizationSwitcher({
                     data-test="organization-switcher-trigger"
                     className={style.trigger}
                 >
-                    <Building2 aria-hidden="true" className={style.icon} />
+                    {currentOrganization ? (
+                        <OrganizationMark
+                            organization={currentOrganization}
+                            className={cn(style.icon, 'rounded-sm')}
+                            fallback={
+                                <Building2
+                                    aria-hidden="true"
+                                    className={style.icon}
+                                />
+                            }
+                        />
+                    ) : (
+                        <Building2 aria-hidden="true" className={style.icon} />
+                    )}
                     <div className={style.text}>
                         <span className={style.name}>
                             {currentOrganization?.name ??
@@ -100,6 +118,10 @@ export function OrganizationSwitcher({
                                 data-test="organization-switcher-item"
                                 aria-current={isCurrent ? 'true' : undefined}
                             >
+                                <OrganizationMark
+                                    organization={organization}
+                                    className="size-5 rounded-md text-[0.625rem]"
+                                />
                                 <span className="truncate">
                                     {organization.name}
                                 </span>

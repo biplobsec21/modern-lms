@@ -61,6 +61,12 @@ php artisan lms:sync-permissions
 
 Run it after any release that adds a permission, for example "Manage academic periods" (`period:manage`); until then nobody holds the new permission.
 
+Uploaded files need three things in every deployed environment:
+
+- **Storage:** `FILES_DISK=files-s3` (S3-compatible, server-side encryption `FILES_S3_ENCRYPTION`, default `AES256`; bucket `FILES_BUCKET` or `AWS_BUCKET`) or `files` on a private local path. Files are never served directly, only through signed links that expire within 5 minutes.
+- **Malware scanning:** `FILE_SCANNER=clamav` with either `CLAMAV_SOCKET` or `CLAMAV_HOST`/`CLAMAV_PORT` (and `CLAMAV_TIMEOUT`). The application refuses to start in production with any other scanner. Locally, `FILE_SCANNER=local` treats only the EICAR test file as infected.
+- **A queue worker and the scheduler:** new files stay "being checked" until a worker runs the check, and `lms:files:prune` (daily) removes unused uploads, rejects checks that never finished after 7 days and deletes refused records after 30 days.
+
 ## Audit log
 
 Every administrative and security action is recorded in an append-only, tamper-evident
@@ -93,7 +99,8 @@ organization's history under Settings → Audit log; exporting needs "Export aud
 - **Profile** (Settings → Organization, needs "Update the organization"): name, optional contact email, phone (any valid number, stored in international format) and postal address, the time zone (IANA list) and the default language (English or Bangla). The status is shown read-only; only operators change it.
 - **Language and time zone in use:** an organization's pages, including toasts and validation messages, are shown in its default language, and dates and times in its time zone. Account pages follow the organization shown in their navigation; the sign-in page uses the platform default. Changes apply from the next page.
 - **Periods** (Settings → Periods, needs "Manage academic periods", held by owners, administrators and training managers): academic or training periods with a name, start date, end date and grade close date. The end cannot be before the start, grades cannot close before the end, names are unique within the organization (ignoring case and spaces), and periods may overlap.
-- Every profile and period change is recorded in the audit log.
+- **Logo** (Settings → Organization, needs "Update the organization"): a PNG, JPEG or WebP up to 2 MB. A new logo is checked in the background first (type, size, malware scan, image re-saved without its metadata) and replaces the old one only when it passes; until then the page shows it as being checked and the previous logo stays. Refused uploads are shown for 24 hours. The logo appears in the sidebar and the organization switcher for the organization's members.
+- Every profile, logo and period change is recorded in the audit log.
 
 ## Members and invitations
 

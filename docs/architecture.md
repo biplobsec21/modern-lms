@@ -264,10 +264,66 @@ touches no organization data (such as `SendOtpSms`) implements `RunsWithoutOrgan
   `lock()` and `rateLimit()` (`org:{public_id}:{kind}:{name}`) (TEN-08).
 - Stored files: `OrganizationKeys::storagePath('evidence', 'pdf')` gives
   `organizations/{public_id}/evidence/{ulid}.pdf`; file names are always generated.
+  Uploads go through the files foundation below, never straight to a disk.
 - Validation against a tenant table: `OrganizationRules::exists('branches')` (by
   `public_id`) and `OrganizationRules::unique('branches', 'code')`. A source scan fails
   on `Rule::exists`, `Rule::unique`, `exists:`/`unique:` strings or `DB::table()` naming
   a tenant table anywhere else.
+
+### Stored files (RES-06 to RES-09, SEC-08)
+
+Every upload goes through one path:
+
+1. **Purpose.** `App\Domain\Files\FilePurpose` declares, per kind of upload, its
+   folder, accepted types (extension → media type), image re-encoding and maximum
+   dimension, whether it may be shown inline, and the handler that puts a clean file to
+   use. Size limits live in `config('lms.files.limits')`.
+2. **Upload checks.** `UploadRules` reads the type from the bytes (`finfo`), refuses
+   anything on `UploadPolicy::REFUSED_TYPES` / `REFUSED_EXTENSIONS` (SVG, HTML and
+   scripts, executables, macro-enabled office files, archives) before looking at the
+   purpose's own list, and requires the extension to match the detected type. A refusal
+   is an `UploadRefused` exception; controllers turn it into a field error.
+3. **Store.** `App\Actions\Files\StoreUpload` creates a `MediaFile` record (`pending`)
+   and, once the record has committed, writes the bytes to the private disk
+   (`lms.files.disk`, `FILES_DISK`: `files` locally, `files-s3` with server-side
+   encryption when deployed) and queues `CheckStoredFile`.
+4. **Check.** The job runs with the file's organization selected and calls
+   `CheckFile`: verify size, checksum and type again → scan the bytes as uploaded →
+   check image dimensions, then decode and save again with GD (drops EXIF and other
+   metadata) → `clean`. Otherwise the file becomes `infected` or `rejected`, loses its
+   bytes, and gets a `file.infected` / `file.rejected` audit entry (infected ones also go
+   to the security log). A `ScannerUnavailable` leaves the file pending and the job
+   retries with backoff (about 2 hours in all).
+5. **Use.** When clean, the purpose's `HandlesCleanFile` handler runs (for the logo,
+   `ApplyOrganizationLogo`, which only lets the newest upload win).
+
+**Scanner.** `App\Support\Files\Scanning\FileScanner`, chosen by `FILE_SCANNER`:
+`clamav` talks to clamd's `INSTREAM` over `CLAMAV_SOCKET` or `CLAMAV_HOST`/`CLAMAV_PORT`;
+`local` flags only the EICAR test string. The application refuses to boot in production
+unless the driver is `clamav` (`AssertFileScannerIsSafe`). Tests use
+`Tests\Support\FakeFileScanner::install()` to queue results.
+
+**Downloads.** The only way to the bytes is `GET /{organization}/files/{file}`
+(`organization.files.show`, `signed` middleware). Links come from
+`FileUrls::download($organization, $file)`: the expiry is the start of the current
+minute plus `lms.files.link_lifetime` (300 s), so a link lives 4 to 5 minutes and the
+same link is issued for a whole minute. `MediaFilePolicy::download` requires the same
+organization, a clean file whose bytes exist, and the purpose's own rule. Responses
+carry `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none';
+sandbox`, `Cache-Control: private` and are attachments unless the purpose allows inline
+display and the type is on `UploadPolicy::INLINE_TYPES`. Laravel's built-in serving of
+the local disks is turned off.
+
+**Cleanup.** `lms:files:prune` (daily, 02:15) uses `App\Support\Tenancy\FileRetention`
+to delete clean files nothing used after 24 hours, reject files still pending after 7
+days, and delete infected and rejected records 30 days after the outcome. Each file is
+handled inside its own organization; attached files are never touched.
+
+**Adding a purpose.** Add a `FilePurpose` case (folder, types, flags, handler), its size
+limit in `config/lms.php`, its download rule in `MediaFilePolicy::download`, and a
+`HandlesCleanFile` handler. Reference the file from the consuming table with a composite
+foreign key (`foreignForOrganization('…_media_file_id', 'media_files')`) and set
+`attached_at` when it is put to use, so cleanup keeps it.
 
 ### Adding an organization route
 

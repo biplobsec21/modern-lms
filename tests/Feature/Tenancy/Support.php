@@ -7,13 +7,14 @@ use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Invitation;
+use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
  * Two organizations, A and B, each with an owner, an administrator, a member,
- * a branch and a pending invitation, plus one person who belongs to both.
+ * a branch, a pending invitation and a logo file, plus one person who belongs to both.
  * Names carry a random marker so a leak is easy to spot in page data.
  *
  * @return array{
@@ -40,8 +41,17 @@ function twoOrganizations(): array
         $role = customRole($organization, "{$label} Auditor {$marker}", [Permission::ViewAudit]);
         grantRole($people['member'], $organization, $role);
 
+        // A clean file in use as the organization's logo (ORG-09, RES-07).
+        $file = MediaFile::factory()->attached()->create([
+            'organization_id' => $organization->id,
+            'uploaded_by' => $people['owner']->id,
+            'original_name' => "{$label} Logo {$marker}.png",
+        ]);
+        $organization->forceFill(['logo_media_file_id' => $file->id])->save();
+
         return [
             'organization' => $organization,
+            'file' => $file,
             ...$people,
             'role' => $role,
             'branch' => Branch::factory()->create(['organization_id' => $organization->id, 'name' => "{$label} Branch {$marker}"]),
