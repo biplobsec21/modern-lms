@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
@@ -29,7 +28,7 @@ class ResolveOrganization
     /**
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, ?string $minimumRole = null): Response
+    public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
         $organization = $this->organization($request);
@@ -46,12 +45,6 @@ class ResolveOrganization
             return Inertia::render('organizations/unavailable', [
                 'organizationName' => $organization->name,
             ])->toResponse($request)->setStatusCode(403);
-        }
-
-        if ($minimumRole !== null) {
-            $required = OrganizationRole::tryFrom($minimumRole);
-
-            abort_if($required === null || ! $membership->role->isAtLeast($required), 403);
         }
 
         $this->current->set($organization);

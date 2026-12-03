@@ -40,22 +40,24 @@ return [
     |--------------------------------------------------------------------------
     |
     | One entry per user type. Each entry needs a "mobile" key (local or E.164
-    | form), a "name" and an organization "role"; numbers listed here are treated as
-    | demo numbers as well.
+    | form), a "name" and a "role": the name of a system role template
+    | (App\Enums\SystemRole). Numbers listed here are treated as demo numbers
+    | as well. The platform administrator holds the administrator template
+    | until platform administration has its own authority.
     |
     */
 
     'personas' => [
-        'platform_administrator' => ['name' => 'Demo Platform Administrator', 'mobile' => '01300000001', 'role' => 'admin'],
+        'platform_administrator' => ['name' => 'Demo Platform Administrator', 'mobile' => '01300000001', 'role' => 'administrator'],
         'organization_owner' => ['name' => 'Demo Organization Owner', 'mobile' => '01300000002', 'role' => 'owner'],
-        'organization_administrator' => ['name' => 'Demo Organization Administrator', 'mobile' => '01300000003', 'role' => 'admin'],
+        'organization_administrator' => ['name' => 'Demo Organization Administrator', 'mobile' => '01300000003', 'role' => 'administrator'],
         // Also a member of the second demo organization, with a different
         // role there: the cross-organization demo account.
-        'training_manager' => ['name' => 'Demo Training Manager', 'mobile' => '01300000004', 'role' => 'admin', 'also_member_of' => ['demo-skills-institute' => 'member']],
-        'teacher' => ['name' => 'Demo Teacher', 'mobile' => '01300000005', 'role' => 'member'],
-        'assessor' => ['name' => 'Demo Assessor', 'mobile' => '01300000006', 'role' => 'member'],
-        'learner' => ['name' => 'Demo Learner', 'mobile' => '01300000007', 'role' => 'member'],
-        'guardian' => ['name' => 'Demo Guardian', 'mobile' => '01300000008', 'role' => 'member'],
+        'training_manager' => ['name' => 'Demo Training Manager', 'mobile' => '01300000004', 'role' => 'training_manager', 'also_member_of' => ['demo-skills-institute' => 'teacher']],
+        'teacher' => ['name' => 'Demo Teacher', 'mobile' => '01300000005', 'role' => 'teacher'],
+        'assessor' => ['name' => 'Demo Assessor', 'mobile' => '01300000006', 'role' => 'assessor'],
+        'learner' => ['name' => 'Demo Learner', 'mobile' => '01300000007', 'role' => 'learner'],
+        'guardian' => ['name' => 'Demo Guardian', 'mobile' => '01300000008', 'role' => 'guardian'],
     ],
 
     /*
@@ -63,10 +65,8 @@ return [
     | Demo organizations
     |--------------------------------------------------------------------------
     |
-    | Every demo user belongs to the first organization. The "role" of a
-    | persona is the nearest existing organization role (owner, admin, member)
-    | until the Phase 1 roles exist; only this file needs editing then. The
-    | second organization exists so that switching between organizations and
+    | Every demo user belongs to the first organization. The second
+    | organization exists so that switching between organizations and
     | the isolation between them can be tried by hand.
     |
     */

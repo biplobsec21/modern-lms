@@ -2,11 +2,12 @@ import { Head } from '@inertiajs/react';
 import { PageHeader } from '@/components/data/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { CreateUserForm } from '@/features/users/components/create-user-form';
-import type { AssignableRole, UserAbilities } from '@/features/users/types';
+import type { UserAbilities } from '@/features/users/types';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { create, index } from '@/routes/users';
+import type { RoleOption } from '@/types/roles';
 
 /*
  * User administration: create a user (openspec: mobile-login-demo-users,
@@ -15,7 +16,7 @@ import { create, index } from '@/routes/users';
  */
 
 type Props = {
-    assignableRoles: AssignableRole[];
+    assignableRoles: RoleOption[];
     can: UserAbilities;
 };
 

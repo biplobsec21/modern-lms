@@ -1,38 +1,26 @@
 import { X } from 'lucide-react';
 import { IconButton } from '@/components/common/icon-button';
+import { RoleBadges } from '@/components/data/role-badges';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { MemberRoleMenu } from '@/features/organizations/components/member-role-menu';
-import { roleLabel } from '@/lib/role-label';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslation } from '@/hooks/use-translation';
-import type {
-    OrganizationMember,
-    OrganizationSummary,
-    RoleOption,
-} from '@/types';
+import type { OrganizationMember } from '@/types';
 
 type OrganizationMemberRowProps = {
-    organization: OrganizationSummary;
     member: OrganizationMember;
-    availableRoles: RoleOption[];
-    canUpdateMember: boolean;
-    canRemoveMember: boolean;
     onRemove: (member: OrganizationMember) => void;
 };
 
-/** One member: initials, name, email, role (editable) and remove action. */
+/**
+ * One member: initials, name, email, roles and the remove action when the
+ * server allows it. Roles are granted and revoked on the user's page.
+ */
 export function OrganizationMemberRow({
-    organization,
     member,
-    availableRoles,
-    canUpdateMember,
-    canRemoveMember,
     onRemove,
 }: OrganizationMemberRowProps) {
     const { t } = useTranslation();
     const getInitials = useInitials();
-    const isOwner = member.role === 'owner';
 
     return (
         <li
@@ -54,19 +42,9 @@ export function OrganizationMemberRow({
             </div>
 
             <div className="flex items-center gap-2">
-                {!isOwner && canUpdateMember ? (
-                    <MemberRoleMenu
-                        organization={organization}
-                        member={member}
-                        availableRoles={availableRoles}
-                    />
-                ) : (
-                    <Badge variant="secondary">
-                        {roleLabel(t, member.role, member.role_label)}
-                    </Badge>
-                )}
+                <RoleBadges roles={member.roles} />
 
-                {!isOwner && canRemoveMember ? (
+                {member.canRemove ? (
                     <IconButton
                         icon={X}
                         label={t('Remove :name', { name: member.name })}

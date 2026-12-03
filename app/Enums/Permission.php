@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+/**
+ * The organization permission catalogue (ROL-01, ROL-06, ROL-07).
+ *
+ * Fixed and code-defined: organizations bundle these into roles but cannot
+ * add to them. There is no wildcard and no platform permission here.
+ *
+ * Every method is a match without a default arm, so a new case cannot be
+ * added without deciding its group, label and which system templates
+ * hold it; the generated permission matrix test fails on a missing decision.
+ */
+enum Permission: string
+{
+    case UpdateOrganization = 'organization:update';
+
+    case ManageMembers = 'member:manage';
+    case CreateInvitation = 'invitation:create';
+    case CancelInvitation = 'invitation:cancel';
+
+    case ViewUsers = 'user:view';
+    case CreateUser = 'user:create';
+    case ResetUserPassword = 'user:reset-password';
+    case UpdateUserMobile = 'user:update-mobile';
+
+    case ManageRoleAssignments = 'role-assignment:manage';
+    case ManageRoles = 'role:manage';
+    case ViewPermissionMatrix = 'access:view-matrix';
+
+    case ViewAudit = 'audit:view';
+    case ExportAudit = 'audit:export';
+
+    public function group(): PermissionGroup
+    {
+        return match ($this) {
+            self::UpdateOrganization => PermissionGroup::Organization,
+            self::ManageMembers, self::CreateInvitation, self::CancelInvitation => PermissionGroup::Membership,
+            self::ViewUsers, self::CreateUser, self::ResetUserPassword, self::UpdateUserMobile => PermissionGroup::UserAdministration,
+            self::ManageRoleAssignments, self::ManageRoles, self::ViewPermissionMatrix => PermissionGroup::Access,
+            self::ViewAudit, self::ExportAudit => PermissionGroup::Audit,
+        };
+    }
+
+    /**
+     * Separate permissions are never bundled into a broader one (ROL-07):
+     * they must be chosen on their own and are marked in role editors.
+     */
+    public function isSeparate(): bool
+    {
+        return match ($this) {
+            self::ManageRoles => true,
+            self::UpdateOrganization,
+            self::ManageMembers,
+            self::CreateInvitation,
+            self::CancelInvitation,
+            self::ViewUsers,
+            self::CreateUser,
+            self::ResetUserPassword,
+            self::UpdateUserMobile,
+            self::ManageRoleAssignments,
+            self::ViewPermissionMatrix,
+            self::ViewAudit,
+            self::ExportAudit => false,
+        };
+    }
+
+    /**
+     * The system role templates that hold this permission.
+     *
+     * @return list<SystemRole>
+     */
+    public function heldBy(): array
+    {
+        return match ($this) {
+            self::ManageRoles => [SystemRole::Owner],
+            self::ViewUsers,
+            self::ViewPermissionMatrix => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
+            self::UpdateOrganization,
+            self::ManageMembers,
+            self::CreateInvitation,
+            self::CancelInvitation,
+            self::CreateUser,
+            self::ResetUserPassword,
+            self::UpdateUserMobile,
+            self::ManageRoleAssignments,
+            self::ViewAudit,
+            self::ExportAudit => [SystemRole::Owner, SystemRole::Administrator],
+        };
+    }
+
+    /**
+     * The English label, also the translation key.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::UpdateOrganization => 'Update the organization',
+            self::ManageMembers => 'Manage members',
+            self::CreateInvitation => 'Send invitations',
+            self::CancelInvitation => 'Cancel invitations',
+            self::ViewUsers => 'View users',
+            self::CreateUser => 'Create users',
+            self::ResetUserPassword => 'Reset user passwords',
+            self::UpdateUserMobile => 'Correct user mobile numbers',
+            self::ManageRoleAssignments => 'Manage role assignments',
+            self::ManageRoles => 'Manage roles',
+            self::ViewPermissionMatrix => 'View the permission matrix',
+            self::ViewAudit => 'View audit history',
+            self::ExportAudit => 'Export audit history',
+        };
+    }
+}

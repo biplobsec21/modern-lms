@@ -6,7 +6,6 @@ use App\Actions\Invitations\AcceptInvitation;
 use App\Actions\Invitations\CancelInvitation;
 use App\Actions\Invitations\CreateInvitation;
 use App\Actions\Invitations\DeclineInvitation;
-use App\Enums\OrganizationRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\CreateInvitationRequest;
 use App\Http\Requests\Organizations\RespondToInvitationRequest;
@@ -32,7 +31,7 @@ class InvitationController extends Controller
             $actor,
             $organization,
             $request->validated('email'),
-            OrganizationRole::from($request->validated('role')),
+            $request->role(),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation sent.')]);

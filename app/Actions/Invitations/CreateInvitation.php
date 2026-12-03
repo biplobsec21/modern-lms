@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions\Invitations;
 
+use App\Domain\Access\AccessDenied;
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
 use App\Models\Invitation;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
 use App\Notifications\Organizations\OrganizationInvitation;
+use App\Support\Access\Guard;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
@@ -20,20 +22,28 @@ class CreateInvitation
 {
     public const int VALID_DAYS = 3;
 
-    public function __construct(private readonly AuditLog $audit) {}
+    public function __construct(
+        private readonly AuditLog $audit,
+        private readonly Guard $guard,
+    ) {}
 
     /**
      * Invite a person by email to join the organization with a role.
      *
-     * The caller authorizes the actor. The email is sent only once the
-     * invitation and its audit entry are committed (AUD-01).
+     * The caller authorizes the actor; the role must be one the actor may
+     * grant (ROL-06). The email is sent only once the invitation and its
+     * audit entry are committed (AUD-01).
+     *
+     * @throws AccessDenied
      */
-    public function handle(User $actor, Organization $organization, string $email, OrganizationRole $role): Invitation
+    public function handle(User $actor, Organization $organization, string $email, Role $role): Invitation
     {
         $invitation = DB::transaction(function () use ($actor, $organization, $email, $role): Invitation {
+            $this->guard->assertCanGrant($actor, $organization, $role);
+
             $invitation = $organization->invitations()->create([
                 'email' => $email,
-                'role' => $role,
+                'role_id' => $role->id,
                 'invited_by' => $actor->id,
                 'expires_at' => now()->addDays(self::VALID_DAYS),
             ]);
@@ -43,7 +53,7 @@ class CreateInvitation
                 $organization,
                 AuditAction::InvitationCreated,
                 AuditSubject::for($invitation),
-                AuditChanges::between([], ['email' => $invitation->email, 'role' => $role]),
+                AuditChanges::between([], ['email' => $invitation->email, 'role' => $role->name]),
                 metadata: ['expires_at' => $invitation->expires_at],
                 actor: $actor,
             );

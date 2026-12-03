@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
 
@@ -17,7 +17,7 @@ function organizationWithStaff(string $name = 'Acme Training'): array
 
     $people = [];
 
-    foreach (['owner' => OrganizationRole::Owner, 'admin' => OrganizationRole::Admin, 'member' => OrganizationRole::Member] as $key => $role) {
+    foreach (['owner' => SystemRole::Owner, 'admin' => SystemRole::Administrator, 'member' => SystemRole::Learner] as $key => $role) {
         $people[$key] = organizationUser($organization, $role);
     }
 
@@ -27,7 +27,7 @@ function organizationWithStaff(string $name = 'Acme Training'): array
 /**
  * @param  array<string, mixed>  $attributes
  */
-function organizationUser(Organization $organization, OrganizationRole $role, array $attributes = []): User
+function organizationUser(Organization $organization, SystemRole $role, array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
 

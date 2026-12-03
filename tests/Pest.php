@@ -1,9 +1,15 @@
 <?php
 
 use App\Enums\AuditAction;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
 use App\Models\AuditEntry;
 use App\Models\Organization;
 use App\Models\PlatformAuditEntry;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\Access\MemberRoles;
+use App\Support\Access\RoleDefinitions;
 use App\Support\Audit\AuditChanges;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,6 +34,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Migration tests change the schema, which commits on MariaDB: no wrapping transaction.
+pest()->extend(TestCase::class)->in('Migrations');
 
 // After every audit test, no entry it wrote may hold a secret (AUD-02).
 pest()->afterEach(fn () => assertNoSecretsInAuditEntries())->in('Feature/Audit');
@@ -71,6 +80,56 @@ expect()->extend('toBeOne', function () {
 function withinOrganization(Organization $organization, Closure $callback): mixed
 {
     return app(CurrentOrganization::class)->runAs($organization, $callback);
+}
+
+/**
+ * Give a member a role in the organization, as GrantRole would without its
+ * checks or audit entry (test setup only).
+ */
+function grantRole(User $user, Organization $organization, SystemRole|Role $role): Role
+{
+    $roles = app(MemberRoles::class);
+    $role = $role instanceof SystemRole ? $roles->template($role) : $role;
+
+    $roles->grant($organization, $user, $role);
+
+    return $role;
+}
+
+/**
+ * The shared template of a system role.
+ */
+function roleTemplate(SystemRole $role): Role
+{
+    return app(MemberRoles::class)->template($role);
+}
+
+/**
+ * Names of the roles the user holds in the organization, in role order.
+ *
+ * @return list<string>
+ */
+function heldRoleNames(User $user, Organization $organization): array
+{
+    return array_map(fn (Role $role) => $role->name, app(MemberRoles::class)->ofUser($organization, $user));
+}
+
+/**
+ * Revoke every role the member holds in the organization (test setup only).
+ */
+function revokeRoles(User $user, Organization $organization): void
+{
+    app(MemberRoles::class)->revokeAll($organization, $user);
+}
+
+/**
+ * A custom role of the organization with the given permissions (test setup only).
+ *
+ * @param  list<Permission>  $permissions
+ */
+function customRole(Organization $organization, string $name, array $permissions): Role
+{
+    return app(RoleDefinitions::class)->create($organization, $name, $permissions);
 }
 
 /**

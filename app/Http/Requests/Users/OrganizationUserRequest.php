@@ -2,10 +2,11 @@
 
 namespace App\Http\Requests\Users;
 
-use App\Domain\Users\RoleAssignment;
-use App\Enums\OrganizationRole;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
+use App\Rules\GrantableRole;
+use App\Support\Access\MemberRoles;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -84,14 +85,22 @@ abstract class OrganizationUserRequest extends FormRequest
     }
 
     /**
-     * The roles the signed-in user may assign in this organization.
-     *
-     * @return list<OrganizationRole>
+     * Validates a role public id the signed-in user may grant here.
      */
-    protected function assignableRoles(): array
+    protected function grantableRole(): GrantableRole
     {
-        $role = $this->actor()->organizationRole($this->organization());
+        return new GrantableRole($this->actor(), $this->organization());
+    }
 
-        return $role === null ? [] : app(RoleAssignment::class)->assignableBy($role);
+    /**
+     * The role named by the validated `role` field.
+     */
+    public function role(): Role
+    {
+        $role = app(MemberRoles::class)->find($this->organization(), (string) $this->validated('role'));
+
+        abort_if($role === null, 404);
+
+        return $role;
     }
 }

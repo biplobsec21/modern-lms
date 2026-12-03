@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Support\Audit\AuditChanges;
 use Carbon\CarbonImmutable;
 
@@ -11,11 +11,11 @@ use Carbon\CarbonImmutable;
  */
 test('between lists only the fields whose value changed', function () {
     expect(AuditChanges::between(
-        ['name' => 'Old', 'role' => OrganizationRole::Member, 'status' => 'active'],
-        ['name' => 'New', 'role' => OrganizationRole::Admin, 'status' => 'active'],
+        ['name' => 'Old', 'role' => SystemRole::Learner, 'status' => 'active'],
+        ['name' => 'New', 'role' => SystemRole::Administrator, 'status' => 'active'],
     ))->toBe([
         'name' => ['from' => 'Old', 'to' => 'New'],
-        'role' => ['from' => 'member', 'to' => 'admin'],
+        'role' => ['from' => 'learner', 'to' => 'administrator'],
     ]);
 });
 
@@ -47,7 +47,7 @@ test('values are normalized so they read back exactly as hashed', function () {
     expect(AuditChanges::clean([
         'when' => CarbonImmutable::parse('2026-12-03 10:00:00', 'Asia/Dhaka'),
         'ratio' => 1.5,
-        'role' => OrganizationRole::Owner,
+        'role' => SystemRole::Owner,
         'count' => 3,
         'flag' => true,
     ]))->toBe([

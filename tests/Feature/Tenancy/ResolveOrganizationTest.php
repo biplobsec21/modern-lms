@@ -8,7 +8,7 @@ declare(strict_types=1);
  * tests/Feature/Organizations/OrganizationTest.php.
  */
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Http\Middleware\ResolveOrganization;
 use App\Models\Organization;
 use App\Models\User;
@@ -42,7 +42,7 @@ it('sends guests to the login page without revealing whether the organization ex
 it('remembers the opened organization in the session and on the account', function () {
     $user = User::factory()->inOrganization()->create();
     $other = Organization::factory()->create();
-    $other->addMember($user, OrganizationRole::Member);
+    $other->addMember($user, SystemRole::Learner);
 
     $this->actingAs($user)
         ->get("/{$other->slug}/dashboard")
@@ -54,7 +54,7 @@ it('remembers the opened organization in the session and on the account', functi
 
 it('fills the organization into generated addresses for the rest of the request', function () {
     [$owner, $organization] = [User::factory()->create(), Organization::factory()->create()];
-    $organization->addMember($owner, OrganizationRole::Owner);
+    $organization->addMember($owner, SystemRole::Owner);
 
     // The controller redirects with to_route() and no organization argument.
     $this->actingAs($owner)

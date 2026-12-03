@@ -7,6 +7,7 @@ namespace App\Support\Audit;
 use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -33,6 +34,7 @@ final readonly class AuditSubject
             // The email, never the secret invitation code.
             $model instanceof Invitation => new self('invitation', $model->public_id, $model->email),
             $model instanceof Branch => new self('branch', $model->public_id, $model->name),
+            $model instanceof Role => new self('role', $model->public_id, $model->name),
             default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
         };
     }

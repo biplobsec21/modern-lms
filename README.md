@@ -51,6 +51,14 @@ herd php artisan migrate:fresh --seed
 composer ci:check
 ```
 
+## Deploying
+
+After `php artisan migrate --force` on every deploy, bring the permission catalogue and the system role templates in line with the code (it also clears the permission cache):
+
+```bash
+php artisan lms:sync-permissions
+```
+
 ## Audit log
 
 Every administrative and security action is recorded in an append-only, tamper-evident
@@ -75,28 +83,28 @@ platform; never below 12):
 herd php artisan lms:audit:prune
 ```
 
-Both run daily from the scheduler. Owners and administrators read and export their
-organization's history under Settings → Audit log.
+Both run daily from the scheduler. People holding "View audit history" read their
+organization's history under Settings → Audit log; exporting needs "Export audit history".
 
 ## Demo accounts (local only)
 
 Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Running it again resets their names, roles and password.
 
-| User type                  | Mobile      | Organization role for now |
-| -------------------------- | ----------- | ------------------------- |
-| Platform administrator     | 01300000001 | admin                     |
-| Organization owner         | 01300000002 | owner                     |
-| Organization administrator | 01300000003 | admin                     |
-| Training manager           | 01300000004 | admin                     |
-| Teacher                    | 01300000005 | member                    |
-| Assessor                   | 01300000006 | member                    |
-| Learner                    | 01300000007 | member                    |
-| Guardian                   | 01300000008 | member                    |
+| User type                  | Mobile      | Role (template)   | Can do today                                                    |
+| -------------------------- | ----------- | ----------------- | --------------------------------------------------------------- |
+| Platform administrator     | 01300000001 | Administrator     | Everything in the organization except managing roles           |
+| Organization owner         | 01300000002 | Owner             | Everything, including custom roles and the owner role          |
+| Organization administrator | 01300000003 | Administrator     | Users, members, invitations, role grants, audit log            |
+| Training manager           | 01300000004 | Training manager  | View users and the permission matrix                           |
+| Teacher                    | 01300000005 | Teacher           | Dashboard and own account (teaching permissions come later)   |
+| Assessor                   | 01300000006 | Assistant / assessor | Dashboard and own account                                   |
+| Learner                    | 01300000007 | Learner           | Dashboard and own account                                      |
+| Guardian                   | 01300000008 | Guardian          | Dashboard and own account                                      |
 
-- The training manager (`01300000004`) is also a member of Demo Skills Institute. Sign in as them to try the organization switcher and to see that each organization shows only its own users.
+- The training manager (`01300000004`) is also a teacher in Demo Skills Institute. Sign in as them to try the organization switcher and to see that each organization shows only its own users.
 - Every organization page lives under its address, for example `/demo-training-center/dashboard` and `/demo-training-center/users`. Someone who is not a member of an organization gets "not found" there.
 - Password for all of them: `DEMO_USER_PASSWORD` in `.env`.
 - One-time passcode: `DEMO_OTP` in `.env` is accepted wherever a passcode is asked for. The real passcode also works; with `SMS_DRIVER=log` it is written to `storage/logs/laravel.log` once the queue worker has run (`herd composer dev` runs one).
-- The list of personas and their role mapping is in `config/demo.php`.
+- The list of personas and the template each holds is in `config/demo.php`. The owner can try custom roles under Settings → Roles, for example an "Auditor" role with "View audit history" granted to the teacher.
 - The application refuses to boot in production if any `DEMO_*` value is set.
 - There is no public sign-up. Create the first owner of a real organization with `herd php artisan lms:create-admin "Name" 017XXXXXXXX --organization="Organization name"`; owners and admins add other users from the Users page. People cannot create or delete organizations themselves.

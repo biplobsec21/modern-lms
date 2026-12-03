@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
 use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\Organization;
@@ -28,15 +29,20 @@ function twoOrganizations(): array
 
         $people = [];
 
-        foreach (['owner' => OrganizationRole::Owner, 'admin' => OrganizationRole::Admin, 'member' => OrganizationRole::Member] as $key => $role) {
+        foreach (['owner' => SystemRole::Owner, 'admin' => SystemRole::Administrator, 'member' => SystemRole::Learner] as $key => $role) {
             $people[$key] = User::factory()->create(['name' => "{$label} {$key} {$marker}"]);
             $organization->addMember($people[$key], $role);
             $people[$key]->rememberOrganization($organization);
         }
 
+        // A custom role of this organization, held by its member.
+        $role = customRole($organization, "{$label} Auditor {$marker}", [Permission::ViewAudit]);
+        grantRole($people['member'], $organization, $role);
+
         return [
             'organization' => $organization,
             ...$people,
+            'role' => $role,
             'branch' => Branch::factory()->create(['organization_id' => $organization->id, 'name' => "{$label} Branch {$marker}"]),
             'invitation' => Invitation::factory()->create([
                 'organization_id' => $organization->id,
@@ -50,8 +56,8 @@ function twoOrganizations(): array
     $b = $build('Bravo');
 
     $shared = User::factory()->create(['name' => 'Shared Person']);
-    $a['organization']->addMember($shared, OrganizationRole::Member);
-    $b['organization']->addMember($shared, OrganizationRole::Member);
+    $a['organization']->addMember($shared, SystemRole::Learner);
+    $b['organization']->addMember($shared, SystemRole::Learner);
 
     return ['a' => $a, 'b' => $b, 'shared' => $shared];
 }

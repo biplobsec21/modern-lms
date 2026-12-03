@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 use App\Actions\Users\CreateUser;
 use App\Actions\Users\CreateUserData;
+use App\Domain\Access\AccessDenied;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Users\EmailAddressTaken;
 use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Domain\Users\RoleNotAssignable;
-use App\Enums\OrganizationRole;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
 use App\Events\Users\UserCreated;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Support\Facades\Auth;
@@ -22,12 +24,12 @@ use Illuminate\Support\Str;
 
 require_once __DIR__.'/Support.php';
 
-function newUserData(string $mobile = '01712345678', OrganizationRole $role = OrganizationRole::Member, ?string $email = null): CreateUserData
+function newUserData(string $mobile = '01712345678', SystemRole|Role $role = SystemRole::Learner, ?string $email = null): CreateUserData
 {
     return new CreateUserData(
         name: 'Rahim Uddin',
         mobile: MobileNumber::parse($mobile, 'BD'),
-        role: $role,
+        role: $role instanceof SystemRole ? roleTemplate($role) : $role,
         temporaryPassword: 'Temp-Pass-12345',
         email: $email,
     );
@@ -38,7 +40,7 @@ it('creates the user in the organization with the role and a temporary password'
 
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
 
-    $user = withinOrganization($staff, fn () => app(CreateUser::class)->handle($admin, $staff, newUserData(role: OrganizationRole::Admin)));
+    $user = withinOrganization($staff, fn () => app(CreateUser::class)->handle($admin, $staff, newUserData(role: SystemRole::TrainingManager)));
 
     $user->refresh();
 
@@ -49,7 +51,7 @@ it('creates the user in the organization with the role and a temporary password'
         ->and($user->mobile_verified_at)->toBeNull()
         ->and($user->first_signed_in_at)->toBeNull()
         ->and($user->current_organization_id)->toBe($staff->id)
-        ->and($user->organizationRole($staff))->toBe(OrganizationRole::Admin)
+        ->and(heldRoleNames($user, $staff))->toBe(['training_manager'])
         ->and($user->password)->not->toBe('Temp-Pass-12345')
         ->and(Hash::check('Temp-Pass-12345', $user->password))->toBeTrue();
 
@@ -61,7 +63,7 @@ it('creates the user in the organization with the role and a temporary password'
     Event::assertDispatched(fn (UserCreated $event) => $event->userId === $user->id
         && $event->organizationId === $staff->id
         && $event->actorId === $admin->id
-        && $event->role === 'admin'
+        && $event->role === 'training_manager'
         && ! str_contains(serialize($event), 'Temp-Pass-12345'));
 });
 
@@ -135,22 +137,40 @@ it('turns a lost race on the unique mobile index into the same refusal', functio
     Event::assertNotDispatched(UserCreated::class);
 });
 
-it('never lets the owner role be assigned', function (string $actor) {
-    $organization = organizationWithStaff();
+it('lets only an owner give the owner role', function () {
+    ['organization' => $staff, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
     $before = User::count();
 
-    expect(fn () => withinOrganization($organization['organization'], fn () => app(CreateUser::class)->handle($organization[$actor], $organization['organization'], newUserData(role: OrganizationRole::Owner))))
-        ->toThrow(RoleNotAssignable::class, 'The owner role cannot be assigned.');
+    expect(fn () => withinOrganization($staff, fn () => app(CreateUser::class)->handle($admin, $staff, newUserData(role: SystemRole::Owner))))
+        ->toThrow(AccessDenied::class, 'Only an owner can grant or revoke the owner role.');
 
     expect(User::count())->toBe($before);
-})->with(['owner', 'admin']);
 
-it('refuses a role above the actor\'s own', function () {
-    ['organization' => $staff, 'member' => $member] = organizationWithStaff();
+    $user = withinOrganization($staff, fn () => app(CreateUser::class)->handle($owner, $staff, newUserData(role: SystemRole::Owner)));
+
+    expect(heldRoleNames($user, $staff))->toBe(['owner']);
+});
+
+it('refuses a role holding a permission the creator lacks', function () {
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
     $before = User::count();
 
-    expect(fn () => withinOrganization($staff, fn () => app(CreateUser::class)->handle($member, $staff, newUserData(role: OrganizationRole::Admin))))
-        ->toThrow(RoleNotAssignable::class, 'You cannot assign a role above your own.');
+    // Administrators hold every permission but managing roles.
+    $roleManager = customRole($staff, 'Role manager', [Permission::ManageRoles]);
+
+    expect(fn () => withinOrganization($staff, fn () => app(CreateUser::class)->handle($admin, $staff, newUserData(role: $roleManager))))
+        ->toThrow(AccessDenied::class, 'You cannot grant the permission ":permission", because you do not hold it.');
+
+    expect(User::count())->toBe($before);
+});
+
+it('refuses another organization\'s custom role', function () {
+    ['organization' => $staff, 'owner' => $owner] = organizationWithStaff();
+    $foreign = customRole(Organization::factory()->create(), 'Foreign auditor', [Permission::ViewAudit]);
+    $before = User::count();
+
+    expect(fn () => withinOrganization($staff, fn () => app(CreateUser::class)->handle($owner, $staff, newUserData(role: $foreign))))
+        ->toThrow(AccessDenied::class, 'That role does not exist in this organization.');
 
     expect(User::count())->toBe($before);
 });

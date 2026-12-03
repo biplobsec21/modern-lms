@@ -4,8 +4,9 @@ namespace App\Models;
 
 use App\Concerns\HasPublicId;
 use App\Enums\MembershipStatus;
-use App\Enums\OrganizationRole;
 use App\Enums\OrganizationStatus;
+use App\Enums\SystemRole;
+use App\Support\Access\MemberRoles;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -67,27 +68,35 @@ class Organization extends Model
     }
 
     /**
-     * Add a person to this organization. Runs inside the organization, so it
-     * needs no cross-organization access.
+     * Add a person to this organization with a first role (a template or one
+     * of this organization's custom roles). Runs inside the organization, so
+     * it needs no cross-organization access. Records no audit entry: Actions
+     * that add people record their own.
      */
-    public function addMember(User $user, OrganizationRole $role, MembershipStatus $status = MembershipStatus::Active): Membership
+    public function addMember(User $user, SystemRole|Role|null $role = SystemRole::Learner, MembershipStatus $status = MembershipStatus::Active): Membership
     {
-        return app(CurrentOrganization::class)->runAs($this, fn (): Membership => Membership::query()->create([
+        $membership = app(CurrentOrganization::class)->runAs($this, fn (): Membership => Membership::query()->create([
             'organization_id' => $this->id,
             'user_id' => $user->id,
-            'role' => $role,
             'status' => $status,
         ]));
+
+        if ($role !== null) {
+            $roles = app(MemberRoles::class);
+            $roles->grant($this, $user, $role instanceof SystemRole ? $roles->template($role) : $role);
+        }
+
+        return $membership;
     }
 
     /**
-     * Get the organization owner.
+     * Get an owner of the organization (the earliest added).
      */
     public function owner(): ?User
     {
-        return $this->members()
-            ->wherePivot('role', OrganizationRole::Owner->value)
-            ->first();
+        $roles = app(MemberRoles::class);
+
+        return $roles->holdersQuery($this, $roles->template(SystemRole::Owner))->orderBy('id')->first();
     }
 
     /**
@@ -100,7 +109,7 @@ class Organization extends Model
     {
         return $this->belongsToMany(User::class, 'organization_memberships', 'organization_id', 'user_id')
             ->using(Membership::class)
-            ->withPivot(['role', 'status'])
+            ->withPivot(['status'])
             ->withTimestamps();
     }
 

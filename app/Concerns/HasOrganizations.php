@@ -2,12 +2,12 @@
 
 namespace App\Concerns;
 
-use App\Data\OrganizationPermissions;
 use App\Data\UserOrganization;
-use App\Enums\OrganizationPermission;
-use App\Enums\OrganizationRole;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\Role;
+use App\Support\Access\Access;
+use App\Support\Access\MemberRoles;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -82,49 +82,25 @@ trait HasOrganizations
 
     public function ownsOrganization(Organization $organization): bool
     {
-        return $this->organizationRole($organization) === OrganizationRole::Owner;
+        return app(Access::class)->isOwner($this, $organization);
     }
 
     /**
-     * The user's role in the organization while the membership is active.
-     */
-    public function organizationRole(Organization $organization): ?OrganizationRole
-    {
-        return $this->activeMembershipIn($organization)?->role;
-    }
-
-    public function hasOrganizationPermission(Organization $organization, OrganizationPermission $permission): bool
-    {
-        return $this->organizationRole($organization)?->hasPermission($permission) ?? false;
-    }
-
-    /**
-     * The organization as the pages see it: public fields only.
+     * The organization as the pages see it: public fields only, with the
+     * roles the person holds there (template labels translated).
      */
     public function toUserOrganization(Organization $organization): UserOrganization
     {
-        $role = $this->organizationRole($organization);
+        $roles = $this->activeMembershipIn($organization) === null
+            ? []
+            : app(MemberRoles::class)->ofUser($organization, $this);
 
         return new UserOrganization(
             publicId: $organization->public_id,
             name: $organization->name,
             slug: $organization->slug,
-            role: $role?->value,
-            roleLabel: $role?->label(),
+            roles: array_map(fn (Role $role) => ['name' => $role->name, 'label' => $role->isSystem() ? __($role->label()) : $role->label(), 'system' => $role->isSystem()], $roles),
             isCurrent: $this->isCurrentOrganization($organization),
-        );
-    }
-
-    public function toOrganizationPermissions(Organization $organization): OrganizationPermissions
-    {
-        $role = $this->organizationRole($organization);
-
-        return new OrganizationPermissions(
-            canUpdateOrganization: $role?->hasPermission(OrganizationPermission::UpdateOrganization) ?? false,
-            canUpdateMember: $role?->hasPermission(OrganizationPermission::UpdateMember) ?? false,
-            canRemoveMember: $role?->hasPermission(OrganizationPermission::RemoveMember) ?? false,
-            canCreateInvitation: $role?->hasPermission(OrganizationPermission::CreateInvitation) ?? false,
-            canCancelInvitation: $role?->hasPermission(OrganizationPermission::CancelInvitation) ?? false,
         );
     }
 }

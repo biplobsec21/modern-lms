@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\UserOrganizations;
@@ -32,7 +31,7 @@ it('creates an owner account and its organization, and prints a temporary passwo
 
     expect($organization)->toBeInstanceOf(Organization::class)
         ->and($organization->name)->toBe("Karim Ahmed's Organization")
-        ->and($user->organizationRole($organization))->toBe(OrganizationRole::Owner);
+        ->and(heldRoleNames($user, $organization))->toBe(['owner']);
 
     expect(preg_match('/Temporary password: (\S+)/', $output, $matches))->toBe(1)
         ->and(strlen($matches[1]))->toBeGreaterThanOrEqual(20)

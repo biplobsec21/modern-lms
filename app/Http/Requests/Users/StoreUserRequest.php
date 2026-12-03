@@ -4,7 +4,6 @@ namespace App\Http\Requests\Users;
 
 use App\Actions\Users\CreateUserData;
 use App\Domain\Identity\MobileNumber;
-use App\Enums\OrganizationRole;
 use App\Models\User;
 use App\Rules\Mobile;
 use Closure;
@@ -30,7 +29,7 @@ class StoreUserRequest extends OrganizationUserRequest
             'name' => ['required', 'string', 'max:255'],
             'mobile' => ['bail', 'required', 'string', 'max:30', new Mobile, $this->unusedMobile()],
             'email' => ['nullable', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class, 'email')],
-            'role' => ['bail', 'required', 'string', Rule::enum(OrganizationRole::class)->only($this->assignableRoles())],
+            'role' => ['bail', 'required', 'string', $this->grantableRole()],
             'password' => ['required', 'string', Password::defaults()],
         ];
     }
@@ -43,7 +42,6 @@ class StoreUserRequest extends OrganizationUserRequest
     public function messages(): array
     {
         return [
-            'role.enum' => __('Choose a role you are allowed to assign.'),
             'email.unique' => __('This email address already belongs to an account.'),
         ];
     }
@@ -53,7 +51,7 @@ class StoreUserRequest extends OrganizationUserRequest
         return new CreateUserData(
             name: $this->string('name')->squish()->toString(),
             mobile: MobileNumber::parse($this->string('mobile')->toString(), config()->string('lms.phone_region')),
-            role: OrganizationRole::from($this->string('role')->toString()),
+            role: $this->role(),
             temporaryPassword: $this->string('password')->toString(),
             email: $this->filled('email') ? $this->string('email')->toString() : null,
         );

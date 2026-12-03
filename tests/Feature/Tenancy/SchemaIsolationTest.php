@@ -87,10 +87,20 @@ it('lists only tables that exist as global', function () {
     expect(array_diff(config('tenancy.global_tables'), array_keys(databaseTables())))->toBe([]);
 });
 
-it('gives every tenant table a unique (organization_id, id) key', function () {
-    expect(tenantTables())->toContain('organization_memberships', 'invitations', 'branches');
+it('lists only package tables that exist and carry an organization column', function () {
+    foreach (config('tenancy.package_tables') as $table) {
+        expect(tenantTables())->toContain($table);
+    }
+});
+
+it('gives every tenant table with an id a unique (organization_id, id) key', function () {
+    expect(tenantTables())->toContain('organization_memberships', 'invitations', 'branches', 'roles');
 
     foreach (tenantTables() as $table) {
+        if (in_array($table, config('tenancy.package_tables'), true) && ! in_array('id', databaseTables()[$table], true)) {
+            continue;
+        }
+
         $hasKey = collect(Schema::getIndexes($table))
             ->contains(fn (array $index) => $index['unique'] && $index['columns'] === ['organization_id', 'id']);
 
@@ -103,6 +113,11 @@ it('uses BelongsToOrganization in exactly the models whose table belongs to an o
 
     foreach (applicationModels() as $class) {
         $model = new $class;
+
+        if (in_array($model->getTable(), config('tenancy.package_tables'), true)) {
+            continue;
+        }
+
         $isTenant = in_array($model->getTable(), $tenantTables, true);
         $usesTrait = in_array(BelongsToOrganization::class, class_uses_recursive($class), true);
 

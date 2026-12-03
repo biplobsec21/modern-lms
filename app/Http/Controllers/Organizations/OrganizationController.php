@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Actions\Organizations\RenameOrganization;
-use App\Enums\OrganizationRole;
+use App\Data\RoleOption;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\SaveOrganizationRequest;
 use App\Models\Invitation;
-use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Guard;
+use App\Support\Access\MemberRoles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,9 +23,20 @@ use Inertia\Response;
  */
 class OrganizationController extends Controller
 {
+    public function __construct(
+        private readonly MemberRoles $roles,
+        private readonly Guard $guard,
+    ) {}
+
     public function edit(Request $request, Organization $organization): Response
     {
         Gate::authorize('view', $organization);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $members = $organization->members()->orderBy('name')->get();
+        $roles = $this->roles->of($organization, array_values(array_map(fn (User $member) => $member->id, $members->all())));
+        $canRemove = Gate::allows('removeMember', $organization);
 
         return Inertia::render('organizations/settings', [
             'organization' => [
@@ -32,30 +44,30 @@ class OrganizationController extends Controller
                 'name' => $organization->name,
                 'slug' => $organization->slug,
             ],
-            'members' => $organization->members()->orderBy('name')->get()->map(function (User $member) {
-                /** @var Membership $membership */
-                $membership = $member->getRelation('pivot');
-
-                return [
-                    'publicId' => $member->public_id,
-                    'name' => $member->name,
-                    'email' => $member->email,
-                    'role' => $membership->role->value,
-                    'role_label' => $membership->role->label(),
-                ];
-            }),
+            'members' => $members->map(fn (User $member) => [
+                'publicId' => $member->public_id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'roles' => RoleOption::list($roles[$member->id] ?? [], withPermissions: false),
+                'canRemove' => $canRemove && $this->guard->canManage($actor, $organization, $member),
+            ]),
             'invitations' => $organization->invitations()
                 ->whereNull('accepted_at')
+                ->with('role')
                 ->get()
                 ->map(fn (Invitation $invitation) => [
                     'code' => $invitation->code,
                     'email' => $invitation->email,
-                    'role' => $invitation->role->value,
-                    'role_label' => $invitation->role->label(),
+                    'role' => $invitation->role === null ? null : RoleOption::from($invitation->role, withPermissions: false),
                     'created_at' => $invitation->created_at?->toISOString(),
                 ]),
-            'permissions' => $request->user()->toOrganizationPermissions($organization),
-            'availableRoles' => OrganizationRole::assignable(),
+            'can' => [
+                'update' => Gate::allows('update', $organization),
+                'inviteMember' => Gate::allows('inviteMember', $organization),
+                'cancelInvitation' => Gate::allows('cancelInvitation', $organization),
+                'removeMember' => $canRemove,
+            ],
+            'availableRoles' => RoleOption::list($this->roles->grantableBy($actor, $organization), withPermissions: false),
         ]);
     }
 

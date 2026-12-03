@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Events\Organizations\OrganizationRenamed;
 use App\Models\Organization;
 use App\Models\User;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Event;
 /**
  * @return array{0: User, 1: Organization}
  */
-function organizationWithMember(OrganizationRole $role): array
+function organizationWithMember(SystemRole $role): array
 {
     $user = User::factory()->create();
     $organization = Organization::factory()->create(['name' => 'Original Name']);
@@ -24,7 +24,7 @@ function organizationWithMember(OrganizationRole $role): array
 it('lets an owner rename the organization and announces it', function () {
     Event::fake([OrganizationRenamed::class]);
 
-    [$owner, $organization] = organizationWithMember(OrganizationRole::Owner);
+    [$owner, $organization] = organizationWithMember(SystemRole::Owner);
 
     $response = $this->actingAs($owner)
         ->patch(route('organization.settings.update', $organization), ['name' => 'Updated Name']);
@@ -42,7 +42,7 @@ it('lets an owner rename the organization and announces it', function () {
 it('forbids a member without the update permission and changes nothing', function () {
     Event::fake([OrganizationRenamed::class]);
 
-    [$member, $organization] = organizationWithMember(OrganizationRole::Member);
+    [$member, $organization] = organizationWithMember(SystemRole::Learner);
 
     $this->actingAs($member)
         ->patch(route('organization.settings.update', $organization), ['name' => 'Updated Name'])
@@ -56,7 +56,7 @@ it('forbids a member without the update permission and changes nothing', functio
 it('answers not found to a user who is not a member of the organization', function () {
     Event::fake([OrganizationRenamed::class]);
 
-    [, $organization] = organizationWithMember(OrganizationRole::Owner);
+    [, $organization] = organizationWithMember(SystemRole::Owner);
 
     $this->actingAs(User::factory()->create())
         ->patch(route('organization.settings.update', $organization), ['name' => 'Updated Name'])
@@ -68,7 +68,7 @@ it('answers not found to a user who is not a member of the organization', functi
 });
 
 it('returns field errors for invalid input', function () {
-    [$owner, $organization] = organizationWithMember(OrganizationRole::Owner);
+    [$owner, $organization] = organizationWithMember(SystemRole::Owner);
 
     $this->actingAs($owner)
         ->patch(route('organization.settings.update', $organization), ['name' => ''])
@@ -78,7 +78,7 @@ it('returns field errors for invalid input', function () {
 it('maps a domain rule violation to a clear message for page requests', function () {
     Event::fake([OrganizationRenamed::class]);
 
-    [$owner, $organization] = organizationWithMember(OrganizationRole::Owner);
+    [$owner, $organization] = organizationWithMember(SystemRole::Owner);
 
     $response = $this->actingAs($owner)
         ->from(route('organization.settings.edit', $organization))
@@ -96,7 +96,7 @@ it('maps a domain rule violation to a clear message for page requests', function
 });
 
 it('maps a domain rule violation to a 409 for JSON clients', function () {
-    [$owner, $organization] = organizationWithMember(OrganizationRole::Owner);
+    [$owner, $organization] = organizationWithMember(SystemRole::Owner);
 
     $this->actingAs($owner)
         ->patchJson(route('organization.settings.update', $organization), ['name' => '!!!'])

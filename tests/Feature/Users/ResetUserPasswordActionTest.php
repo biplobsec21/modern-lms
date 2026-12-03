@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use App\Actions\Users\ResetUserPassword;
+use App\Domain\Access\AccessDenied;
 use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Events\Users\UserPasswordReset;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -71,11 +72,11 @@ it('refuses resetting your own password this way', function () {
         ->and(DB::table('sessions')->where('user_id', $admin->id)->count())->toBe(1);
 });
 
-it('refuses resetting the password of a user whose role is above the actor\'s own', function () {
+it('refuses resetting the password of someone holding a permission the actor lacks', function () {
     ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
 
     expect(fn () => app(ResetUserPassword::class)->handle($admin, $organization, $owner, 'New-Temp-Pass-99'))
-        ->toThrow(CannotResetPassword::class, 'You cannot reset the password of a user whose role is above your own.');
+        ->toThrow(AccessDenied::class, 'You cannot manage someone who holds permissions you do not have.');
 
     expect(Hash::check('password', $owner->refresh()->password))->toBeTrue()
         ->and($owner->must_change_password)->toBeFalse();
@@ -83,7 +84,7 @@ it('refuses resetting the password of a user whose role is above the actor\'s ow
 
 it('lets an administrator reset another administrator and the owner reset anyone', function () {
     ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
-    $otherAdmin = organizationUser($organization, OrganizationRole::Admin);
+    $otherAdmin = organizationUser($organization, SystemRole::Administrator);
 
     app(ResetUserPassword::class)->handle($admin, $organization, $otherAdmin, 'New-Temp-Pass-99');
     app(ResetUserPassword::class)->handle($owner, $organization, $admin, 'New-Temp-Pass-98');

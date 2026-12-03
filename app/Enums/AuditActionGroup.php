@@ -13,6 +13,7 @@ enum AuditActionGroup: string
     case Membership = 'membership';
     case Invitation = 'invitation';
     case UserAdministration = 'user_administration';
+    case Access = 'access';
     case Authentication = 'authentication';
     case Account = 'account';
     case Security = 'security';
@@ -28,6 +29,7 @@ enum AuditActionGroup: string
             self::Membership => 'Membership',
             self::Invitation => 'Invitations',
             self::UserAdministration => 'User administration',
+            self::Access => 'Roles and access',
             self::Authentication => 'Sign-in',
             self::Account => 'Account',
             self::Security => 'Security',
@@ -52,7 +54,7 @@ enum AuditActionGroup: string
     {
         return array_values(array_filter(
             self::cases(),
-            fn (self $group) => array_filter($group->actions(), fn (AuditAction $action) => ! $action->isPlatform()) !== [],
+            fn (self $group) => array_filter($group->actions(), fn (AuditAction $action) => ! $action->isPlatform() && ! $action->isRetired()) !== [],
         ));
     }
 }

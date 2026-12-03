@@ -2,10 +2,10 @@ import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { DataTable } from '@/components/data/data-table';
 import type { DataTableColumn } from '@/components/data/data-table';
+import { RoleBadges } from '@/components/data/role-badges';
 import { StatusBadge } from '@/components/data/status-badge';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { UserStatusBadge } from '@/features/users/components/user-status-badge';
-import { roleLabel } from '@/lib/role-label';
 import type { ManagedUser } from '@/features/users/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
@@ -74,9 +74,9 @@ export function UsersTable({
                 ),
         },
         {
-            key: 'role',
-            header: t('Role'),
-            cell: (row) => roleLabel(t, row.role, row.role_label),
+            key: 'roles',
+            header: t('Roles'),
+            cell: (row) => <RoleBadges roles={row.roles} />,
         },
         {
             key: 'status',

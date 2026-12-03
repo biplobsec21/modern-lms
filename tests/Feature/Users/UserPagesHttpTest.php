@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -12,9 +12,22 @@ require_once __DIR__.'/Support.php';
 beforeEach(fn () => $this->withoutVite());
 
 const USER_ROW_KEYS = [
-    'publicId', 'name', 'mobile', 'email', 'role', 'role_label',
+    'publicId', 'name', 'mobile', 'email', 'roles',
     'must_change_password', 'first_signed_in_at', 'created_at', 'is_self',
 ];
+
+/**
+ * Template labels in SystemRole order, without owner unless the actor is one.
+ *
+ * @return list<string>
+ */
+function grantableTemplateLabels(bool $owner): array
+{
+    return array_values(array_map(
+        fn (SystemRole $role) => $role->label(),
+        array_filter(SystemRole::cases(), fn (SystemRole $role) => $owner || $role !== SystemRole::Owner),
+    ));
+}
 
 it('redirects guests to the login page', function () {
     ['organization' => $staff, 'member' => $member] = organizationWithStaff();
@@ -38,17 +51,17 @@ it('lists the organization\'s users for an owner or administrator with explicit 
             ->where('users.meta.total', 3)
             ->where('users.meta.current_page', 1)
             ->where('filters.search', '')
-            ->where('assignableRoles', [
-                ['value' => 'admin', 'label' => 'Admin'],
-                ['value' => 'member', 'label' => 'Member'],
-            ])
             ->where('can', [
                 'view' => true,
                 'create' => true,
-                'updateRole' => true,
+                'manageRoles' => true,
                 'resetPassword' => true,
                 'updateMobile' => true,
             ]));
+
+    // Every template but owner for an administrator; the owner may also grant owner.
+    expect(collect($response->inertiaProps('assignableRoles'))->pluck('name')->all())
+        ->toBe(grantableTemplateLabels($actor === 'owner'));
 
     $rows = $response->inertiaProps('users.data');
 
@@ -62,8 +75,7 @@ it('lists the organization\'s users for an owner or administrator with explicit 
     $self = collect($rows)->firstWhere('publicId', $organization[$actor]->public_id);
 
     expect($self['is_self'])->toBeTrue()
-        ->and($self['role'])->toBe($actor)
-        ->and($self['role_label'])->toBe(ucfirst($actor))
+        ->and(collect($self['roles'])->pluck('name')->all())->toBe([$actor === 'owner' ? 'Owner' : 'Administrator'])
         ->and($self['mobile'])->toBe($organization[$actor]->mobile);
 
     expect(array_keys($response->inertiaProps('users')))->toBe(['data', 'meta'])
@@ -80,7 +92,7 @@ it('lists the organization\'s users for an owner or administrator with explicit 
 
 it('searches by name and by mobile number in local or international form', function (string $search) {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
-    $wanted = organizationUser($staff, OrganizationRole::Member, ['name' => 'Zubair Hossain', 'mobile' => '+8801999888777']);
+    $wanted = organizationUser($staff, SystemRole::Learner, ['name' => 'Zubair Hossain', 'mobile' => '+8801999888777']);
 
     $this->actingAs($admin)
         ->get(route('users.index', ['organization' => $staff, 'search' => $search]))
@@ -105,7 +117,7 @@ it('paginates the list', function () {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
 
     foreach (range(1, 20) as $i) {
-        organizationUser($staff, OrganizationRole::Member);
+        organizationUser($staff, SystemRole::Learner);
     }
 
     $this->actingAs($admin)
@@ -167,13 +179,12 @@ it('shows the create page with the roles the actor may assign', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/create', false)
-            ->where('assignableRoles', [
-                ['value' => 'admin', 'label' => 'Admin'],
-                ['value' => 'member', 'label' => 'Member'],
-            ])
+            ->where('assignableRoles.0.id', roleTemplate(SystemRole::Administrator)->public_id)
+            ->where('assignableRoles.0.system', true)
             ->where('can.create', true));
 
-    expect(array_keys($response->inertiaProps('can')))->toBe(['view', 'create', 'updateRole', 'resetPassword', 'updateMobile']);
+    expect(collect($response->inertiaProps('assignableRoles'))->pluck('name')->all())->toBe(grantableTemplateLabels(false))
+        ->and(array_keys($response->inertiaProps('can')))->toBe(['view', 'create', 'manageRoles', 'resetPassword', 'updateMobile']);
 });
 
 it('shows the edit page with what the actor may do to that user', function () {
@@ -187,39 +198,37 @@ it('shows the edit page with what the actor may do to that user', function () {
             ->component('users/edit', false)
             ->where('user.publicId', $member->public_id)
             ->where('user.mobile', $member->mobile)
-            ->where('user.role', 'member')
+            ->where('user.roles.0.name', 'Learner')
+            ->where('revocableRoles', [roleTemplate(SystemRole::Learner)->public_id])
             ->where('user.must_change_password', true)
             ->where('user.first_signed_in_at', null)
             ->where('user.is_self', false)
-            ->has('assignableRoles', 2)
+            ->has('assignableRoles', 13)
             ->where('can', [
                 'view' => true,
                 'create' => true,
-                'updateRole' => true,
+                'manageRoles' => true,
                 'resetPassword' => true,
                 'updateMobile' => true,
             ]));
 
     expect(array_keys($response->inertiaProps('user')))->toBe(USER_ROW_KEYS);
 
-    // The owner outranks the administrator: nothing can be changed.
+    // The owner holds a permission the administrator lacks: nothing can be changed.
     $this->actingAs($admin)
         ->get(route('users.edit', ['organization' => $staff, 'user' => $owner]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/edit', false)
-            ->where('can.updateRole', false)
+            ->where('revocableRoles', [])
+            ->where('can.manageRoles', false)
             ->where('can.resetPassword', false)
             ->where('can.updateMobile', false));
 
-    // Yourself: no role change and no administrator password reset.
+    // Yourself: not opened in user administration at all (the self rule).
     $this->actingAs($admin)
         ->get(route('users.edit', ['organization' => $staff, 'user' => $admin]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('user.is_self', true)
-            ->where('can.updateRole', false)
-            ->where('can.resetPassword', false));
+        ->assertForbidden();
 
     // Signed in already: the number is theirs to change.
     $member->forceFill(['first_signed_in_at' => now()])->save();
@@ -229,14 +238,14 @@ it('shows the edit page with what the actor may do to that user', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('can.updateMobile', false)
-            ->where('can.updateRole', true)
+            ->where('can.manageRoles', true)
             ->where('can.resetPassword', true));
 });
 
 it('does not require a verified email address', function () {
     ['organization' => $staff] = organizationWithStaff();
     $admin = User::factory()->withoutEmail()->create();
-    $staff->addMember($admin, OrganizationRole::Admin);
+    $staff->addMember($admin, SystemRole::Administrator);
 
     $this->actingAs($admin)->get(route('users.index', ['organization' => $staff]))->assertOk();
 });

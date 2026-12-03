@@ -1,7 +1,7 @@
 import { DetailItem } from '@/components/data/detail-item';
+import { RoleBadges } from '@/components/data/role-badges';
 import { SectionCard } from '@/components/data/section-card';
 import { UserStatusBadge } from '@/features/users/components/user-status-badge';
-import { roleLabel } from '@/lib/role-label';
 import type { ManagedUser } from '@/features/users/types';
 import { useTranslation } from '@/hooks/use-translation';
 
@@ -32,8 +32,8 @@ export function UserDetailsCard({ user }: UserDetailsCardProps) {
                         </span>
                     )}
                 </DetailItem>
-                <DetailItem label={t('Role')}>
-                    {roleLabel(t, user.role, user.role_label)}
+                <DetailItem label={t('Roles')}>
+                    <RoleBadges roles={user.roles} />
                 </DetailItem>
                 <DetailItem label={t('Status')}>
                     <UserStatusBadge user={user} />

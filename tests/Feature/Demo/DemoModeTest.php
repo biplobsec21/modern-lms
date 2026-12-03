@@ -145,7 +145,7 @@ it('rejects the demo passcode in production even if the demo-mode helper were to
 
 it('recognises demo numbers by the reserved block and by persona', function () {
     config(['demo.personas' => [
-        'learner' => ['mobile' => '01900000007', 'role' => 'member'],
+        'learner' => ['mobile' => '01900000007', 'role' => 'learner'],
         'teacher' => ['mobile' => '+8801900000008'],
     ]]);
 

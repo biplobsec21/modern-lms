@@ -1,6 +1,5 @@
 import { Mail, X } from 'lucide-react';
 import { IconButton } from '@/components/common/icon-button';
-import { roleLabel } from '@/lib/role-label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OrganizationInvitation } from '@/types';
 
@@ -33,7 +32,7 @@ export function OrganizationInvitationRow({
                 <div>
                     <div className="font-medium">{invitation.email}</div>
                     <div className="text-sm text-muted-foreground">
-                        {roleLabel(t, invitation.role, invitation.role_label)}
+                        {invitation.role?.name ?? t('No role')}
                     </div>
                 </div>
             </div>

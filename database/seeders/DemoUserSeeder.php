@@ -4,11 +4,13 @@ namespace Database\Seeders;
 
 use App\Domain\Identity\MobileNumber;
 use App\Enums\MembershipStatus;
-use App\Enums\OrganizationRole;
 use App\Enums\OrganizationStatus;
+use App\Enums\SystemRole;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
+use App\Support\Access\MemberRoles;
 use App\Support\Demo\DemoMode;
 use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
@@ -95,7 +97,17 @@ class DemoUserSeeder extends Seeder
 
         Membership::query()->updateOrCreate(
             ['organization_id' => $organization->id, 'user_id' => $user->id],
-            ['role' => OrganizationRole::from($role), 'status' => MembershipStatus::Active],
+            ['status' => MembershipStatus::Active],
         );
+
+        // Grant the persona's template once; seeding again adds nothing.
+        $roles = app(MemberRoles::class);
+        $template = $roles->template(SystemRole::from($role));
+
+        $held = array_map(fn (Role $role) => $role->id, $roles->ofUser($organization, $user));
+
+        if (! in_array($template->id, $held, true)) {
+            $roles->grant($organization, $user, $template);
+        }
     }
 }

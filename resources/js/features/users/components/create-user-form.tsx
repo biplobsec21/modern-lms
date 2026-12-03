@@ -2,18 +2,18 @@ import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { Field } from '@/components/form/field';
 import { MobileInput } from '@/components/form/mobile-input';
+import { RoleSelect } from '@/components/form/role-select';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { RoleSelect } from '@/features/users/components/role-select';
 import { TemporaryPasswordField } from '@/features/users/components/temporary-password-field';
-import type { AssignableRole } from '@/features/users/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, store } from '@/routes/users';
+import type { RoleOption } from '@/types/roles';
 
 export type CreateUserFormProps = {
-    assignableRoles: AssignableRole[];
+    assignableRoles: RoleOption[];
 };
 
 /** New account: name, mobile, optional email, role and temporary password. */
@@ -22,10 +22,15 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
     const organization = useOrganizationSlug();
     const [password, setPassword] = useState('');
 
-    // The least privileged role is the safe default.
-    const defaultRole =
-        assignableRoles.find((role) => role.value === 'member')?.value ??
-        assignableRoles.at(-1)?.value;
+    // The role with the fewest permissions is the safe default.
+    const defaultRole = assignableRoles.reduce<RoleOption | undefined>(
+        (least, role) =>
+            least === undefined ||
+            role.permissions.length < least.permissions.length
+                ? role
+                : least,
+        undefined,
+    )?.id;
 
     return (
         <Form
@@ -89,6 +94,7 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                         name="role"
                         label={t('Role')}
                         error={errors.role}
+                        hint={t('More roles can be granted on the user page.')}
                         className="sm:max-w-64"
                     >
                         <RoleSelect

@@ -3,16 +3,18 @@
 namespace App\Http\Controllers\Users;
 
 use App\Actions\Users\CreateUser;
+use App\Data\RoleOption;
 use App\Domain\Users\EmailAddressTaken;
 use App\Domain\Users\MobileNumberTaken;
-use App\Domain\Users\RoleAssignment;
-use App\Enums\OrganizationPermission;
-use App\Enums\OrganizationRole;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\StoreUserRequest;
-use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
+use App\Support\Access\Access;
+use App\Support\Access\Guard;
+use App\Support\Access\MemberRoles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,11 @@ class UserController extends Controller
 {
     private const int PER_PAGE = 20;
 
-    public function __construct(private readonly RoleAssignment $roles) {}
+    public function __construct(
+        private readonly Access $access,
+        private readonly Guard $guard,
+        private readonly MemberRoles $roles,
+    ) {}
 
     /**
      * List the users of the organization.
@@ -44,9 +50,13 @@ class UserController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        /** @var list<User> $members */
+        $members = $page->items();
+        $roles = $this->roles->of($organization, array_map(fn (User $user) => $user->id, $members));
+
         return Inertia::render('users/index', [
             'users' => [
-                'data' => array_map(fn (User $user): array => $this->present($user, $actor), $page->items()),
+                'data' => array_map(fn (User $user): array => $this->present($user, $actor, $roles[$user->id] ?? []), $members),
                 'meta' => [
                     'current_page' => $page->currentPage(),
                     'last_page' => $page->lastPage(),
@@ -113,21 +123,24 @@ class UserController extends Controller
         Gate::authorize('view', [$member, $organization]);
 
         $actor = $this->actor($request);
-        $actorRole = $actor->organizationRole($organization);
-        $role = $this->membership($member)->role;
         $can = $this->abilities($actor, $organization);
+        $held = $this->roles->ofUser($organization, $member);
 
-        $isSelf = $actor->is($member);
-        $outranked = $actorRole === null || $this->roles->outranks($role, $actorRole);
+        // Never your own account, never someone holding a permission you lack (ROL-06).
+        $manageable = $this->guard->canManage($actor, $organization, $member);
+        $isOwner = $this->access->isOwner($actor, $organization);
 
         return Inertia::render('users/edit', [
-            'user' => $this->present($member, $actor),
+            'user' => $this->present($member, $actor, $held),
             'assignableRoles' => $this->assignableRoles($actor, $organization),
+            'revocableRoles' => $manageable && $can['manageRoles']
+                ? array_values(array_map(fn (Role $role) => $role->public_id, array_filter($held, fn (Role $role) => ! Guard::isOwnerRole($role) || $isOwner)))
+                : [],
             'can' => [
                 ...$can,
-                'updateRole' => $can['updateRole'] && ! $isSelf && ! $outranked && $role !== OrganizationRole::Owner,
-                'resetPassword' => $can['resetPassword'] && ! $isSelf && ! $outranked,
-                'updateMobile' => $can['updateMobile'] && ! $outranked && $member->first_signed_in_at === null,
+                'manageRoles' => $can['manageRoles'] && $manageable,
+                'resetPassword' => $can['resetPassword'] && $manageable,
+                'updateMobile' => $can['updateMobile'] && $manageable && $member->first_signed_in_at === null,
             ],
         ]);
     }
@@ -171,30 +184,27 @@ class UserController extends Controller
     /**
      * The explicit, safe set of fields a user row exposes to the page.
      *
+     * @param  list<Role>  $roles  the roles the user holds here
      * @return array{
      *     publicId: string,
      *     name: string,
      *     mobile: string,
      *     email: string|null,
-     *     role: string,
-     *     role_label: string,
+     *     roles: list<RoleOption>,
      *     must_change_password: bool,
      *     first_signed_in_at: string|null,
      *     created_at: string|null,
      *     is_self: bool,
      * }
      */
-    private function present(User $user, User $actor): array
+    private function present(User $user, User $actor, array $roles): array
     {
-        $role = $this->membership($user)->role;
-
         return [
             'publicId' => $user->public_id,
             'name' => $user->name,
             'mobile' => $user->mobile,
             'email' => $user->email,
-            'role' => $role->value,
-            'role_label' => $role->label(),
+            'roles' => RoleOption::list($roles, withPermissions: false),
             'must_change_password' => $user->must_change_password,
             'first_signed_in_at' => $user->first_signed_in_at?->toISOString(),
             'created_at' => $user->created_at?->toISOString(),
@@ -202,42 +212,29 @@ class UserController extends Controller
         ];
     }
 
-    private function membership(User $member): Membership
-    {
-        /** @var Membership $membership */
-        $membership = $member->getRelation('pivot');
-
-        return $membership;
-    }
-
     /**
-     * @return list<array{value: string, label: string}>
+     * The roles the signed-in user may grant here (ROL-06).
+     *
+     * @return list<RoleOption>
      */
     private function assignableRoles(User $actor, Organization $organization): array
     {
-        $role = $actor->organizationRole($organization);
-
-        return array_map(
-            fn (OrganizationRole $role): array => ['value' => $role->value, 'label' => $role->label()],
-            $role === null ? [] : $this->roles->assignableBy($role),
-        );
+        return RoleOption::list($this->roles->grantableBy($actor, $organization));
     }
 
     /**
      * What the signed-in user may do in this organization.
      *
-     * @return array{view: bool, create: bool, updateRole: bool, resetPassword: bool, updateMobile: bool}
+     * @return array{view: bool, create: bool, manageRoles: bool, resetPassword: bool, updateMobile: bool}
      */
     private function abilities(User $actor, Organization $organization): array
     {
-        $role = $actor->organizationRole($organization);
-
         return [
-            'view' => $role?->hasPermission(OrganizationPermission::ViewUsers) ?? false,
-            'create' => $role?->hasPermission(OrganizationPermission::CreateUser) ?? false,
-            'updateRole' => $role?->hasPermission(OrganizationPermission::UpdateUserRole) ?? false,
-            'resetPassword' => $role?->hasPermission(OrganizationPermission::ResetUserPassword) ?? false,
-            'updateMobile' => $role?->hasPermission(OrganizationPermission::UpdateUserMobile) ?? false,
+            'view' => $this->access->allows($actor, Permission::ViewUsers, $organization),
+            'create' => $this->access->allows($actor, Permission::CreateUser, $organization),
+            'manageRoles' => $this->access->allows($actor, Permission::ManageRoleAssignments, $organization),
+            'resetPassword' => $this->access->allows($actor, Permission::ResetUserPassword, $organization),
+            'updateMobile' => $this->access->allows($actor, Permission::UpdateUserMobile, $organization),
         ];
     }
 }

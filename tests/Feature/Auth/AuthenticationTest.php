@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\User;
@@ -29,7 +29,7 @@ class AuthenticationTest extends TestCase
     {
         $owner = User::factory()->inOrganization()->create();
         $organization = Organization::factory()->create(['name' => 'Laravel Organization']);
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         $invitation = Invitation::factory()->create([
             'organization_id' => $organization->id,

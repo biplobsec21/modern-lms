@@ -28,7 +28,7 @@ class CancelInvitation
                 $organization,
                 AuditAction::InvitationCancelled,
                 AuditSubject::for($invitation),
-                metadata: ['role' => $invitation->role],
+                metadata: ['role' => $invitation->role?->name],
                 actor: $actor,
             );
         });

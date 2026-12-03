@@ -320,6 +320,41 @@ with filters for dates (the organization's calendar days), actor, area, action a
 cells that a spreadsheet would run as a formula. Both need the `ViewAudit` / `ExportAudit`
 permissions (owners and admins).
 
+## Access control
+
+Roles and permissions use `spatie/laravel-permission` with its teams feature (ROL-01 to ROL-13). Requirements: `openspec/specs/access-control/spec.md`.
+
+### The package and its configuration
+
+- `config/permission.php`: `teams` is on and the team column is `organization_id`. `models.role` is `App\Models\Role`, which adds a `public_id` and the `availableIn()` scope.
+- `register_permission_check_method` is **off**: `$user->can('audit:view')` is not wired to the package, so every check goes through `Access`.
+- `roles` rows without an organization are the shared **system templates**; rows with one are that organization's **custom roles**. Assignments (`model_has_roles`) always carry the organization. `permissions` and `role_has_permissions` are global (`config/tenancy.php` lists the package tables and why).
+- The package reads the current team from `App\Support\Access\CurrentOrganizationTeamResolver`, which reads `CurrentOrganization`. Setting a team directly is refused: switch organization with `CurrentOrganization::runAs()`.
+
+### The catalogue and the templates
+
+- `App\Enums\Permission` is the catalogue: each case has a group, a label and the templates that hold it (`heldBy()`), all `match` expressions without a default. `SystemRole` lists the 14 templates.
+- `SyncPermissions` (run by a migration and by `herd php artisan lms:sync-permissions`) makes the tables match the code: it creates missing permissions, deletes removed ones and resets each template's permissions. Run the command on every deploy. Never edit these tables by hand; the package caches them, and only its own methods clear the cache.
+
+### Checking and granting
+
+- **`App\Support\Access\Access`** answers "may this person do this here": an active membership first, then the permissions of the roles held in that organization. Policies and page data ask it; it is a scoped singleton, and Actions that change roles flush it.
+- **`App\Domain\Access\GrantRules`** holds the rules on plain values: grant only permissions you hold, the owner role only by owners, never act on yourself or on someone holding a permission you lack, never leave an organization without an owner, never edit a template or delete a held role. `App\Support\Access\Guard` gathers the values and applies them inside an Action's transaction.
+- **`App\Support\Access\MemberRoles`** and **`RoleDefinitions`** read and write assignments and custom roles; Actions in `app/Actions/Access` (`GrantRole`, `RevokeRole`, `CreateRole`, `UpdateRole`, `DeleteRole`) use them and record `access` audit entries.
+- An architecture test allows the package's checks and writes (`hasRole`, `assignRole`, `syncPermissions`, …) only in `App\Support\Access` and `App\Actions`.
+- Pages get the held permission keys as the shared `permissions` prop, for showing controls only; per-record answers come in a page's `can` prop.
+
+### Adding a permission
+
+1. Add the case to `Permission` and answer every `match`: group, label, and which templates hold it.
+2. Add the label to `lang/en.json` and `lang/bn.json`.
+3. Use it in a policy through `Access::allows()`.
+4. Run `herd php artisan lms:sync-permissions` (deploys run it too). `tests/Feature/Access/MatrixTest.php` checks every template against every permission.
+
+### Deferred
+
+Branch, course and batch scopes, assignment start and end dates, and permission locks (ROL-04, ROL-05, ROL-11) are not built yet: every role applies to the whole organization.
+
 ## Tests
 
 - `tests/Unit/Domain/**` — domain rules on the plain PHPUnit test case (no app boot, no DB).
@@ -342,12 +377,14 @@ permissions (owners and admins).
    for each way it can fail.
 4. **Action** in `app/Actions/<Area>/` with a feature test that calls it without HTTP:
    transaction, locks, event dispatched after commit.
-5. **Policy** method with tests for each role, including the denied case.
-6. **Form Request** and a thin **controller** method: authorize → call the Action → respond.
-7. **Route** under `{organization}` with the right middleware, plus an isolation fixture for
+5. **Permission** — declare it in `App\Enums\Permission` with the templates that hold it
+   (see "Access control" above).
+6. **Policy** method through `Access::allows()`, with tests for each role, including the denied case.
+7. **Form Request** and a thin **controller** method: authorize → call the Action → respond.
+8. **Route** under `{organization}` with the right middleware, plus an isolation fixture for
    any new parameter; HTTP feature test (allowed, denied, non-member 404, invalid, conflict).
-8. **Page** — explicit props only (`app/Data` for anything non-trivial); assert prop keys.
-9. **Audit entry** — the Action calls `AuditLog::record()` (or `recordPlatform()`) inside
+9. **Page** — explicit props only (`app/Data` for anything non-trivial); assert prop keys.
+10. **Audit entry** — the Action calls `AuditLog::record()` (or `recordPlatform()`) inside
    its transaction; add the action to `AuditAction` with a label in both language files.
    See "Audit trail" above.
-10. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.
+11. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.

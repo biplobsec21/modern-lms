@@ -1,5 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { Field } from '@/components/form/field';
+import { RoleSelect } from '@/components/form/role-select';
 import { SubmitButton } from '@/components/form/submit-button';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,7 +13,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { OrganizationRoleSelect } from '@/features/organizations/components/organization-role-select';
 import { useTranslation } from '@/hooks/use-translation';
 import { focusFirstError } from '@/lib/focus-first-error';
 import { store as storeInvitation } from '@/routes/organization/invitations';
@@ -26,8 +26,9 @@ type InviteMemberModalProps = {
 };
 
 /**
- * Invites someone to the organization by email address. The form is
- * re-mounted each time the dialog opens, so the role starts at "member" again.
+ * Invites someone to the organization by email address, offering one of the
+ * roles the signed-in user may grant. The form is re-mounted each time the
+ * dialog opens, so it starts empty again.
  */
 export function InviteMemberModal({
     organization,
@@ -79,9 +80,14 @@ export function InviteMemberModal({
                                     label={t('Role')}
                                     error={errors.role}
                                 >
-                                    <OrganizationRoleSelect
+                                    <RoleSelect
                                         roles={availableRoles}
-                                        defaultValue="member"
+                                        defaultValue={
+                                            availableRoles.length === 1
+                                                ? availableRoles[0].id
+                                                : undefined
+                                        }
+                                        dataTest="invite-role"
                                     />
                                 </Field>
                             </div>

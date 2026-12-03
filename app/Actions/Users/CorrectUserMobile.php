@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Actions\Users;
 
+use App\Domain\Access\AccessDenied;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Users\CannotCorrectMobile;
 use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Domain\Users\RoleAssignment;
 use App\Enums\AuditAction;
 use App\Events\Users\UserMobileCorrected;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Guard;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
@@ -23,27 +24,25 @@ class CorrectUserMobile
     use TranslatesUniqueViolations;
 
     public function __construct(
-        private readonly RoleAssignment $roles,
+        private readonly Guard $guard,
         private readonly AuditLog $audit,
     ) {}
 
     /**
      * Correct the mobile number of a user who has never signed in.
      *
-     * The caller authorizes the actor; this action enforces the business rules.
+     * The caller authorizes the actor; this action enforces the business
+     * rules: never your own account, and never someone holding a permission
+     * you lack (ROL-06).
      *
+     * @throws AccessDenied
      * @throws NotAMemberOfOrganization
      * @throws CannotCorrectMobile
      * @throws MobileNumberTaken
      */
     public function handle(User $actor, Organization $organization, User $target, MobileNumber $mobile): User
     {
-        $actorRole = $actor->organizationRole($organization) ?? throw NotAMemberOfOrganization::actor();
-        $targetRole = $target->organizationRole($organization) ?? throw NotAMemberOfOrganization::user();
-
-        if (! $actor->is($target) && $this->roles->outranks($targetRole, $actorRole)) {
-            throw CannotCorrectMobile::userOutranksYou();
-        }
+        $this->guard->assertCanManage($actor, $organization, $target);
 
         return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $organization, $target, $mobile): User {
             $user = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();

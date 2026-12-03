@@ -1,6 +1,7 @@
 import type { TextDirection, Translations } from '@/lib/i18n';
 import type { Auth } from '@/types/auth';
 import type { UserOrganization } from '@/types/organizations';
+import type { PermissionKey } from '@/types/roles';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -16,6 +17,8 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             currentOrganization: UserOrganization | null;
             organizations: UserOrganization[];
+            /** Permission keys held in the current organization. */
+            permissions: PermissionKey[];
             locale: string;
             direction: TextDirection;
             translations: Translations;

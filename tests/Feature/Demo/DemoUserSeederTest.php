@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\MemberRoles;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,23 @@ it('creates nothing in production even when demo mode is configured', function (
     expect(User::query()->count())->toBe(0);
 });
 
+it('gives each persona the template of its user type', function () {
+    config(['demo.enabled' => true, 'demo.password' => 'demo-password-1']);
+
+    $this->seed(DatabaseSeeder::class);
+
+    expect(array_map(fn (array $persona) => $persona['role'], config('demo.personas')))->toBe([
+        'platform_administrator' => 'administrator',
+        'organization_owner' => 'owner',
+        'organization_administrator' => 'administrator',
+        'training_manager' => 'training_manager',
+        'teacher' => 'teacher',
+        'assessor' => 'assessor',
+        'learner' => 'learner',
+        'guardian' => 'guardian',
+    ]);
+});
+
 it('creates one verified user per persona in the demo organization', function () {
     config(['demo.enabled' => true, 'demo.password' => 'demo-password-1']);
 
@@ -42,7 +60,7 @@ it('creates one verified user per persona in the demo organization', function ()
     ])
         ->and(User::query()->count())->toBe(8)
         ->and(withinOrganization($organization, fn () => $organization->memberships()->count()))->toBe(8)
-        ->and(withinOrganization($organization, fn () => $organization->memberships()->where('role', OrganizationRole::Owner->value)->count()))->toBe(1);
+        ->and(app(MemberRoles::class)->holders($organization, roleTemplate(SystemRole::Owner)))->toBe(1);
 
     foreach ($personas as $persona) {
         $user = User::findByMobile($persona['mobile']);
@@ -53,8 +71,8 @@ it('creates one verified user per persona in the demo organization', function ()
             ->and($user->must_change_password)->toBeFalse()
             ->and($user->current_organization_id)->toBe($organization->id)
             ->and(Hash::check('demo-password-1', $user->password))->toBeTrue()
-            ->and(withinOrganization($organization, fn () => $organization->memberships()->where('user_id', $user->id)->sole()->role))
-            ->toBe(OrganizationRole::from($persona['role']));
+            // Each persona holds its template; the platform administrator holds the administrator one.
+            ->and(heldRoleNames($user, $organization))->toBe([$persona['role']]);
     }
 });
 
@@ -67,7 +85,8 @@ it('makes the training manager a member of a second organization, to show switch
     $manager = User::findByMobile(config('demo.personas.training_manager.mobile'));
 
     expect(withinOrganization($second, fn () => $second->memberships()->pluck('user_id')->all()))->toBe([$manager->id])
-        ->and($manager->organizationRole($second))->toBe(OrganizationRole::Member)
+        ->and(heldRoleNames($manager, $second))->toBe(['teacher'])
+        ->and(heldRoleNames($manager, Organization::query()->where('slug', 'demo-training-center')->sole()))->toBe(['training_manager'])
         ->and($manager->current_organization_id)->not->toBe($second->id);
 
     $this->post(route('login.store'), ['mobile' => $manager->mobile, 'password' => 'demo-password-1']);
@@ -88,6 +107,8 @@ it('is idempotent and resets the shared password', function () {
     expect(User::query()->count())->toBe(8)
         ->and(Organization::withTrashed()->count())->toBe(2)
         ->and(DB::table('organization_memberships')->count())->toBe(9)
+        // No duplicate role grants either.
+        ->and(DB::table('model_has_roles')->count())->toBe(9)
         ->and(Hash::check('demo-password-2', User::findByMobile('01300000007')->password))->toBeTrue()
         ->and(User::findByMobile('01300000007')->must_change_password)->toBeFalse();
 });

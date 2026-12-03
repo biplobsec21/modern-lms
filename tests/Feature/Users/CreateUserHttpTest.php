@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
 use App\Events\Users\UserCreated;
+use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +26,7 @@ function newUserForm(array $overrides = []): array
         'name' => 'Rahim Uddin',
         'mobile' => '01712345678',
         'email' => '',
-        'role' => 'member',
+        'role' => roleTemplate(SystemRole::Learner)->public_id,
         'password' => 'Temp-Pass-12345',
         ...$overrides,
     ];
@@ -37,7 +39,7 @@ it('lets an owner or administrator create a user who can sign in with the tempor
     $staff = $organization['organization'];
 
     $response = $this->actingAs($organization[$actor])
-        ->post(route('users.store', ['organization' => $staff]), newUserForm(['role' => 'admin']));
+        ->post(route('users.store', ['organization' => $staff]), newUserForm(['role' => roleTemplate(SystemRole::Teacher)->public_id]));
 
     $response->assertRedirect(route('users.index', ['organization' => $staff]));
     $response->assertSessionHasNoErrors();
@@ -53,7 +55,7 @@ it('lets an owner or administrator create a user who can sign in with the tempor
         ->and($user->mobile)->toBe('+8801712345678')
         ->and($user->email)->toBeNull()
         ->and($user->must_change_password)->toBeTrue()
-        ->and($user->organizationRole($staff))->toBe(OrganizationRole::Admin)
+        ->and(heldRoleNames($user, $staff))->toBe(['teacher'])
         ->and(app(UserOrganizations::class)->activeFor($user)->count())->toBe(1)
         ->and(Hash::check('Temp-Pass-12345', $user->password))->toBeTrue();
 
@@ -139,7 +141,7 @@ it('gives a mobile field error when the number already belongs to an account, in
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
     // The existing account is in another organization: numbers are unique across the platform.
     ['organization' => $otherOrganization] = organizationWithStaff('Other Org');
-    organizationUser($otherOrganization, OrganizationRole::Member, ['mobile' => '+8801712345678']);
+    organizationUser($otherOrganization, SystemRole::Learner, ['mobile' => '+8801712345678']);
     $before = User::count();
 
     $this->actingAs($admin)
@@ -169,6 +171,7 @@ it('gives the same mobile field error when the number is taken between validatio
 
 it('returns field errors for invalid input', function (array $overrides, string $field) {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
+    $overrides = array_map(fn (mixed $value) => $value instanceof Closure ? $value() : $value, $overrides);
     $before = User::count();
 
     $this->actingAs($admin)
@@ -183,10 +186,24 @@ it('returns field errors for invalid input', function (array $overrides, string 
     'foreign number' => [['mobile' => '+14155550100'], 'mobile'],
     'bad email' => [['email' => 'not-an-email'], 'email'],
     'missing role' => [['role' => ''], 'role'],
-    'unknown role' => [['role' => 'superuser'], 'role'],
-    'owner role' => [['role' => 'owner'], 'role'],
+    'owner role' => [['role' => fn () => roleTemplate(SystemRole::Owner)->public_id], 'role'],
+    'role beyond the creator\'s permissions' => [['role' => fn () => customRole(Organization::query()->latest('id')->firstOrFail(), 'Role manager', [Permission::ManageRoles])->public_id], 'role'],
     'missing password' => [['password' => ''], 'password'],
     'weak password' => [['password' => 'short'], 'password'],
+]);
+
+it('answers not found for a role that is not one of the organization\'s', function (Closure $role) {
+    ['organization' => $staff, 'owner' => $owner] = organizationWithStaff();
+    $before = User::count();
+
+    $this->actingAs($owner)
+        ->post(route('users.store', ['organization' => $staff]), newUserForm(['role' => $role()]))
+        ->assertNotFound();
+
+    expect(User::count())->toBe($before);
+})->with([
+    'unknown id' => [fn () => '01JUNKNOWNROLE000000000000'],
+    'another organization\'s custom role' => [fn () => customRole(Organization::factory()->create(), 'Foreign auditor', [Permission::ViewAudit])->public_id],
 ]);
 
 it('refuses an email address that already belongs to an account', function () {

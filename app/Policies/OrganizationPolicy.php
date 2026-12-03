@@ -2,18 +2,22 @@
 
 namespace App\Policies;
 
-use App\Enums\OrganizationPermission;
+use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Access;
 
 /**
  * What a signed-in person may do with an organization they belong to.
  * Nobody creates, deletes or leaves an organization from the web interface:
  * operators create organizations (ORG-01) and administrators manage
- * memberships.
+ * memberships. Every check asks Access: membership first, then the
+ * permission (ROL-08).
  */
 class OrganizationPolicy
 {
+    public function __construct(private readonly Access $access) {}
+
     public function view(User $user, Organization $organization): bool
     {
         return $user->belongsToOrganization($organization);
@@ -26,27 +30,22 @@ class OrganizationPolicy
 
     public function update(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::UpdateOrganization);
-    }
-
-    public function updateMember(User $user, Organization $organization): bool
-    {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::UpdateMember);
+        return $this->access->allows($user, Permission::UpdateOrganization, $organization);
     }
 
     public function removeMember(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::RemoveMember);
+        return $this->access->allows($user, Permission::ManageMembers, $organization);
     }
 
     public function inviteMember(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::CreateInvitation);
+        return $this->access->allows($user, Permission::CreateInvitation, $organization);
     }
 
     public function cancelInvitation(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::CancelInvitation);
+        return $this->access->allows($user, Permission::CancelInvitation, $organization);
     }
 
     /**
@@ -54,7 +53,7 @@ class OrganizationPolicy
      */
     public function viewAudit(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::ViewAudit);
+        return $this->access->allows($user, Permission::ViewAudit, $organization);
     }
 
     /**
@@ -62,7 +61,7 @@ class OrganizationPolicy
      */
     public function exportAudit(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, OrganizationPermission::ExportAudit);
+        return $this->access->allows($user, Permission::ExportAudit, $organization);
     }
 
     public function delete(User $user, Organization $organization): bool

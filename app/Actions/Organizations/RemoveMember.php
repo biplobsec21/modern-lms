@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Actions\Organizations;
 
-use App\Domain\Users\CannotRemoveMember;
+use App\Domain\Access\AccessDenied;
+use App\Domain\Access\GrantRules;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Domain\Users\RoleAssignment;
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
+use App\Support\Access\Access;
+use App\Support\Access\Guard;
+use App\Support\Access\MemberRoles;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
@@ -20,7 +23,10 @@ use Illuminate\Support\Facades\DB;
 class RemoveMember
 {
     public function __construct(
-        private readonly RoleAssignment $roles,
+        private readonly Guard $guard,
+        private readonly GrantRules $rules,
+        private readonly Access $access,
+        private readonly MemberRoles $roles,
         private readonly AuditLog $audit,
     ) {}
 
@@ -29,12 +35,14 @@ class RemoveMember
      *
      * The membership row is still deleted; 1.4 replaces this with suspension
      * (business rule 27) before any learning record exists. The person loses
-     * access on their next request.
+     * access on their next request, and every role they held there.
      *
-     * The caller authorizes the actor; this action enforces the business rules.
+     * The caller authorizes the actor; this action enforces the business
+     * rules: never yourself, never someone holding a permission you lack, and
+     * never the last owner (ROL-06, ROL-13).
      *
      * @throws NotAMemberOfOrganization
-     * @throws CannotRemoveMember
+     * @throws AccessDenied
      */
     public function handle(User $actor, Organization $organization, User $target): void
     {
@@ -46,16 +54,26 @@ class RemoveMember
                 ->get()
                 ->keyBy('user_id');
 
-            $actorMembership = $memberships->get($actor->id) ?? throw NotAMemberOfOrganization::actor();
+            if (! $memberships->has($actor->id)) {
+                throw NotAMemberOfOrganization::actor();
+            }
+
             $membership = $memberships->get($target->id) ?? throw NotAMemberOfOrganization::user();
 
-            if ($membership->role === OrganizationRole::Owner) {
-                throw CannotRemoveMember::ownerOfOrganization();
+            $owners = $this->access->isOwner($target, $organization) ? $this->roles->lockOwners($organization) : null;
+
+            // The only owner removing themselves hears why before the self rule.
+            if ($owners !== null && $actor->is($target)) {
+                $this->rules->assertOwnerRemains($owners);
             }
 
-            if ($this->roles->outranks($membership->role, $actorMembership->role)) {
-                throw CannotRemoveMember::userOutranksYou();
+            $this->guard->assertCanManage($actor, $organization, $target);
+
+            if ($owners !== null) {
+                $this->rules->assertOwnerRemains($owners);
             }
+
+            $removed = $this->roles->revokeAll($organization, $target);
 
             $membership->delete();
 
@@ -63,7 +81,7 @@ class RemoveMember
                 $organization,
                 AuditAction::MemberRemoved,
                 AuditSubject::for($target),
-                AuditChanges::between(['role' => $membership->role], ['role' => null]),
+                AuditChanges::between(['roles' => array_map(fn (Role $role) => $role->name, $removed)], ['roles' => []]),
                 actor: $actor,
             );
         });

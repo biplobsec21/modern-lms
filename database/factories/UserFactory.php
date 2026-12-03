@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -46,7 +46,7 @@ class UserFactory extends Factory
      * none is given) and make it the organization they used last. Users have
      * no organization unless a test asks for one.
      */
-    public function inOrganization(?Organization $organization = null, OrganizationRole $role = OrganizationRole::Owner): static
+    public function inOrganization(?Organization $organization = null, SystemRole $role = SystemRole::Owner): static
     {
         return $this->afterCreating(function (User $user) use ($organization, $role): void {
             $organization ??= Organization::factory()->create();

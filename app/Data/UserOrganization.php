@@ -8,12 +8,14 @@ namespace App\Data;
  */
 readonly class UserOrganization
 {
+    /**
+     * @param  list<array{name: string, label: string, system: bool}>  $roles  the roles held there
+     */
     public function __construct(
         public string $publicId,
         public string $name,
         public string $slug,
-        public ?string $role,
-        public ?string $roleLabel,
+        public array $roles,
         public ?bool $isCurrent = null,
     ) {
         //

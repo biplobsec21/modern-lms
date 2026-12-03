@@ -3,41 +3,45 @@ import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '@/components/data/page-header';
 import { StatusBadge } from '@/components/data/status-badge';
 import { Button } from '@/components/ui/button';
-import { ChangeRoleForm } from '@/features/users/components/change-role-form';
+import { MemberRolesCard } from '@/features/access/components/member-roles-card';
 import { CorrectMobileForm } from '@/features/users/components/correct-mobile-form';
 import { NothingToChangeCard } from '@/features/users/components/nothing-to-change-card';
 import { ResetPasswordForm } from '@/features/users/components/reset-password-form';
 import { UserDetailsCard } from '@/features/users/components/user-details-card';
-import type {
-    AssignableRole,
-    ManagedUser,
-    UserAbilities,
-} from '@/features/users/types';
+import type { ManagedUser, UserAbilities } from '@/features/users/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { edit, index } from '@/routes/users';
+import type { RoleOption } from '@/types/roles';
 
 /*
  * User administration: manage one user (openspec: mobile-login-demo-users,
- * "Role assignment and change", "Administrator-assisted recovery"). `can` is
- * already narrowed by the server to this user; each form shows only when its
- * flag is true, and the server checks again on submit.
+ * "Administrator-assisted recovery"; roles-and-permissions, ROL-04, ROL-05).
+ * `can` is already narrowed by the server to this user; each form shows only
+ * when its flag is true, and the server checks again on submit.
  */
 
 type Props = {
     user: ManagedUser;
-    assignableRoles: AssignableRole[];
+    assignableRoles: RoleOption[];
+    /** Ids of the held roles the signed-in user may revoke. */
+    revocableRoles: string[];
     can: UserAbilities;
 };
 
-export default function UsersEdit({ user, assignableRoles, can }: Props) {
+export default function UsersEdit({
+    user,
+    assignableRoles,
+    revocableRoles,
+    can,
+}: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
 
     const nothingAllowed =
-        !can.updateRole && !can.resetPassword && !can.updateMobile;
+        !can.manageRoles && !can.resetPassword && !can.updateMobile;
 
     return (
         <>
@@ -55,7 +59,7 @@ export default function UsersEdit({ user, assignableRoles, can }: Props) {
                         </span>
                     }
                     description={t(
-                        "Change this user's role, password or mobile number.",
+                        "Change this user's roles, password or mobile number.",
                     )}
                     actions={
                         <Button variant="outline" asChild>
@@ -77,10 +81,13 @@ export default function UsersEdit({ user, assignableRoles, can }: Props) {
                         <NothingToChangeCard isSelf={user.is_self} />
                     ) : null}
 
-                    {can.updateRole ? (
-                        <ChangeRoleForm
-                            user={user}
+                    {can.manageRoles ? (
+                        <MemberRolesCard
+                            userId={user.publicId}
+                            userName={user.name}
+                            roles={user.roles}
                             assignableRoles={assignableRoles}
+                            revocableRoles={revocableRoles}
                         />
                     ) : null}
 

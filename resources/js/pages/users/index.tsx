@@ -7,7 +7,6 @@ import { UsersSearch } from '@/features/users/components/users-search';
 import { UsersTable } from '@/features/users/components/users-table';
 import { usersEmptyState } from '@/features/users/lib/users-empty-state';
 import type {
-    AssignableRole,
     PaginatedUsers,
     UserAbilities,
     UserFilters,
@@ -17,6 +16,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { create, index } from '@/routes/users';
+import type { RoleOption } from '@/types/roles';
 
 /*
  * User administration: the list of the organization's users
@@ -26,7 +26,7 @@ import { create, index } from '@/routes/users';
 type Props = {
     users: PaginatedUsers;
     filters: UserFilters;
-    assignableRoles: AssignableRole[];
+    assignableRoles: RoleOption[];
     can: UserAbilities;
 };
 

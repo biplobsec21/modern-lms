@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\User;
@@ -41,7 +41,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->inOrganization()->create(['email' => 'invited@example.com']);
         $organization = Organization::factory()->create(['name' => 'Laravel Organization']);
 
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         $invitation = Invitation::factory()->create([
             'organization_id' => $organization->id,
@@ -71,7 +71,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->inOrganization()->create(['email' => 'invited@example.com']);
         $organization = Organization::factory()->create();
 
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         Invitation::factory()->accepted()->create([
             'organization_id' => $organization->id,
@@ -96,7 +96,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->inOrganization()->create(['email' => 'invited@example.com']);
         $organization = Organization::factory()->create();
 
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         $invitation = Invitation::factory()->expired()->create([
             'organization_id' => $organization->id,
@@ -125,7 +125,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->inOrganization()->create(['email' => 'invited@example.com']);
         $organization = Organization::factory()->create();
 
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         $invitation = Invitation::factory()->expired()->create([
             'organization_id' => $organization->id,

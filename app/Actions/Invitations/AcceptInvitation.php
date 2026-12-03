@@ -40,7 +40,7 @@ class AcceptInvitation
                 $organization,
                 AuditAction::InvitationAccepted,
                 AuditSubject::for($invitation),
-                metadata: ['role' => $invitation->role, 'already_member' => ! $joined],
+                metadata: ['role' => $invitation->role?->name, 'already_member' => ! $joined],
                 actor: $user,
             );
 
@@ -49,7 +49,7 @@ class AcceptInvitation
                     $organization,
                     AuditAction::MemberJoined,
                     AuditSubject::for($user),
-                    AuditChanges::between([], ['role' => $invitation->role]),
+                    AuditChanges::between([], ['role' => $invitation->role?->name]),
                     metadata: ['invitation' => $invitation->public_id],
                     actor: $user,
                 );

@@ -8,7 +8,6 @@ import { RemoveMemberModal } from '@/features/organizations/components/remove-me
 import { useTranslation } from '@/hooks/use-translation';
 import type {
     OrganizationMember,
-    OrganizationPermissions,
     OrganizationSummary,
     RoleOption,
 } from '@/types';
@@ -16,7 +15,8 @@ import type {
 type OrganizationMembersListProps = {
     organization: OrganizationSummary;
     members: OrganizationMember[];
-    permissions: OrganizationPermissions;
+    canInvite: boolean;
+    /** Roles the signed-in user may offer in an invitation. */
     availableRoles: RoleOption[];
 };
 
@@ -24,7 +24,7 @@ type OrganizationMembersListProps = {
 export function OrganizationMembersList({
     organization,
     members,
-    permissions,
+    canInvite,
     availableRoles,
 }: OrganizationMembersListProps) {
     const { t } = useTranslation();
@@ -45,13 +45,13 @@ export function OrganizationMembersList({
                     variant="small"
                     title={t('Members')}
                     description={
-                        permissions.canCreateInvitation
+                        canInvite
                             ? t('Manage who belongs to this organization')
                             : ''
                     }
                 />
 
-                {permissions.canCreateInvitation ? (
+                {canInvite ? (
                     <Button
                         data-test="invite-member-button"
                         onClick={() => setInviteOpen(true)}
@@ -65,17 +65,13 @@ export function OrganizationMembersList({
                 {members.map((member) => (
                     <OrganizationMemberRow
                         key={member.publicId}
-                        organization={organization}
                         member={member}
-                        availableRoles={availableRoles}
-                        canUpdateMember={permissions.canUpdateMember}
-                        canRemoveMember={permissions.canRemoveMember}
                         onRemove={confirmRemove}
                     />
                 ))}
             </ul>
 
-            {permissions.canCreateInvitation ? (
+            {canInvite ? (
                 <InviteMemberModal
                     organization={organization}
                     availableRoles={availableRoles}

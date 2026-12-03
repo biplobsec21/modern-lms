@@ -9,8 +9,8 @@ declare(strict_types=1);
 use App\Actions\Organizations\CreateOrganization;
 use App\Domain\Organizations\InvalidOrganizationName;
 use App\Enums\MembershipStatus;
-use App\Enums\OrganizationRole;
 use App\Enums\OrganizationStatus;
+use App\Enums\SystemRole;
 use App\Models\Branch;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -139,7 +139,7 @@ it('allows the same branch code in two organizations but not twice in one', func
 // --- Membership status ------------------------------------------------------
 
 it('treats a suspended membership as no membership, from the very next request', function () {
-    $member = User::factory()->inOrganization(role: OrganizationRole::Admin)->create();
+    $member = User::factory()->inOrganization(role: SystemRole::Administrator)->create();
     $organization = $member->currentOrganization;
 
     $this->actingAs($member)->get(route('dashboard', $organization))->assertOk();
@@ -157,9 +157,9 @@ it('treats a suspended membership as no membership, from the very next request',
 it('lists only organizations where both membership and organization are active', function () {
     $user = User::factory()->inOrganization(Organization::factory()->create(['name' => 'Alpha']))->create();
     $alpha = $user->currentOrganization;
-    Organization::factory()->create(['name' => 'Beta'])->addMember($user, OrganizationRole::Member);
-    Organization::factory()->create(['name' => 'Gamma'])->addMember($user, OrganizationRole::Member, MembershipStatus::Suspended);
-    Organization::factory()->suspended()->create(['name' => 'Delta'])->addMember($user, OrganizationRole::Member);
+    Organization::factory()->create(['name' => 'Beta'])->addMember($user, SystemRole::Learner);
+    Organization::factory()->create(['name' => 'Gamma'])->addMember($user, SystemRole::Learner, MembershipStatus::Suspended);
+    Organization::factory()->suspended()->create(['name' => 'Delta'])->addMember($user, SystemRole::Learner);
 
     $this->actingAs($user)
         ->get(route('dashboard', $alpha))
@@ -175,7 +175,7 @@ it('switches by opening the other organization, which becomes the one used last'
     $user = User::factory()->inOrganization()->create();
     $first = $user->currentOrganization;
     $second = Organization::factory()->create();
-    $second->addMember($user, OrganizationRole::Member);
+    $second->addMember($user, SystemRole::Learner);
 
     $this->actingAs($user)
         ->get(route('dashboard', $second))
@@ -191,7 +191,7 @@ it('switches by opening the other organization, which becomes the one used last'
 it('lands in the organization used last', function () {
     $user = User::factory()->inOrganization()->create();
     $other = Organization::factory()->create(['name' => 'Aaa First By Name']);
-    $other->addMember($user, OrganizationRole::Member);
+    $other->addMember($user, SystemRole::Learner);
     $user->rememberOrganization($user->currentOrganization);
     $last = $user->currentOrganization;
 
@@ -203,7 +203,7 @@ it('lands in the first active organization by name when the last one is no longe
     $user = User::factory()->inOrganization()->create();
     $last = $user->currentOrganization;
     $fallback = Organization::factory()->create(['name' => 'Zeta Institute']);
-    $fallback->addMember($user, OrganizationRole::Member);
+    $fallback->addMember($user, SystemRole::Learner);
     withinOrganization($last, fn () => Membership::query()->where('user_id', $user->id)->update(['status' => MembershipStatus::Suspended]));
 
     $this->post(route('login.store'), ['mobile' => $user->mobile, 'password' => 'password'])
@@ -247,5 +247,6 @@ it('shows the settings page with public identifiers only', function () {
             ->where('organization', ['publicId' => $organization->public_id, 'name' => $organization->name, 'slug' => $organization->slug])
             ->where('members.0.publicId', $owner->public_id)
             ->missing('members.0.id')
-            ->where('permissions.canUpdateOrganization', true));
+            ->where('can.update', true)
+            ->where('members.0.roles.0.name', 'Owner'));
 });

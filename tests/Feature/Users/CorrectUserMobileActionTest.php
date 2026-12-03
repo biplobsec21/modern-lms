@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use App\Actions\Users\CorrectUserMobile;
+use App\Domain\Access\AccessDenied;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Users\CannotCorrectMobile;
 use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Events\Users\UserMobileCorrected;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +25,7 @@ it('corrects the number of a user who has never signed in, who can then sign in 
     Event::fake([UserMobileCorrected::class]);
 
     ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($organization, OrganizationRole::Member, ['mobile' => '+8801711111111', 'first_signed_in_at' => null]);
+    $user = organizationUser($organization, SystemRole::Learner, ['mobile' => '+8801711111111', 'first_signed_in_at' => null]);
 
     app(CorrectUserMobile::class)->handle($admin, $organization, $user, bdMobile('01812345678'));
 
@@ -47,7 +48,7 @@ it('refuses once the user has signed in', function () {
     Event::fake([UserMobileCorrected::class]);
 
     ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($organization, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($organization, SystemRole::Learner, ['mobile' => '+8801711111111']);
     $user->forceFill(['first_signed_in_at' => now()])->save();
 
     expect(fn () => app(CorrectUserMobile::class)->handle($admin, $organization, $user, bdMobile('01812345678')))
@@ -60,7 +61,7 @@ it('refuses once the user has signed in', function () {
 
 it('refuses a number that belongs to another account', function () {
     ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($organization, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($organization, SystemRole::Learner, ['mobile' => '+8801711111111']);
     User::factory()->create(['mobile' => '+8801812345678']);
 
     expect(fn () => app(CorrectUserMobile::class)->handle($admin, $organization, $user, bdMobile('01812345678')))
@@ -73,7 +74,7 @@ it('does nothing when the number is unchanged', function () {
     Event::fake([UserMobileCorrected::class]);
 
     ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($organization, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($organization, SystemRole::Learner, ['mobile' => '+8801711111111']);
 
     app(CorrectUserMobile::class)->handle($admin, $organization, $user, bdMobile('01711111111'));
 
@@ -83,12 +84,12 @@ it('does nothing when the number is unchanged', function () {
     Event::assertNotDispatched(UserMobileCorrected::class);
 });
 
-it('refuses a user whose role is above the actor\'s own', function () {
+it('refuses someone holding a permission the actor lacks', function () {
     ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
     $before = $owner->mobile;
 
     expect(fn () => app(CorrectUserMobile::class)->handle($admin, $organization, $owner, bdMobile('01812345678')))
-        ->toThrow(CannotCorrectMobile::class, 'You cannot change the mobile number of a user whose role is above your own.');
+        ->toThrow(AccessDenied::class, 'You cannot manage someone who holds permissions you do not have.');
 
     expect($owner->refresh()->mobile)->toBe($before);
 });

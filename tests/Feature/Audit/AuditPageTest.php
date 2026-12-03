@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\AuditAction;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
 use App\Models\User;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
@@ -58,6 +60,33 @@ test('owners and administrators see the history, newest first', function (string
 
 test('a member without the audit permission is refused and sees nothing', function () {
     auditPage($this, $this->member)->assertForbidden();
+});
+
+test('a teacher holding an "Auditor" custom role sees the history but cannot export', function () {
+    $teacher = organizationUser($this->organization, SystemRole::Teacher);
+
+    auditPage($this, $teacher)->assertForbidden();
+
+    grantRole($teacher, $this->organization, customRole($this->organization, 'Auditor', [Permission::ViewAudit]));
+
+    auditPage($this, $teacher)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('entries.data', 3)
+            ->where('can.export', false));
+
+    exportAudit($this, $teacher)->assertForbidden();
+
+    expect(auditEntries($this->organization, AuditAction::AuditExported))->toBeEmpty();
+});
+
+test('an "Auditor" role with export may export', function () {
+    $teacher = organizationUser($this->organization, SystemRole::Teacher);
+    grantRole($teacher, $this->organization, customRole($this->organization, 'Auditor', [Permission::ViewAudit, Permission::ExportAudit]));
+
+    exportAudit($this, $teacher)->assertOk();
+
+    expect(auditEntries($this->organization, AuditAction::AuditExported))->toHaveCount(1);
 });
 
 test('a person outside the organization gets not found', function () {

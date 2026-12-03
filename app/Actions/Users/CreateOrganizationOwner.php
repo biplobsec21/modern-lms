@@ -10,7 +10,7 @@ use App\Domain\Organizations\InvalidOrganizationName;
 use App\Domain\Organizations\OrganizationNaming;
 use App\Domain\Users\MobileNumberTaken;
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Events\Users\UserCreated;
 use App\Models\User;
 use App\Support\Audit\AuditChanges;
@@ -69,10 +69,10 @@ class CreateOrganizationOwner
             $this->audit->record($organization, AuditAction::UserCreated, AuditSubject::for($user), AuditChanges::between([], [
                 'name' => $user->name,
                 'mobile' => $user->mobile,
-                'role' => OrganizationRole::Owner,
+                'role' => SystemRole::Owner,
             ]));
 
-            UserCreated::dispatch($user->id, $organization->id, null, OrganizationRole::Owner->value);
+            UserCreated::dispatch($user->id, $organization->id, null, SystemRole::Owner->value);
 
             return $user;
         }));

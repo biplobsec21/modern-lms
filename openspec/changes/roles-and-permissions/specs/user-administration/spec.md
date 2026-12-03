@@ -1,0 +1,56 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Administrators create users
+The system SHALL let a person holding the "create users" permission create a user in their organization by entering a name, mobile number, first role and temporary password, with email optional. The first role follows the same limits as any other role grant.
+
+#### Scenario: User created
+- **WHEN** an administrator submits a valid name, an unused mobile number, the teacher role and a temporary password
+- **THEN** the user exists, belongs to the administrator's organization with that role, and can sign in with the temporary password
+
+#### Scenario: Not an administrator
+- **WHEN** a person without the "create users" permission tries to open the user creation page or submit it
+- **THEN** access is refused and no account is created
+
+#### Scenario: Role beyond the creator's permissions
+- **WHEN** an administrator creates a user with a role that holds a permission the administrator lacks
+- **THEN** creation is refused with a field error on the role and no account is created
+
+#### Scenario: Number already belongs to an account
+- **WHEN** the mobile number entered already belongs to an account
+- **THEN** creation is refused with a field error and no duplicate account is made
+
+### Requirement: Role assignment and change
+The system SHALL let a person holding the "manage role assignments" permission view the roles a user holds in their organization, grant another of the organization's roles, and revoke a role the user holds. They SHALL be limited to roles they are allowed to grant. Nobody SHALL be able to change their own roles through user administration.
+
+#### Scenario: Role changed
+- **WHEN** an administrator grants a member the teacher role
+- **THEN** the member has the teacher permissions on their next request
+
+#### Scenario: Role revoked
+- **WHEN** an administrator revokes a member's teacher role
+- **THEN** the member loses the teacher permissions on their next request
+
+#### Scenario: Escalation refused
+- **WHEN** an administrator tries to grant a role containing a permission they do not hold
+- **THEN** the change is refused
+
+#### Scenario: Own role
+- **WHEN** an administrator tries to grant or revoke one of their own roles
+- **THEN** the change is refused
+
+### Requirement: Administrator-assisted recovery
+The system SHALL let a person holding the matching permission set a new temporary password for another user in their organization, and correct the mobile number of another user who has not yet signed in. Neither action SHALL be available on their own account.
+
+#### Scenario: Temporary password reset
+- **WHEN** an administrator sets a new temporary password for a user
+- **THEN** the user must choose a new password at their next sign-in and existing sessions for that user end
+
+#### Scenario: Number corrected before first sign-in
+- **WHEN** an administrator corrects the mobile number of a user who has never signed in
+- **THEN** the user can sign in with the corrected number
+
+#### Scenario: Own account
+- **WHEN** an administrator tries to reset their own password or correct their own mobile number from user administration
+- **THEN** the request is refused

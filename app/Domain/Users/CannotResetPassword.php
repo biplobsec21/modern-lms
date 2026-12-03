@@ -12,9 +12,4 @@ class CannotResetPassword extends DomainException
     {
         return new self('Change your own password from your security settings.');
     }
-
-    public static function userOutranksYou(): self
-    {
-        return new self('You cannot reset the password of a user whose role is above your own.');
-    }
 }

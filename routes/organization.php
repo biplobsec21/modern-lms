@@ -20,6 +20,7 @@ use App\Http\Controllers\Organizations\AuditLogController;
 use App\Http\Controllers\Organizations\InvitationController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationMemberController;
+use App\Http\Controllers\Organizations\RoleController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Users\UserMobileController;
 use App\Http\Controllers\Users\UserPasswordController;
@@ -35,10 +36,19 @@ Route::prefix('{organization}')
         // Organization settings (rename, members, invitations).
         Route::get('settings/organization', [OrganizationController::class, 'edit'])->name('organization.settings.edit');
         Route::patch('settings/organization', [OrganizationController::class, 'update'])->name('organization.settings.update');
-        Route::patch('settings/organization/members/{user}', [OrganizationMemberController::class, 'update'])->name('organization.members.update');
         Route::delete('settings/organization/members/{user}', [OrganizationMemberController::class, 'destroy'])->name('organization.members.destroy');
         Route::post('settings/organization/invitations', [InvitationController::class, 'store'])->name('organization.invitations.store');
         Route::delete('settings/organization/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('organization.invitations.destroy');
+
+        // Roles and the permission matrix (ROL-01, ROL-03, ROL-12). {role} binds
+        // templates and this organization's custom roles only.
+        Route::get('settings/roles', [RoleController::class, 'index'])->name('organization.roles.index');
+        Route::get('settings/roles/matrix', [RoleController::class, 'matrix'])->name('organization.roles.matrix');
+        Route::get('settings/roles/create', [RoleController::class, 'create'])->name('organization.roles.create');
+        Route::post('settings/roles', [RoleController::class, 'store'])->name('organization.roles.store');
+        Route::get('settings/roles/{role}/edit', [RoleController::class, 'edit'])->name('organization.roles.edit');
+        Route::put('settings/roles/{role}', [RoleController::class, 'update'])->name('organization.roles.update');
+        Route::delete('settings/roles/{role}', [RoleController::class, 'destroy'])->name('organization.roles.destroy');
 
         // Audit history (AUD-04). The export is a POST: it records an entry.
         Route::get('settings/audit', [AuditLogController::class, 'index'])->name('organization.audit.index');
@@ -53,7 +63,8 @@ Route::prefix('{organization}')
         Route::get('users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
-        Route::patch('users/{user}/role', [UserRoleController::class, 'update'])->name('users.role.update');
+        Route::post('users/{user}/roles', [UserRoleController::class, 'store'])->name('users.roles.store');
+        Route::delete('users/{user}/roles/{role}', [UserRoleController::class, 'destroy'])->name('users.roles.destroy');
         Route::put('users/{user}/password', [UserPasswordController::class, 'update'])
             ->middleware('throttle:12,1')
             ->name('users.password.update');

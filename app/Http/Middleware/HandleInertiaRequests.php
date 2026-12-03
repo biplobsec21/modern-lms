@@ -3,8 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Data\UserOrganization;
+use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Access;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Http\Request;
@@ -59,6 +61,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'currentOrganization' => fn () => $user ? $this->currentOrganization($request, $user) : null,
+            // Permission keys held in the current organization, for showing
+            // navigation and controls only; every action is authorized again
+            // on the server (ROL-08).
+            'permissions' => fn () => $user ? $this->permissions($request, $user) : [],
             'organizations' => fn () => $user
                 ? app(UserOrganizations::class)->activeFor($user)->map(fn (Organization $organization) => $user->toUserOrganization($organization))->values()
                 : [],
@@ -106,6 +112,25 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * @return list<string>
+     */
+    private function permissions(Request $request, User $user): array
+    {
+        $organization = $this->organization($request, $user);
+
+        return $organization === null ? [] : array_map(
+            fn (Permission $permission) => $permission->value,
+            app(Access::class)->permissionsIn($user, $organization),
+        );
+    }
+
+    private function organization(Request $request, User $user): ?Organization
+    {
+        return app(CurrentOrganization::class)->getOrNull()
+            ?? app(UserOrganizations::class)->fromSession($user, $request->session()->get(ResolveOrganization::SESSION_KEY));
+    }
+
+    /**
      * The organization the shared navigation shows. Inside /{organization}/
      * it is the one ResolveOrganization selected; elsewhere (account
      * settings) it is the session's organization, but only after the
@@ -113,8 +138,7 @@ class HandleInertiaRequests extends Middleware
      */
     private function currentOrganization(Request $request, User $user): ?UserOrganization
     {
-        $organization = app(CurrentOrganization::class)->getOrNull()
-            ?? app(UserOrganizations::class)->fromSession($user, $request->session()->get(ResolveOrganization::SESSION_KEY));
+        $organization = $this->organization($request, $user);
 
         return $organization ? $user->toUserOrganization($organization) : null;
     }

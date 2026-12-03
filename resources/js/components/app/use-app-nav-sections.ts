@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import {
     Building2,
+    KeyRound,
     LayoutGrid,
     Palette,
     ScrollText,
@@ -9,10 +10,12 @@ import {
     UserRound,
     UsersRound,
 } from 'lucide-react';
+import { usePermissions } from '@/hooks/use-permission';
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as auditIndex } from '@/routes/organization/audit';
+import { index as rolesIndex } from '@/routes/organization/roles';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
@@ -26,12 +29,14 @@ export function useAppNavSections(): NavSection[] {
     const dashboardUrl = currentOrganization
         ? dashboard(currentOrganization.slug)
         : '/';
-    // Only owners and administrators manage users and read the audit log.
-    // This hides the links; the server enforces access (`ViewUsers`,
-    // `ViewAudit` permissions).
-    const canManageUsers =
-        currentOrganization?.role === 'owner' ||
-        currentOrganization?.role === 'admin';
+    // Entries follow the permissions held in the current organization. This
+    // only hides links; the server authorizes every page again.
+    const permissions = usePermissions();
+    const canViewUsers = permissions.includes('user:view');
+    const canViewRoles =
+        permissions.includes('role:manage') ||
+        permissions.includes('access:view-matrix');
+    const canViewAudit = permissions.includes('audit:view');
 
     return [
         {
@@ -42,7 +47,7 @@ export function useAppNavSections(): NavSection[] {
                     href: dashboardUrl,
                     icon: LayoutGrid,
                 },
-                ...(currentOrganization && canManageUsers
+                ...(currentOrganization && canViewUsers
                     ? [
                           {
                               title: t('Users'),
@@ -82,7 +87,18 @@ export function useAppNavSections(): NavSection[] {
                                   },
                               ]
                             : []),
-                        ...(currentOrganization && canManageUsers
+                        ...(currentOrganization && canViewRoles
+                            ? [
+                                  {
+                                      title: t('Roles'),
+                                      href: rolesIndex(
+                                          currentOrganization.slug,
+                                      ),
+                                      icon: KeyRound,
+                                  },
+                              ]
+                            : []),
+                        ...(currentOrganization && canViewAudit
                             ? [
                                   {
                                       title: t('Audit log'),

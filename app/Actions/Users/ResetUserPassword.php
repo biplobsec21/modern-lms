@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions\Users;
 
+use App\Domain\Access\AccessDenied;
 use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Domain\Users\RoleAssignment;
 use App\Enums\AuditAction;
 use App\Events\Users\UserPasswordReset;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Guard;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
@@ -22,7 +23,7 @@ use SensitiveParameter;
 class ResetUserPassword
 {
     public function __construct(
-        private readonly RoleAssignment $roles,
+        private readonly Guard $guard,
         private readonly UserSessions $sessions,
         private readonly AuditLog $audit,
     ) {}
@@ -33,6 +34,7 @@ class ResetUserPassword
      * The caller authorizes the actor; this action enforces the business
      * rules. The user must choose their own password at next sign-in.
      *
+     * @throws AccessDenied
      * @throws NotAMemberOfOrganization
      * @throws CannotResetPassword
      */
@@ -42,12 +44,7 @@ class ResetUserPassword
             throw CannotResetPassword::ownPassword();
         }
 
-        $actorRole = $actor->organizationRole($organization) ?? throw NotAMemberOfOrganization::actor();
-        $targetRole = $target->organizationRole($organization) ?? throw NotAMemberOfOrganization::user();
-
-        if ($this->roles->outranks($targetRole, $actorRole)) {
-            throw CannotResetPassword::userOutranksYou();
-        }
+        $this->guard->assertCanManage($actor, $organization, $target);
 
         return DB::transaction(function () use ($actor, $organization, $target, $temporaryPassword): User {
             $user = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();

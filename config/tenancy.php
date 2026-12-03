@@ -37,7 +37,31 @@ return [
     'global_tables' => [
         'cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs',
         'audit_chain_heads', 'migrations', 'organizations', 'otp_challenges',
-        'passkeys', 'password_reset_tokens', 'platform_audit_logs', 'sessions', 'users',
+        'passkeys', 'password_reset_tokens', 'permissions', 'platform_audit_logs',
+        'role_has_permissions', 'sessions', 'users',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Package-managed tables
+    |--------------------------------------------------------------------------
+    |
+    | Tables of spatie/laravel-permission that carry organization_id but are
+    | not ordinary tenant tables: the package filters them by its "team",
+    | which is always the current organization (CurrentOrganizationTeamResolver).
+    | They have no BelongsToOrganization model, and the two pivot tables have
+    | no id column for an (organization_id, id) key. See docs/architecture.md,
+    | "Access control" (ROL-08).
+    |
+    */
+
+    'package_tables' => [
+        // System templates have no organization; custom roles have one.
+        'roles',
+        // Role assignments, one row per person, role and organization.
+        'model_has_roles',
+        // Direct permissions on a person; unused (permissions come through roles).
+        'model_has_permissions',
     ],
 
 ];

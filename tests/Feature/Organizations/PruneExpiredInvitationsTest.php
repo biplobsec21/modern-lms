@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Organizations;
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\User;
@@ -20,7 +20,7 @@ class PruneExpiredInvitationsTest extends TestCase
         $owner = User::factory()->create();
         $organization = Organization::factory()->create();
 
-        $organization->addMember($owner, OrganizationRole::Owner);
+        $organization->addMember($owner, SystemRole::Owner);
 
         $expiredInvitation = Invitation::factory()->expired()->create([
             'organization_id' => $organization->id,

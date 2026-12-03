@@ -28,6 +28,7 @@ function organizationPages(array $side): array
         'organization' => $side['organization']->slug,
         'user' => $side['member']->public_id,
         'invitation' => $side['invitation']->code,
+        'role' => $side['role']->public_id,
     ];
 
     $pages = [];

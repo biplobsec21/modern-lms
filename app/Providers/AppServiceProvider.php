@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Access\Access;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Scoped: each request and each queued job reads roles afresh (ROL-09).
+        $this->app->scoped(Access::class);
     }
 
     /**

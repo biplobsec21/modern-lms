@@ -2,9 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Invitation;
 use App\Models\Organization;
+use App\Models\Role;
 use App\Models\User;
 use Database\Factories\Concerns\CreatesAcrossOrganizations;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +27,7 @@ class InvitationFactory extends Factory
         return [
             'organization_id' => Organization::factory(),
             'email' => fake()->unique()->safeEmail(),
-            'role' => OrganizationRole::Member,
+            'role_id' => fn () => Role::query()->system()->where('name', SystemRole::Learner->value)->value('id'),
             'invited_by' => User::factory(),
             'expires_at' => null,
             'accepted_at' => null,

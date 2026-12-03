@@ -17,7 +17,10 @@ enum AuditAction: string
     case OrganizationCreated = 'organization.created';
     case OrganizationRenamed = 'organization.renamed';
 
+    /** Retired: kept so older entries display; never recorded (ROL-13). */
     case MemberRoleChanged = 'member.role_changed';
+    case MemberRoleGranted = 'member.role_granted';
+    case MemberRoleRevoked = 'member.role_revoked';
     case MemberRemoved = 'member.removed';
     case MemberJoined = 'member.joined';
 
@@ -29,6 +32,10 @@ enum AuditAction: string
     case UserCreated = 'user.created';
     case UserPasswordReset = 'user.password_reset';
     case UserMobileCorrected = 'user.mobile_corrected';
+
+    case RoleCreated = 'role.created';
+    case RoleUpdated = 'role.updated';
+    case RoleDeleted = 'role.deleted';
 
     case AuditExported = 'audit.exported';
 
@@ -60,6 +67,7 @@ enum AuditAction: string
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
             self::UserCreated, self::UserPasswordReset, self::UserMobileCorrected => AuditActionGroup::UserAdministration,
+            self::RoleCreated, self::RoleUpdated, self::RoleDeleted, self::MemberRoleGranted, self::MemberRoleRevoked => AuditActionGroup::Access,
             self::SignedIn, self::SignInFailed, self::SignInLockedOut, self::SignedOut => AuditActionGroup::Authentication,
             self::PasswordChanged, self::PasswordResetByPasscode, self::InitialPasswordSet, self::MobileChanged, self::AccountDeleted => AuditActionGroup::Account,
             self::TwoFactorEnabled, self::TwoFactorConfirmed, self::TwoFactorDisabled, self::RecoveryCodesRegenerated,
@@ -85,6 +93,11 @@ enum AuditAction: string
     {
         return $this->isPlatform() || in_array($this, [
             self::MemberRoleChanged,
+            self::MemberRoleGranted,
+            self::MemberRoleRevoked,
+            self::RoleCreated,
+            self::RoleUpdated,
+            self::RoleDeleted,
             self::UserPasswordReset,
             self::AuditExported,
         ], true);
@@ -99,6 +112,11 @@ enum AuditAction: string
             self::OrganizationCreated => 'Organization created',
             self::OrganizationRenamed => 'Organization renamed',
             self::MemberRoleChanged => 'Member role changed',
+            self::MemberRoleGranted => 'Role granted',
+            self::MemberRoleRevoked => 'Role revoked',
+            self::RoleCreated => 'Role created',
+            self::RoleUpdated => 'Role updated',
+            self::RoleDeleted => 'Role deleted',
             self::MemberRemoved => 'Member removed',
             self::MemberJoined => 'Member joined',
             self::InvitationCreated => 'Invitation sent',
@@ -129,10 +147,21 @@ enum AuditAction: string
     }
 
     /**
+     * No longer recorded; old entries still display but it is not offered as
+     * a filter.
+     */
+    public function isRetired(): bool
+    {
+        return $this === self::MemberRoleChanged;
+    }
+
+    /**
+     * Actions offered as filters of an organization's history.
+     *
      * @return list<self>
      */
     public static function forOrganizations(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $action) => ! $action->isPlatform()));
+        return array_values(array_filter(self::cases(), fn (self $action) => ! $action->isPlatform() && ! $action->isRetired()));
     }
 }

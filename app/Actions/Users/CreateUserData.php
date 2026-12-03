@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Users;
 
 use App\Domain\Identity\MobileNumber;
-use App\Enums\OrganizationRole;
+use App\Models\Role;
 use SensitiveParameter;
 
 /**
@@ -16,7 +16,7 @@ final readonly class CreateUserData
     public function __construct(
         public string $name,
         public MobileNumber $mobile,
-        public OrganizationRole $role,
+        public Role $role,
         #[SensitiveParameter] public string $temporaryPassword,
         public ?string $email = null,
     ) {}

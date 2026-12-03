@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Concerns\HasPublicId;
-use App\Enums\OrganizationRole;
 use App\Support\Tenancy\BelongsToOrganization;
 use Database\Factories\InvitationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +18,7 @@ use Illuminate\Support\Str;
  * @property string $code
  * @property int $organization_id
  * @property string $email
- * @property OrganizationRole $role
+ * @property int|null $role_id
  * @property int $invited_by
  * @property Carbon|null $expires_at
  * @property Carbon|null $accepted_at
@@ -27,8 +26,9 @@ use Illuminate\Support\Str;
  * @property Carbon|null $updated_at
  * @property-read Organization $organization
  * @property-read User $inviter
+ * @property-read Role|null $role
  */
-#[Fillable(['organization_id', 'email', 'role', 'invited_by', 'expires_at', 'accepted_at'])]
+#[Fillable(['organization_id', 'email', 'role_id', 'invited_by', 'expires_at', 'accepted_at'])]
 class Invitation extends Model
 {
     /** @use HasFactory<InvitationFactory> */
@@ -56,6 +56,17 @@ class Invitation extends Model
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by');
+    }
+
+    /**
+     * The role the invited person receives: a template or one of the
+     * organization's custom roles.
+     *
+     * @return BelongsTo<Role, $this>
+     */
+    public function role(): BelongsTo
+    {
+        return $this->belongsTo(Role::class);
     }
 
     /**
@@ -90,7 +101,6 @@ class Invitation extends Model
     protected function casts(): array
     {
         return [
-            'role' => OrganizationRole::class,
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];

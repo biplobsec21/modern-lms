@@ -2,70 +2,65 @@
 
 namespace App\Policies;
 
-use App\Enums\OrganizationPermission;
+use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\Access;
 
 /**
- * User administration inside one organization (organization).
+ * User administration inside one organization.
  *
- * Every ability is checked against a specific organization: the actor must hold the
- * permission in that organization and, where a user is targeted, that user must be a
- * member of the same organization. Business conditions (role hierarchy, first sign-in)
- * are enforced by the domain rules in App\Domain\Users.
+ * Every ability is checked against a specific organization: the actor must
+ * hold the permission there (Access checks the active membership first) and,
+ * where a user is targeted, that user must be a member of the same
+ * organization and must not be the actor: nobody uses staff permissions on
+ * their own record (ROL-08, ROL-13). Conditions that depend on what the
+ * target holds are enforced by App\Domain\Access\GrantRules in the Actions.
  */
 class UserPolicy
 {
-    /**
-     * Determine whether the actor can list the users of the organization.
-     */
+    public function __construct(private readonly Access $access) {}
+
     public function viewAny(User $actor, Organization $organization): bool
     {
-        return $actor->hasOrganizationPermission($organization, OrganizationPermission::ViewUsers);
+        return $this->access->allows($actor, Permission::ViewUsers, $organization);
     }
 
     /**
-     * Determine whether the actor can open a user of the organization.
+     * Open another user's page in user administration.
      */
     public function view(User $actor, User $target, Organization $organization): bool
     {
-        return $this->allows($actor, $target, $organization, OrganizationPermission::ViewUsers);
+        return $this->allows($actor, $target, $organization, Permission::ViewUsers);
     }
 
-    /**
-     * Determine whether the actor can create users in the organization.
-     */
     public function create(User $actor, Organization $organization): bool
     {
-        return $actor->hasOrganizationPermission($organization, OrganizationPermission::CreateUser);
+        return $this->access->allows($actor, Permission::CreateUser, $organization);
     }
 
     /**
-     * Determine whether the actor can change the user's role in the organization.
+     * Grant and revoke the user's roles in the organization.
      */
-    public function updateRole(User $actor, User $target, Organization $organization): bool
+    public function manageRoles(User $actor, User $target, Organization $organization): bool
     {
-        return $this->allows($actor, $target, $organization, OrganizationPermission::UpdateUserRole);
+        return $this->allows($actor, $target, $organization, Permission::ManageRoleAssignments);
     }
 
-    /**
-     * Determine whether the actor can set a temporary password for the user.
-     */
     public function resetPassword(User $actor, User $target, Organization $organization): bool
     {
-        return $this->allows($actor, $target, $organization, OrganizationPermission::ResetUserPassword);
+        return $this->allows($actor, $target, $organization, Permission::ResetUserPassword);
     }
 
-    /**
-     * Determine whether the actor can correct the user's mobile number.
-     */
     public function updateMobile(User $actor, User $target, Organization $organization): bool
     {
-        return $this->allows($actor, $target, $organization, OrganizationPermission::UpdateUserMobile);
+        return $this->allows($actor, $target, $organization, Permission::UpdateUserMobile);
     }
 
-    private function allows(User $actor, User $target, Organization $organization, OrganizationPermission $permission): bool
+    private function allows(User $actor, User $target, Organization $organization, Permission $permission): bool
     {
-        return $actor->hasOrganizationPermission($organization, $permission) && $target->belongsToOrganization($organization);
+        return ! $actor->is($target)
+            && $this->access->allows($actor, $permission, $organization)
+            && $target->belongsToOrganization($organization);
     }
 }

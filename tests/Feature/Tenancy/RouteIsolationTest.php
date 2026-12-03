@@ -9,8 +9,10 @@ declare(strict_types=1);
  * sweep cannot fill fails the suite and names the route.
  */
 
+use App\Enums\Permission;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 require_once __DIR__.'/Support.php';
@@ -29,6 +31,7 @@ function routeParameterFixtures(): array
         'organization' => fn (array $side): string => $side['organization']->slug,
         'user' => fn (array $side): string => $side['member']->public_id,
         'invitation' => fn (array $side): string => $side['invitation']->code,
+        'role' => fn (array $side): string => $side['role']->public_id,
     ];
 }
 
@@ -131,21 +134,28 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
     ['a' => $a, 'b' => $b] = twoOrganizations();
     $before = withinOrganization($a['organization'], fn () => [
         $a['organization']->fresh()->name,
-        $a['organization']->memberships()->orderBy('id')->get(['user_id', 'role', 'status'])->toArray(),
+        $a['organization']->memberships()->orderBy('id')->get(['user_id', 'status'])->toArray(),
+        DB::table('model_has_roles')->where('organization_id', $a['organization']->id)->orderBy('model_id')->orderBy('role_id')->get()->map(fn ($row) => (array) $row)->all(),
+        DB::table('roles')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('role_has_permissions')->whereIn('role_id', DB::table('roles')->where('organization_id', $a['organization']->id)->select('id'))->orderBy('role_id')->orderBy('permission_id')->get()->map(fn ($row) => (array) $row)->all(),
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
         $this->actingAs($b['owner'])->call($method, routeUrl($route, $b, $a), [
-            'name' => 'Taken over', 'role' => 'admin', 'mobile' => '01799999999',
+            'name' => 'Taken over', 'role' => $a['role']->public_id, 'permissions' => array_map(fn (Permission $permission) => $permission->value, Permission::cases()),
+            'mobile' => '01799999999',
             'password' => 'Changed-Pass-123', 'password_confirmation' => 'Changed-Pass-123',
         ]);
     }
 
     expect(withinOrganization($a['organization'], fn () => [
         $a['organization']->fresh()->name,
-        $a['organization']->memberships()->orderBy('id')->get(['user_id', 'role', 'status'])->toArray(),
+        $a['organization']->memberships()->orderBy('id')->get(['user_id', 'status'])->toArray(),
+        DB::table('model_has_roles')->where('organization_id', $a['organization']->id)->orderBy('model_id')->orderBy('role_id')->get()->map(fn ($row) => (array) $row)->all(),
+        DB::table('roles')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('role_has_permissions')->whereIn('role_id', DB::table('roles')->where('organization_id', $a['organization']->id)->select('id'))->orderBy('role_id')->orderBy('permission_id')->get()->map(fn ($row) => (array) $row)->all(),
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
     ]))->toBe($before);

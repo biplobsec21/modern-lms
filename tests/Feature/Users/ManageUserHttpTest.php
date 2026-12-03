@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRole;
-use App\Events\Users\UserRoleChanged;
+use App\Enums\AuditAction;
+use App\Enums\Permission;
+use App\Enums\SystemRole;
+use App\Models\Organization;
 use App\Models\User;
+use App\Support\Access\MemberRoles;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 require_once __DIR__.'/Support.php';
@@ -15,97 +17,158 @@ require_once __DIR__.'/Support.php';
 // The React pages are built in a later step; render without the Vite manifest.
 beforeEach(fn () => $this->withoutVite());
 
-// --- Role -----------------------------------------------------------------
+// --- Roles (ROL-06, ROL-09, ROL-13) -----------------------------------------
 
-it('changes a member\'s role, which applies on their next request', function () {
-    Event::fake([UserRoleChanged::class]);
-
+it('grants a member another role, which applies on their next request', function () {
     ['organization' => $staff, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
 
     $this->actingAs($member)->get(route('users.index', ['organization' => $staff]))->assertForbidden();
 
     $response = $this->actingAs($admin)
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $member]), ['role' => 'admin']);
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $member]), ['role' => roleTemplate(SystemRole::TrainingManager)->public_id]);
 
     $response->assertRedirect(route('users.edit', ['organization' => $staff, 'user' => $member]));
-    $response->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'User role updated.']);
+    $response->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Role granted.']);
 
-    expect($member->organizationRole($staff))->toBe(OrganizationRole::Admin);
+    expect(heldRoleNames($member, $staff))->toBe(['training_manager', 'learner']);
 
     $this->actingAs($member)->get(route('users.index', ['organization' => $staff]))->assertOk();
 
-    Event::assertDispatched(fn (UserRoleChanged $event) => $event->userId === $member->id
-        && $event->previousRole === 'member'
-        && $event->role === 'admin');
+    $entry = auditEntries($staff, AuditAction::MemberRoleGranted)->sole();
+    expect($entry->actor_public_id)->toBe($admin->public_id)
+        ->and($entry->subject_public_id)->toBe($member->public_id)
+        ->and($entry->changes)->toBe(['role' => ['from' => null, 'to' => 'training_manager']]);
 });
 
-it('refuses escalation to the owner role with a field error', function (string $actor) {
-    $organization = organizationWithStaff();
-    $staff = $organization['organization'];
+it('revokes a role, which is lost on the member\'s next request', function () {
+    ['organization' => $staff, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    $manager = grantRole($member, $staff, SystemRole::TrainingManager);
 
-    $this->actingAs($organization[$actor])
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $organization['member']]), ['role' => 'owner'])
-        ->assertSessionHasErrors(['role' => 'Choose a role you are allowed to assign.']);
+    $this->actingAs($member)->get(route('users.index', ['organization' => $staff]))->assertOk();
 
-    expect($organization['member']->organizationRole($staff))->toBe(OrganizationRole::Member)
-        ->and($organization['owner']->organizationRole($staff))->toBe(OrganizationRole::Owner);
-})->with(['owner', 'admin']);
+    $this->actingAs($admin)
+        ->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $member, 'role' => $manager]))
+        ->assertRedirect(route('users.edit', ['organization' => $staff, 'user' => $member]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Role revoked.']);
 
-it('refuses an unknown role', function () {
+    expect(heldRoleNames($member, $staff))->toBe(['learner']);
+
+    $this->actingAs($member)->get(route('users.index', ['organization' => $staff]))->assertForbidden();
+
+    expect(auditEntries($staff, AuditAction::MemberRoleRevoked)->sole()->changes)
+        ->toBe(['role' => ['from' => 'training_manager', 'to' => null]]);
+});
+
+it('refuses granting a role beyond the actor\'s permissions with a field error', function (Closure $role) {
     ['organization' => $staff, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
 
     $this->actingAs($admin)
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $member]), ['role' => 'superuser'])
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $member]), ['role' => $role($staff)->public_id])
+        ->assertSessionHasErrors(['role' => 'Choose a role you are allowed to assign.']);
+
+    expect(heldRoleNames($member, $staff))->toBe(['learner'])
+        ->and(auditEntries($staff, AuditAction::MemberRoleGranted))->toBeEmpty();
+})->with([
+    'owner role' => [fn () => roleTemplate(SystemRole::Owner)],
+    'custom role holding a permission the administrator lacks' => [fn (Organization $staff) => customRole($staff, 'Role manager', [Permission::ManageRoles])],
+]);
+
+it('answers not found for a role that is not one of the organization\'s', function () {
+    ['organization' => $staff, 'owner' => $owner, 'member' => $member] = organizationWithStaff();
+    $foreign = customRole(Organization::factory()->create(), 'Foreign auditor', [Permission::ViewAudit]);
+
+    $this->actingAs($owner)
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $member]), ['role' => $foreign->public_id])
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $member, 'role' => $foreign->public_id]))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $member]), [])
         ->assertSessionHasErrors('role');
 
-    $this->actingAs($admin)
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $member]), [])
-        ->assertSessionHasErrors('role');
+    expect(heldRoleNames($member, $staff))->toBe(['learner']);
 });
 
-it('refuses changing your own role', function (string $actor) {
+it('refuses changing your own roles', function (string $actor) {
     $organization = organizationWithStaff();
     $staff = $organization['organization'];
+    $self = $organization[$actor];
 
-    $response = $this->actingAs($organization[$actor])
-        ->from(route('users.edit', ['organization' => $staff, 'user' => $organization[$actor]]))
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $organization[$actor]]), ['role' => 'member']);
+    $this->actingAs($self)
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $self]), ['role' => roleTemplate(SystemRole::Teacher)->public_id])
+        ->assertForbidden();
 
-    $response->assertRedirect(route('users.edit', ['organization' => $staff, 'user' => $organization[$actor]]));
-    $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'You cannot change your own role.']);
+    $held = app(MemberRoles::class)->ofUser($staff, $self)[0];
 
-    expect($organization[$actor]->organizationRole($staff)->value)->toBe($actor);
+    $this->actingAs($self)
+        ->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $self, 'role' => $held]))
+        ->assertForbidden();
 
-    $this->actingAs($organization[$actor])
-        ->patchJson(route('users.role.update', ['organization' => $staff, 'user' => $organization[$actor]]), ['role' => 'member'])
-        ->assertConflict()
-        ->assertExactJson(['message' => 'You cannot change your own role.']);
+    expect(heldRoleNames($self, $staff))->toBe([$held->name]);
 })->with(['owner', 'admin']);
 
-it('never lets an administrator demote the owner', function () {
+it('refuses a staff member who is also a learner every action on their own record', function () {
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
+    grantRole($admin, $staff, SystemRole::Learner);
+
+    $this->actingAs($admin)->get(route('users.edit', ['organization' => $staff, 'user' => $admin]))->assertForbidden();
+    $this->actingAs($admin)->put(route('users.password.update', ['organization' => $staff, 'user' => $admin]), ['password' => 'New-Temp-Pass-99'])->assertForbidden();
+    $this->actingAs($admin)->patch(route('users.mobile.update', ['organization' => $staff, 'user' => $admin]), ['mobile' => '01812345678'])->assertForbidden();
+    $this->actingAs($admin)->post(route('users.roles.store', ['organization' => $staff, 'user' => $admin]), ['role' => roleTemplate(SystemRole::Teacher)->public_id])->assertForbidden();
+    $this->actingAs($admin)->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $admin, 'role' => roleTemplate(SystemRole::Learner)]))->assertForbidden();
+
+    expect(heldRoleNames($admin, $staff))->toBe(['administrator', 'learner']);
+});
+
+it('never lets an administrator take the owner role or act on the owner', function () {
     ['organization' => $staff, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
 
     $this->actingAs($admin)
-        ->patchJson(route('users.role.update', ['organization' => $staff, 'user' => $owner]), ['role' => 'member'])
+        ->deleteJson(route('users.roles.destroy', ['organization' => $staff, 'user' => $owner, 'role' => roleTemplate(SystemRole::Owner)]))
         ->assertConflict()
-        ->assertExactJson(['message' => 'The role of the organization owner cannot be changed.']);
+        ->assertExactJson(['message' => 'You cannot manage someone who holds permissions you do not have.']);
 
-    expect($owner->organizationRole($staff))->toBe(OrganizationRole::Owner);
+    $this->actingAs($admin)
+        ->postJson(route('users.roles.store', ['organization' => $staff, 'user' => $owner]), ['role' => roleTemplate(SystemRole::Teacher)->public_id])
+        ->assertConflict();
+
+    expect(heldRoleNames($owner, $staff))->toBe(['owner']);
 });
 
-it('refuses role changes by a member without the administrator role', function () {
+it('lets an owner make another owner, and refuses revoking the last owner', function () {
+    ['organization' => $staff, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
+    $ownerRole = roleTemplate(SystemRole::Owner);
+
+    $this->actingAs($owner)
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $admin]), ['role' => $ownerRole->public_id])
+        ->assertSessionHasNoErrors();
+
+    expect(heldRoleNames($admin, $staff))->toBe(['owner', 'administrator']);
+
+    // Two owners: one may revoke the other's owner role.
+    $this->actingAs($admin)
+        ->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $owner, 'role' => $ownerRole]))
+        ->assertSessionHasNoErrors();
+
+    expect(heldRoleNames($owner, $staff))->toBe([]);
+});
+
+it('refuses role changes by a member without the permission', function () {
     ['organization' => $staff, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
 
     $this->actingAs($member)
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $admin]), ['role' => 'member'])
+        ->post(route('users.roles.store', ['organization' => $staff, 'user' => $admin]), ['role' => roleTemplate(SystemRole::Learner)->public_id])
         ->assertForbidden();
 
     $this->actingAs($member)
-        ->patch(route('users.role.update', ['organization' => $staff, 'user' => $member]), ['role' => 'admin'])
+        ->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $admin, 'role' => roleTemplate(SystemRole::Administrator)]))
         ->assertForbidden();
 
-    expect($admin->organizationRole($staff))->toBe(OrganizationRole::Admin)
-        ->and($member->organizationRole($staff))->toBe(OrganizationRole::Member);
+    expect(heldRoleNames($admin, $staff))->toBe(['administrator'])
+        ->and(auditEntries($staff, AuditAction::MemberRoleGranted))->toBeEmpty();
 });
 
 // --- Cross-organization ---------------------------------------------------
@@ -134,10 +197,10 @@ it('reports users of another organization as not found on every change route', f
         ->assertNotFound();
 
     expect($otherMember->refresh()->only(['mobile', 'password', 'must_change_password']))->toBe($before)
-        ->and($otherMember->organizationRole($otherOrganization))->toBe(OrganizationRole::Member)
-        ->and($otherMember->organizationRole($staff))->toBeNull();
+        ->and(heldRoleNames($otherMember, $otherOrganization))->toBe(['learner'])
+        ->and(heldRoleNames($otherMember, $staff))->toBe([]);
 })->with([
-    'role' => ['patch', 'users.role.update', ['role' => 'admin']],
+    'role' => ['post', 'users.roles.store', ['role' => '']],
     'password' => ['put', 'users.password.update', ['password' => 'New-Temp-Pass-99']],
     'mobile' => ['patch', 'users.mobile.update', ['mobile' => '01812345678']],
 ]);
@@ -190,15 +253,15 @@ it('validates the temporary password', function (array $payload) {
 it('refuses resetting your own or the owner\'s password as an administrator', function () {
     ['organization' => $staff, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
 
+    // Your own account is refused by the policy (the self rule).
     $this->actingAs($admin)
         ->putJson(route('users.password.update', ['organization' => $staff, 'user' => $admin]), ['password' => 'New-Temp-Pass-99'])
-        ->assertConflict()
-        ->assertExactJson(['message' => 'Change your own password from your security settings.']);
+        ->assertForbidden();
 
     $this->actingAs($admin)
         ->putJson(route('users.password.update', ['organization' => $staff, 'user' => $owner]), ['password' => 'New-Temp-Pass-99'])
         ->assertConflict()
-        ->assertExactJson(['message' => 'You cannot reset the password of a user whose role is above your own.']);
+        ->assertExactJson(['message' => 'You cannot manage someone who holds permissions you do not have.']);
 
     expect(Hash::check('password', $admin->refresh()->password))->toBeTrue()
         ->and(Hash::check('password', $owner->refresh()->password))->toBeTrue()
@@ -219,7 +282,7 @@ it('refuses password resets by a member without the administrator role', functio
 
 it('corrects the number of a user who has never signed in, who can then sign in with it', function () {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($staff, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($staff, SystemRole::Learner, ['mobile' => '+8801711111111']);
 
     $response = $this->actingAs($admin)
         ->patch(route('users.mobile.update', ['organization' => $staff, 'user' => $user]), ['mobile' => '01812-345678']);
@@ -239,7 +302,7 @@ it('corrects the number of a user who has never signed in, who can then sign in 
 
 it('refuses correcting the number once the user has signed in', function () {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($staff, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($staff, SystemRole::Learner, ['mobile' => '+8801711111111']);
     $user->forceFill(['first_signed_in_at' => now()])->save();
 
     $response = $this->actingAs($admin)
@@ -257,7 +320,7 @@ it('refuses correcting the number once the user has signed in', function () {
 
 it('gives a mobile field error for an invalid or already used number', function (string $input, string $message) {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($staff, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($staff, SystemRole::Learner, ['mobile' => '+8801711111111']);
     User::factory()->create(['mobile' => '+8801812345678']);
 
     $this->actingAs($admin)
@@ -273,7 +336,7 @@ it('gives a mobile field error for an invalid or already used number', function 
 
 it('accepts the user\'s own current number', function () {
     ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
-    $user = organizationUser($staff, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($staff, SystemRole::Learner, ['mobile' => '+8801711111111']);
 
     $this->actingAs($admin)
         ->patch(route('users.mobile.update', ['organization' => $staff, 'user' => $user]), ['mobile' => '01711111111'])
@@ -284,7 +347,7 @@ it('accepts the user\'s own current number', function () {
 
 it('refuses mobile corrections by a member without the administrator role', function () {
     ['organization' => $staff, 'member' => $member] = organizationWithStaff();
-    $user = organizationUser($staff, OrganizationRole::Member, ['mobile' => '+8801711111111']);
+    $user = organizationUser($staff, SystemRole::Learner, ['mobile' => '+8801711111111']);
 
     $this->actingAs($member)
         ->patch(route('users.mobile.update', ['organization' => $staff, 'user' => $user]), ['mobile' => '01812345678'])
@@ -297,7 +360,8 @@ it('redirects guests to the login page on every change route', function () {
     ['organization' => $staff, 'member' => $member] = organizationWithStaff();
 
     $this->post(route('users.store', ['organization' => $staff]), [])->assertRedirect(route('login'));
-    $this->patch(route('users.role.update', ['organization' => $staff, 'user' => $member]), [])->assertRedirect(route('login'));
+    $this->post(route('users.roles.store', ['organization' => $staff, 'user' => $member]), [])->assertRedirect(route('login'));
+    $this->delete(route('users.roles.destroy', ['organization' => $staff, 'user' => $member, 'role' => roleTemplate(SystemRole::Learner)]))->assertRedirect(route('login'));
     $this->put(route('users.password.update', ['organization' => $staff, 'user' => $member]), [])->assertRedirect(route('login'));
     $this->patch(route('users.mobile.update', ['organization' => $staff, 'user' => $member]), [])->assertRedirect(route('login'));
 });

@@ -12,9 +12,4 @@ class CannotCorrectMobile extends DomainException
     {
         return new self('This user has already signed in; they must change their own mobile number.');
     }
-
-    public static function userOutranksYou(): self
-    {
-        return new self('You cannot change the mobile number of a user whose role is above your own.');
-    }
 }

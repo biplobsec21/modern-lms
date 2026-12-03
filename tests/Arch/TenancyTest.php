@@ -54,6 +54,10 @@ const CURRENT_ORGANIZATION_USERS_ALLOWED = [
     'App\Models\Organization',
     // HasOrganizations::activeMembershipIn() reads one membership inside that organization.
     'App\Concerns\HasOrganizations',
+    // Role::resolveRouteBindingQuery() binds only templates and the current
+    // organization's custom roles. Roles cannot use the organization scope,
+    // which would hide the shared templates.
+    'App\Models\Role',
 ];
 
 arch('only allow-listed classes use the cross-organization path')

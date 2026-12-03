@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\MembershipStatus;
-use App\Enums\OrganizationRole;
 use App\Support\Tenancy\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,13 +14,12 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $organization_id
  * @property int $user_id
- * @property OrganizationRole $role
  * @property MembershipStatus $status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
  */
-#[Fillable(['organization_id', 'user_id', 'role', 'status'])]
+#[Fillable(['organization_id', 'user_id', 'status'])]
 class Membership extends Pivot
 {
     use BelongsToOrganization;
@@ -67,7 +65,6 @@ class Membership extends Pivot
     protected function casts(): array
     {
         return [
-            'role' => OrganizationRole::class,
             'status' => MembershipStatus::class,
         ];
     }

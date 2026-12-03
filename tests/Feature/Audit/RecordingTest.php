@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit\AuditChain;
@@ -34,7 +34,7 @@ test('an entry records actor, action, subject, changes, reason and time', functi
         $this->organization,
         AuditAction::MemberRoleChanged,
         AuditSubject::for($this->subject),
-        AuditChanges::between(['role' => OrganizationRole::Member], ['role' => OrganizationRole::Admin]),
+        AuditChanges::between(['role' => SystemRole::Learner], ['role' => SystemRole::Administrator]),
         reason: 'Runs the evening batch',
     );
 
@@ -47,7 +47,7 @@ test('an entry records actor, action, subject, changes, reason and time', functi
         ->and($entry->subject_type)->toBe('user')
         ->and($entry->subject_public_id)->toBe($this->subject->public_id)
         ->and($entry->subject_label)->toBe($this->subject->name)
-        ->and($entry->changes)->toBe(['role' => ['from' => 'member', 'to' => 'admin']])
+        ->and($entry->changes)->toBe(['role' => ['from' => 'learner', 'to' => 'administrator']])
         ->and($entry->reason)->toBe('Runs the evening batch')
         ->and($entry->organization_id)->toBe($this->organization->id)
         ->and($entry->occurred_at->timezoneName)->toBe('UTC')

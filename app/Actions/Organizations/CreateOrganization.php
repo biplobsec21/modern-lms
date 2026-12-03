@@ -8,7 +8,7 @@ use App\Domain\Organizations\InvalidOrganizationName;
 use App\Domain\Organizations\OrganizationNaming;
 use App\Domain\Organizations\OrganizationSlugs;
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit\AuditChanges;
@@ -44,7 +44,7 @@ class CreateOrganization
                 'slug' => $this->slugs->forNewOrganization($name),
             ]);
 
-            $organization->addMember($owner, OrganizationRole::Owner);
+            $organization->addMember($owner, SystemRole::Owner);
 
             $owner->rememberOrganization($organization);
 
@@ -53,7 +53,7 @@ class CreateOrganization
                 'slug' => $organization->slug,
             ]), metadata: ['owner' => $owner->public_id]);
             $this->audit->record($organization, AuditAction::MemberJoined, AuditSubject::for($owner), AuditChanges::between([], [
-                'role' => OrganizationRole::Owner,
+                'role' => SystemRole::Owner,
             ]));
 
             return $organization;

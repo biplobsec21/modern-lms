@@ -121,3 +121,36 @@ arch('enums are enums')
 arch('form requests extend FormRequest')
     ->expect('App\Http\Requests')
     ->toExtend('Illuminate\Foundation\Http\FormRequest');
+
+// --- Access control (ROL-08) -------------------------------------------------
+
+/*
+ * The permission package keeps the roles relation on the user model for
+ * whichever organization was current when it was read. Its checks and
+ * writes are therefore called only by App\Support\Access (which selects the
+ * organization first) and by Actions; everything else asks Access.
+ */
+test('only the access support classes and Actions call the permission package', function () {
+    $base = realpath(__DIR__.'/../..');
+    $found = [];
+
+    foreach (['app', 'database', 'routes'] as $directory) {
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$base}/{$directory}", FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            $relative = str_replace("{$base}/", '', (string) realpath($file->getPathname()));
+
+            if ($file->getExtension() !== 'php' || str_starts_with($relative, 'app/Support/Access/') || str_starts_with($relative, 'app/Actions/')) {
+                continue;
+            }
+
+            foreach (file($file->getPathname()) ?: [] as $number => $line) {
+                if (preg_match('/->(hasPermissionTo|checkPermissionTo|hasRole|hasAnyRole|hasAllRoles|assignRole|removeRole|syncRoles|givePermissionTo|revokePermissionTo|syncPermissions|getAllPermissions)\(/', $line) === 1) {
+                    $found[] = "{$relative}:".($number + 1);
+                }
+            }
+        }
+    }
+
+    expect($found)->toBe([]);
+});

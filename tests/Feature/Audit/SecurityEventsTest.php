@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AuditAction;
-use App\Enums\OrganizationRole;
+use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
@@ -92,8 +92,8 @@ test('a passkey or two-factor sign-in is recorded through the login event', func
 test('the sign-in of a member of two organizations appears in neither organization history', function () {
     $first = Organization::factory()->create();
     $second = Organization::factory()->create();
-    $first->addMember($this->user, OrganizationRole::Member);
-    $second->addMember($this->user, OrganizationRole::Member);
+    $first->addMember($this->user, SystemRole::Learner);
+    $second->addMember($this->user, SystemRole::Learner);
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'password']);
 

@@ -8,9 +8,9 @@ import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { edit } from '@/routes/organization/settings';
 import type {
+    OrganizationAbilities,
     OrganizationInvitation,
     OrganizationMember,
-    OrganizationPermissions,
     OrganizationSummary,
     RoleOption,
 } from '@/types';
@@ -25,7 +25,8 @@ type Props = {
     organization: OrganizationSummary;
     members: OrganizationMember[];
     invitations: OrganizationInvitation[];
-    permissions: OrganizationPermissions;
+    can: OrganizationAbilities;
+    /** Roles the signed-in user may offer in an invitation. */
     availableRoles: RoleOption[];
 };
 
@@ -33,7 +34,7 @@ export default function OrganizationSettings({
     organization,
     members,
     invitations,
-    permissions,
+    can,
     availableRoles,
 }: Props) {
     const { t } = useTranslation();
@@ -46,7 +47,7 @@ export default function OrganizationSettings({
             <h1 className="sr-only">{pageTitle}</h1>
 
             <div className="flex flex-col space-y-10">
-                {permissions.canUpdateOrganization ? (
+                {can.update ? (
                     <OrganizationNameForm organization={organization} />
                 ) : (
                     <Heading variant="small" title={organization.name} />
@@ -55,14 +56,14 @@ export default function OrganizationSettings({
                 <OrganizationMembersList
                     organization={organization}
                     members={members}
-                    permissions={permissions}
+                    canInvite={can.inviteMember}
                     availableRoles={availableRoles}
                 />
 
                 <OrganizationInvitationsList
                     organization={organization}
                     invitations={invitations}
-                    canCancelInvitation={permissions.canCancelInvitation}
+                    canCancelInvitation={can.cancelInvitation}
                 />
             </div>
         </>

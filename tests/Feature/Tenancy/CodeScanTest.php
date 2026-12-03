@@ -27,6 +27,9 @@ const TENANT_RAW_QUERY_FILES_ALLOWED = [
     // The audit retention run deletes old entries of every organization on the
     // maintenance connection (AUD-05); the triggers refuse anyone else.
     'app/Support/Audit/AuditRetention.php',
+    // Role assignments live in the permission package's pivot table, which has
+    // no model; every query names the organization explicitly (ROL-04, ROL-08).
+    'app/Support/Access/MemberRoles.php',
 ];
 
 /**

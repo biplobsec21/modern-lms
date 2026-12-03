@@ -1,4 +1,5 @@
 import type { PaginationMeta } from '@/types/pagination';
+import type { RoleOption } from '@/types/roles';
 
 /** Types for the user administration pages (openspec: mobile-login-demo-users). */
 
@@ -9,8 +10,8 @@ export type ManagedUser = {
     /** E.164, e.g. "+8801712345678". */
     mobile: string;
     email: string | null;
-    role: string;
-    role_label: string;
+    /** The roles held in this organization, without permissions. */
+    roles: RoleOption[];
     must_change_password: boolean;
     /** ISO 8601, or null when the user has never signed in. */
     first_signed_in_at: string | null;
@@ -19,16 +20,11 @@ export type ManagedUser = {
     is_self: boolean;
 };
 
-export type AssignableRole = {
-    value: string;
-    label: string;
-};
-
 /** What the signed-in user may do. Per-user on the edit page. */
 export type UserAbilities = {
     view: boolean;
     create: boolean;
-    updateRole: boolean;
+    manageRoles: boolean;
     resetPassword: boolean;
     updateMobile: boolean;
 };

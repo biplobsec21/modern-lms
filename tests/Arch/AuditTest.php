@@ -86,3 +86,18 @@ test('the list of Actions without an audit entry names existing files', function
         expect(AUDIT_BASE_PATH.'/'.$file)->toBeFile();
     }
 });
+
+test('no Action records the retired single-role change', function () {
+    $found = [];
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(AUDIT_BASE_PATH.'/app', FilesystemIterator::SKIP_DOTS));
+
+    foreach ($files as $file) {
+        if ($file->getExtension() === 'php'
+            && ! str_ends_with($file->getPathname(), 'app/Enums/AuditAction.php')
+            && str_contains((string) file_get_contents($file->getPathname()), 'MemberRoleChanged')) {
+            $found[] = str_replace(realpath(AUDIT_BASE_PATH).'/', '', (string) realpath($file->getPathname()));
+        }
+    }
+
+    expect($found)->toBe([], 'member.role_changed is retired (ROL-13); record member.role_granted or member.role_revoked.');
+});

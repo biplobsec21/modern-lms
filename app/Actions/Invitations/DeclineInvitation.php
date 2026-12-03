@@ -30,7 +30,7 @@ class DeclineInvitation
                 $invitation->organization,
                 AuditAction::InvitationDeclined,
                 AuditSubject::for($invitation),
-                metadata: ['role' => $invitation->role],
+                metadata: ['role' => $invitation->role?->name],
                 actor: $user,
             );
         });
