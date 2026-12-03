@@ -5,14 +5,12 @@
 ### Requirement: Organization actions are audited
 The system SHALL record an audit entry when any of these succeeds (AUD-01, AUD-06, ROL-09):
 
-- the organization is created or renamed, or its profile changes;
-- the organization is suspended, reactivated or archived;
-- a period is created, edited or deleted;
-- a member is removed, suspended or reinstated;
-- an invitation is created, resent, cancelled, accepted or declined, and the invitee joins;
-- a user is created, or their password is reset or mobile number corrected;
-- a role is granted or revoked, or a custom role is created, edited or deleted;
-- a support grant is requested, approved, denied, cancelled or ended, or a page or file is opened under it.
+- organization created, renamed, suspended, reactivated or archived, or its profile changed;
+- period created, edited or deleted;
+- member removed, suspended or reinstated;
+- invitation created, resent, cancelled, accepted or declined, and the invitee joining;
+- user created, password reset or mobile number corrected;
+- role granted or revoked, or custom role created, edited or deleted.
 
 #### Scenario: Administrator changes a role
 - **WHEN** an administrator grants a member the teacher role
@@ -43,10 +41,6 @@ The system SHALL record an audit entry when any of these succeeds (AUD-01, AUD-0
 - **WHEN** a platform administrator suspends an organization with a reason
 - **THEN** one entry in that organization's history records the platform administrator as actor, the status change from active to suspended and the reason
 
-#### Scenario: Support grant approved
-- **WHEN** an owner approves a support grant
-- **THEN** one entry records the owner as actor, the grant by its public identifier as subject, and the start and end times
-
 ### Requirement: Content of an entry
 Each entry SHALL hold the actor (or "system"), the action, the subject's type and public identifier, the organization for organization actions, the time in UTC, the changed fields with previous and new values, a reason when one was given, the request identifier, IP address and user agent, and the impersonator or support grant where applicable (AUD-02, AUD-08).
 
@@ -67,6 +61,13 @@ Each entry SHALL hold the actor (or "system"), the action, the subject's type an
 - **THEN** the entry carries no support grant
 
 ## ADDED Requirements
+
+### Requirement: Support grant actions are audited
+The system SHALL record an audit entry in the organization's history when a support grant for it is requested, approved, denied, cancelled or ended, and for each page or file opened under it (AUD-06, AUD-08, PRV-16).
+
+#### Scenario: Support grant approved
+- **WHEN** an owner approves a support grant
+- **THEN** one entry records the owner as actor, the grant by its public identifier as subject, and the start and end times
 
 ### Requirement: Platform staff changes are audited
 The system SHALL record in the platform audit history each grant and revocation of a platform role, naming the person and the role, with "system" as actor when an operator ran the command (AUD-06).

@@ -79,10 +79,10 @@ The system SHALL grant permissions only through roles that a person holds in an 
 ### Requirement: Authorization order
 Every authorization decision on page data, actions, downloads and background work SHALL check, in order:
 
-1. the person's active membership in the organization that owns the record;
-2. the permission in that organization.
+1. an active membership in the record's organization, else an active support grant there;
+2. the permission there: a member's roles, or the read-only support set for a grant holder.
 
-The decision SHALL deny when either check cannot be evaluated, for example a record with no organization or an unknown permission. Hiding a control SHALL NOT replace this check (ROL-08).
+The decision SHALL deny when either check cannot be evaluated, such as a record with no organization or an unknown permission. Hiding a control SHALL NOT replace this check (ROL-08, ROL-12, PRV-16).
 
 #### Scenario: Suspended membership with a role
 - **WHEN** a person whose membership is suspended still holds the administrator role
@@ -95,6 +95,14 @@ The decision SHALL deny when either check cannot be evaluated, for example a rec
 #### Scenario: Unknown permission
 - **WHEN** code asks whether a person holds a permission key that is not in the catalogue
 - **THEN** the answer is "no" and the attempt is reported as an error
+
+#### Scenario: Grant holder asks for a write permission
+- **WHEN** code asks whether the holder of an active support grant holds "update organization"
+- **THEN** the answer is "no"
+
+#### Scenario: Grant in another organization
+- **WHEN** code asks whether the holder of an active support grant for organization A may view users in organization B
+- **THEN** the answer is "no"
 
 ### Requirement: Changes take effect on the next request
 Granting or revoking a role, or editing a role's permissions, SHALL take effect on the affected people's next request, without them signing out (ROL-09).

@@ -5,10 +5,10 @@
 ### Requirement: Authorization order
 Every authorization decision on page data, actions, downloads and background work SHALL check, in order:
 
-1. the person's active membership in the organization that owns the record or, failing that, their active support grant for that organization;
-2. the permission in that organization: through the person's roles for a member, or through the fixed read-only support set for a grant holder.
+1. an active membership in the record's organization, else an active support grant there;
+2. the permission there: a member's roles, or the read-only support set for a grant holder.
 
-The decision SHALL deny when either check cannot be evaluated, for example a record with no organization or an unknown permission. Hiding a control SHALL NOT replace this check (ROL-08, ROL-12, PRV-16).
+The decision SHALL deny when either check cannot be evaluated, such as a record with no organization or an unknown permission. Hiding a control SHALL NOT replace this check (ROL-08, ROL-12, PRV-16).
 
 #### Scenario: Suspended membership with a role
 - **WHEN** a person whose membership is suspended still holds the administrator role
