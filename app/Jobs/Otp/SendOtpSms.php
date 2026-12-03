@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Jobs\Otp;
 
 use App\Models\OtpChallenge;
+use App\Support\Queue\QueueName;
 use App\Support\Sms\SmsDeliveryFailed;
 use App\Support\Sms\SmsSender;
 use App\Support\Tenancy\Jobs\RunsWithoutOrganization;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\Queue;
+use Illuminate\Queue\Attributes\Timeout;
+use Illuminate\Queue\Attributes\Tries;
 use Throwable;
 
 /**
@@ -19,11 +23,12 @@ use Throwable;
  * The message contains the passcode, so the payload is encrypted on the queue
  * and a failure is reported by challenge ID only.
  */
+#[Queue(QueueName::Notifications)]
+#[Tries(3)]
+#[Timeout(30)]
 final class SendOtpSms implements RunsWithoutOrganization, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
-
-    public int $tries = 3;
 
     public function __construct(
         public readonly int $challengeId,

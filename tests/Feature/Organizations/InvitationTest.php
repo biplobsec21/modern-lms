@@ -450,7 +450,7 @@ describe('resending', function () {
         $invitation->refresh();
         expect($invitation->code)->not->toBe($oldCode)
             ->and($invitation->expires_at->isSameDay(now()->addDays(3)))->toBeTrue();
-        Notification::assertSentTo($invitee, OrganizationInvitation::class, fn (OrganizationInvitation $notification) => $notification->invitation->code === $invitation->code);
+        Notification::assertSentTo($invitee, OrganizationInvitation::class, fn (OrganizationInvitation $notification) => $notification->code === $invitation->code);
 
         test()->actingAs($invitee)->post(route('invitations.accept', $oldCode))->assertSessionHasErrors('invitation');
         test()->actingAs($invitee)->post(route('invitations.accept', $invitation->code))->assertSessionHasNoErrors();

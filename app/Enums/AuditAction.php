@@ -87,6 +87,10 @@ enum AuditAction: string
     case PlatformRoleGranted = 'platform.role_granted';
     case PlatformRoleRevoked = 'platform.role_revoked';
 
+    // Failed background jobs (OPS-07), in the platform history.
+    case PlatformJobRetried = 'platform.job_retried';
+    case PlatformJobForgotten = 'platform.job_forgotten';
+
     public function group(): AuditActionGroup
     {
         return match ($this) {
@@ -105,7 +109,8 @@ enum AuditAction: string
             self::AuditExported, self::AuditRetentionRun => AuditActionGroup::Audit,
             self::SupportRequested, self::SupportApproved, self::SupportDenied, self::SupportCancelled,
             self::SupportEnded, self::SupportPageViewed, self::SupportChangeRefused => AuditActionGroup::Support,
-            self::PlatformRoleGranted, self::PlatformRoleRevoked => AuditActionGroup::Platform,
+            self::PlatformRoleGranted, self::PlatformRoleRevoked,
+            self::PlatformJobRetried, self::PlatformJobForgotten => AuditActionGroup::Platform,
         };
     }
 
@@ -205,6 +210,8 @@ enum AuditAction: string
             self::SupportChangeRefused => 'Change refused under support access',
             self::PlatformRoleGranted => 'Platform role granted',
             self::PlatformRoleRevoked => 'Platform role revoked',
+            self::PlatformJobRetried => 'Failed job retried',
+            self::PlatformJobForgotten => 'Failed job forgotten',
         };
     }
 
