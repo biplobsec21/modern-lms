@@ -9,7 +9,7 @@ Multi-organization learning and training management platform for general educati
 
 ## Requirements
 
-PHP 8.4, Composer 2, Node 22+, MariaDB 11.4 or MySQL 8.4.
+PHP 8.4 (with the `redis` and `pcntl` extensions), Composer 2, Node 22+, MariaDB 11.4 or MySQL 8.4, and Docker for Valkey (Redis) locally.
 
 ## Setup
 
@@ -27,9 +27,19 @@ Copy `.env` to `.env.testing` and set `APP_ENV=testing` and `DB_DATABASE=test_lm
 
 ## Daily commands
 
+Background jobs need Valkey (a Redis server). Start it once; it keeps running across restarts:
+
+```bash
+docker compose up -d valkey
+```
+
+Then run the app, Horizon (the queue workers), the log viewer and Vite together:
+
 ```bash
 composer dev
 ```
+
+Background jobs run on four queues, highest priority first: `assessments`, `notifications`, `default` and `bulk`. Every job names its queue and declares its tries, backoff and timeout as attributes (`#[Queue]`, `#[Tries]`, `#[Backoff]`, `#[Timeout]`); an architecture test fails otherwise. Jobs that carry personal data are encrypted on the queue. See "Queues and scheduled tasks" in `docs/architecture.md`.
 
 ```bash
 php artisan test
@@ -66,6 +76,14 @@ Uploaded files need three things in every deployed environment:
 - **Storage:** `FILES_DISK=files-s3` (S3-compatible, server-side encryption `FILES_S3_ENCRYPTION`, default `AES256`; bucket `FILES_BUCKET` or `AWS_BUCKET`) or `files` on a private local path. Files are never served directly, only through signed links that expire within 5 minutes.
 - **Malware scanning:** `FILE_SCANNER=clamav` with either `CLAMAV_SOCKET` or `CLAMAV_HOST`/`CLAMAV_PORT` (and `CLAMAV_TIMEOUT`). The application refuses to start in production with any other scanner. Locally, `FILE_SCANNER=local` treats only the EICAR test file as infected.
 - **A queue worker and the scheduler:** new files stay "being checked" until a worker runs the check, and `lms:files:prune` (daily) removes unused uploads, rejects checks that never finished after 7 days and deletes refused records after 30 days.
+
+Background jobs and scheduled tasks:
+
+- **Redis:** set `QUEUE_CONNECTION=redis` and the `REDIS_*` values. The application refuses to start outside local development and tests with any other queue driver.
+- **Horizon:** run `php artisan horizon` under the process supervisor (systemd, Supervisor), one per worker server. Its own dashboard is off; platform administrators see queue health and failed jobs at `/platform/queues`.
+- **On every deploy:** run `php artisan horizon:terminate` so the supervisor restarts Horizon on the new code.
+- **The scheduler:** exactly one cron entry, `* * * * * php artisan schedule:run`. Every scheduled task also runs on one server only and never overlaps itself.
+- **Failed jobs** stay in `failed_jobs` for 30 days and write one `queue.job_failed` error log entry without personal data.
 
 ## Audit log
 

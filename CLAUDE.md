@@ -11,6 +11,7 @@ Laravel 13, PHP 8.4, Inertia 3 + React 19 + TypeScript, Tailwind 4, shadcn/ui, P
 - Served by Herd at `http://lms.test`; the site is isolated to PHP 8.4.
 - The default `php` on PATH is 8.2. Use `herd php` / `herd composer` or `~/Library/Application Support/Herd/bin/php84` for every PHP command.
 - Database is MariaDB 11.4 in Docker (`backend-mariadb-1`, 127.0.0.1:3306). Development database `dev_lms`, test database `test_lms` (`.env.testing` and `phpunit.xml`). The spec names MySQL 8.4 LTS; keep SQL portable between the two.
+- Queues run on Valkey (Redis) in Docker (`lms-valkey-1`, 127.0.0.1:6379, from `compose.yaml`): `docker compose up -d valkey`. `composer dev` runs Horizon. Tests use the `sync`/`database` drivers and need no Valkey.
 - Database shell: `docker exec -i backend-mariadb-1 mariadb -uroot -p<password> dev_lms`.
 
 ## Demo accounts

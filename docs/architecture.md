@@ -260,6 +260,44 @@ final class RecalculateProgress implements OrganizationScopedJob, ShouldQueue
 `RunsWithOrganization` adds the `RestoreOrganizationContext` job middleware, which
 selects the captured organization on the worker and clears it afterwards. A job that
 touches no organization data (such as `SendOtpSms`) implements `RunsWithoutOrganization`.
+Which queue a job runs on, and its tries, backoff and timeout, are covered in "Queues and
+scheduled tasks" below.
+
+### Queues and scheduled tasks
+
+Background work runs on Redis (Valkey locally, through `compose.yaml`) under Horizon. The
+application refuses to start outside `local` and `testing` with any other queue driver.
+Tests use the `sync` driver (and the `database` driver where a test needs the stored
+payload). Horizon's own dashboard is off; platform administrators see queue health and
+failed jobs at `/platform/queues`.
+
+- **Queues** (`App\Support\Queue\QueueName`), in priority order, one Horizon supervisor each:
+  `assessments` (timed attempts and grading the learner is waiting for), `notifications`
+  (passcodes, invitations, messages to people), `default` (everything else, such as file
+  checks) and `bulk` (imports, exports, reports; low priority, long timeout).
+- **Every queued class declares** `#[Queue(QueueName::…)]`, `#[Tries]`, `#[Timeout]` and
+  `#[Backoff]` (or a `backoff()` method), as attributes. `tests/Arch/QueueTest.php` checks
+  every class under `app/` that implements `ShouldQueue`. Each timeout stays below the Redis
+  `retry_after`.
+- **After commit:** every connection dispatches after the surrounding transaction commits,
+  so a job never runs against rows that were rolled back.
+- **Personal data is encrypted:** a job or notification carrying a passcode, a mobile
+  number, a name or free text implements `ShouldBeEncrypted`. Every queued notification
+  does (the arch test checks). Notifications carry plain values, never organization-owned
+  models, because the worker restores them with no organization selected.
+- **Organization in the envelope:** `OrganizationScopedJob` jobs get `organization_id` in
+  the payload envelope (outside the encrypted command), for the failure log and the queues
+  page.
+- **Failures:** a job that fails for good stays in `failed_jobs` and writes one
+  `queue.job_failed` error log entry with the job, queue, connection, uuid, organization id,
+  attempts and exception class, never the payload or the message. Failed jobs and batches
+  are pruned after 30 days. Administrators retry or forget them on the queues page, which
+  records `platform.job_retried` or `platform.job_forgotten` in the platform history.
+- **Jobs stay idempotent:** a retried job may run twice.
+- **Scheduled tasks** live in `routes/console.php`. Every entry needs `->onOneServer()` and
+  `->withoutOverlapping()` (closures also need `->name()`);
+  `tests/Feature/Console/ScheduleTest.php` fails otherwise. `horizon:snapshot` runs every
+  five minutes so the queues page can estimate waits.
 
 ### Keys, files and validation
 
@@ -557,4 +595,7 @@ It then sets the current organization without remembering it for the person, and
 10. **Audit entry** — the Action calls `AuditLog::record()` (or `recordPlatform()`) inside
    its transaction; add the action to `AuditAction` with a label in both language files.
    See "Audit trail" above.
-11. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.
+11. **Queued work** — does the job or notification carry a passcode, a mobile number, a
+   name or free text? Then it implements `ShouldBeEncrypted`. Give it its queue, tries,
+   backoff and timeout as attributes (see "Queues and scheduled tasks").
+12. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.

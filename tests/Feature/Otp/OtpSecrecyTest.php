@@ -134,7 +134,7 @@ it('keeps the code out of the queued payload and the failed-job record', functio
 
     // Run every attempt until the job is recorded as failed.
     foreach (range(1, 3) as $ignored) {
-        Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+        Artisan::call('queue:work', ['--queue' => 'notifications', '--once' => true, '--sleep' => 0]);
         $this->travel(60)->seconds();
     }
 
@@ -168,7 +168,7 @@ it('does not deliver a passcode that can no longer be used', function () {
 
     $this->travel(301)->seconds();
 
-    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+    Artisan::call('queue:work', ['--queue' => 'notifications', '--once' => true, '--sleep' => 0]);
 
     expect($sms->sent)->toBeEmpty()
         ->and(DB::table('jobs')->count())->toBe(0)

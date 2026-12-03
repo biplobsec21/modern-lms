@@ -76,7 +76,7 @@ it('boots in production without demo settings', function () {
 
 it('fails to start a real production process with a demo setting and starts without one', function () {
     $run = fn (array $environment) => Process::path(base_path())
-        ->env(['APP_ENV' => 'production', 'FILE_SCANNER' => 'clamav', 'DEMO_MODE' => '', 'DEMO_USER_PASSWORD' => '', 'DEMO_OTP' => '', ...$environment])
+        ->env(['APP_ENV' => 'production', 'FILE_SCANNER' => 'clamav', 'QUEUE_CONNECTION' => 'redis', 'DEMO_MODE' => '', 'DEMO_USER_PASSWORD' => '', 'DEMO_OTP' => '', ...$environment])
         ->run([PHP_BINARY, 'artisan', 'env']);
 
     $unsafe = $run(['DEMO_OTP' => '123456']);

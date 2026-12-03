@@ -6,18 +6,29 @@ namespace App\Notifications\Support;
 
 use App\Models\User;
 use App\Notifications\Channels\SmsChannel;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Queue;
+use Illuminate\Queue\Attributes\Timeout;
+use Illuminate\Queue\Attributes\Tries;
 
 /**
  * Tells an owner that platform staff asked to look at their organization
  * (PRV-16). It carries plain values, not the grant, and its link only opens
  * the Support access page, which needs sign-in and the owner role: the
- * message grants nothing by itself.
+ * message grants nothing by itself. It names the requester and the reason,
+ * so the payload is encrypted on the queue (OPS-06).
  */
-class SupportAccessRequested extends Notification implements ShouldQueue
+#[Queue(QueueName::Notifications)]
+#[Tries(3)]
+#[Backoff([10, 60, 300])]
+#[Timeout(30)]
+class SupportAccessRequested extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

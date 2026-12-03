@@ -6,6 +6,7 @@ import {
     Headset,
     KeyRound,
     LayoutGrid,
+    ListOrdered,
     Palette,
     ScrollText,
     Settings,
@@ -24,6 +25,7 @@ import { index as rolesIndex } from '@/routes/organization/roles';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { index as supportAccessIndex } from '@/routes/organization/support-access';
 import { index as platformOrganizationsIndex } from '@/routes/platform/organizations';
+import { index as platformQueuesIndex } from '@/routes/platform/queues';
 import { index as platformSupportIndex } from '@/routes/platform/support';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
@@ -49,6 +51,8 @@ export function useAppNavSections(): NavSection[] {
     const canViewSupportAccess = useCanViewSupportAccess();
     // The platform console (outside every organization) for platform staff.
     const isPlatformStaff = Boolean(auth.user?.platformRole);
+    // Queues are for platform administrators only, not platform support.
+    const isPlatformAdministrator = auth.user?.platformRole === 'administrator';
 
     return [
         {
@@ -85,6 +89,15 @@ export function useAppNavSections(): NavSection[] {
                               href: platformSupportIndex(),
                               icon: Headset,
                           },
+                          ...(isPlatformAdministrator
+                              ? [
+                                    {
+                                        title: t('Queues'),
+                                        href: platformQueuesIndex(),
+                                        icon: ListOrdered,
+                                    },
+                                ]
+                              : []),
                       ],
                   },
               ]

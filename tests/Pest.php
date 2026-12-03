@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Tests\TestCase;
@@ -267,4 +268,37 @@ function profileData(Organization $organization, array $overrides = []): Organiz
 function renameOrganization(User $actor, Organization $organization, string $name): Organization
 {
     return app(UpdateOrganizationProfile::class)->handle($actor, $organization, profileData($organization, ['name' => $name]));
+}
+
+/**
+ * Store a failed job the way the queue worker does (OPS-07) and return its
+ * uuid. The envelope is merged over a plain one for a job on `default`.
+ *
+ * @param  array<string, mixed>  $envelope
+ */
+function insertFailedJob(
+    array $envelope = [],
+    string $exception = "RuntimeException: Something went wrong in /app/Jobs/Example.php:10\nStack trace:\n#0 {main}",
+    ?DateTimeInterface $failedAt = null,
+    string $queue = 'default',
+    string $connection = 'database',
+): string {
+    $uuid = (string) Str::uuid();
+
+    DB::table('failed_jobs')->insert([
+        'uuid' => $uuid,
+        'connection' => $connection,
+        'queue' => $queue,
+        'payload' => json_encode(array_merge([
+            'uuid' => $uuid,
+            'displayName' => 'App\\Jobs\\Files\\CheckStoredFile',
+            'job' => 'Illuminate\\Queue\\CallQueuedHandler@call',
+            'maxTries' => 8,
+            'data' => ['commandName' => 'App\\Jobs\\Files\\CheckStoredFile', 'command' => 'O:8:"stdClass":0:{}'],
+        ], $envelope)),
+        'exception' => $exception,
+        'failed_at' => $failedAt ?? now(),
+    ]);
+
+    return $uuid;
 }

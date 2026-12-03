@@ -9,11 +9,14 @@
 | confirmed two-factor authentication (ACC-02); everyone else gets "not
 | found". Organization actions are for platform administrators only, and
 | creating or changing an organization needs a recently confirmed password.
+| The queues page is for platform administrators only.
 |
 */
 
 use App\Http\Controllers\Platform\OrganizationController;
+use App\Http\Controllers\Platform\QueueController;
 use App\Http\Controllers\Platform\SupportGrantController;
+use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\EnsurePlatformTwoFactor;
 use App\Http\Middleware\RequireRecentPassword;
@@ -46,4 +49,18 @@ Route::prefix('platform')
             ->name('support.store');
         Route::delete('support/{grant}', [SupportGrantController::class, 'destroy'])
             ->name('support.destroy');
+
+        // Queue health and failed jobs (OPS-06, OPS-07): administrators only;
+        // platform support gets "not found".
+        Route::middleware(EnsurePlatformAdministrator::class)->group(function () {
+            Route::get('queues', [QueueController::class, 'index'])->name('queues.index');
+            Route::post('queues/failed/{uuid}/retry', [QueueController::class, 'retry'])
+                ->whereUuid('uuid')
+                ->middleware('throttle:30,1')
+                ->name('queues.failed.retry');
+            Route::delete('queues/failed/{uuid}', [QueueController::class, 'destroy'])
+                ->whereUuid('uuid')
+                ->middleware('throttle:30,1')
+                ->name('queues.failed.destroy');
+        });
     });
