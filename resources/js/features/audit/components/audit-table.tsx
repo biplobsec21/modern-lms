@@ -54,7 +54,14 @@ export function AuditTable({
             key: 'action',
             header: t('Action'),
             cell: (row) => (
-                <span className="font-medium">{row.actionLabel}</span>
+                <span className="inline-flex items-center gap-2">
+                    <span className="font-medium">{row.actionLabel}</span>
+                    {row.supportGrant ? (
+                        <StatusBadge tone="warning">
+                            {t('Support grant')}
+                        </StatusBadge>
+                    ) : null}
+                </span>
             ),
         },
         {

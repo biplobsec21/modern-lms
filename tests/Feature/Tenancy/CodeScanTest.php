@@ -30,6 +30,10 @@ const TENANT_RAW_QUERY_FILES_ALLOWED = [
     // Role assignments live in the permission package's pivot table, which has
     // no model; every query names the organization explicitly (ROL-04, ROL-08).
     'app/Support/Access/MemberRoles.php',
+    // The platform console's organization list counts active owners and
+    // members per organization row; each count is tied to its own row and
+    // returns no data from inside the organization (ROL-12).
+    'app/Support/Platform/OrganizationDirectory.php',
 ];
 
 /**

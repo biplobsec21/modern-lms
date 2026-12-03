@@ -28,6 +28,8 @@ use LogicException;
  * @property string $name
  * @property string $slug
  * @property OrganizationStatus $status
+ * @property Carbon|null $status_changed_at
+ * @property int|null $status_changed_by
  * @property string $timezone
  * @property string $locale
  * @property string|null $contact_email
@@ -161,6 +163,7 @@ class Organization extends Model
     {
         return [
             'status' => OrganizationStatus::class,
+            'status_changed_at' => 'datetime',
         ];
     }
 

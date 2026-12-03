@@ -91,7 +91,7 @@ it('offers no web route to create, delete, leave or switch organizations', funct
         ->and($organization->fresh())->not->toBeNull();
 });
 
-it('denies create and delete in the policy for everyone, owners included', function () {
+it('denies create and delete in the policy to organization members, owners included', function () {
     $owner = User::factory()->inOrganization()->create();
 
     expect($owner->can('create', Organization::class))->toBeFalse()

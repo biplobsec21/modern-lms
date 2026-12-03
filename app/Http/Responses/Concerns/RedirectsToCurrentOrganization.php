@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\URL;
 /**
  * Where a person lands after signing in: the organization used last when the
  * membership is still active, otherwise the first active one by name,
- * otherwise the no-organization page.
+ * otherwise the platform console for platform staff (ROL-12), otherwise the
+ * no-organization page.
  */
 trait RedirectsToCurrentOrganization
 {
@@ -22,7 +23,9 @@ trait RedirectsToCurrentOrganization
         $organization = app(UserOrganizations::class)->landingFor($user);
 
         if ($organization === null) {
-            return route('no-organization', absolute: false);
+            return $user->isPlatformStaff()
+                ? route('platform.home', absolute: false)
+                : route('no-organization', absolute: false);
         }
 
         URL::defaults(['organization' => $organization->slug]);

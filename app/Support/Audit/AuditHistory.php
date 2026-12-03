@@ -7,6 +7,7 @@ namespace App\Support\Audit;
 use App\Enums\AuditAction;
 use App\Models\AuditEntry;
 use App\Models\Organization;
+use App\Models\SupportGrant;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\OrganizationMismatch;
 use Illuminate\Database\Eloquent\Builder;
@@ -72,10 +73,35 @@ final class AuditHistory
     }
 
     /**
+     * The support grants the entries were written under (AUD-08), keyed by
+     * id, read in one query.
+     *
+     * @param  array<int, AuditEntry>  $entries
+     * @return array<int, SupportGrant>
+     */
+    public function supportGrantsOf(Organization $organization, array $entries): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(fn (AuditEntry $entry) => $entry->support_grant_id, $entries))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return $this->current->runAs($organization, fn (): array => SupportGrant::query()
+            ->whereIn('id', $ids)
+            ->get(['id', 'public_id', 'reason'])
+            ->keyBy('id')
+            ->all());
+    }
+
+    /**
+     * @param  array<int, SupportGrant>  $grants  from supportGrantsOf()
      * @return array<string, mixed>
      */
-    public function present(AuditEntry $entry, string $timezone): array
+    public function present(AuditEntry $entry, string $timezone, array $grants = []): array
     {
+        $grant = $entry->support_grant_id === null ? null : ($grants[$entry->support_grant_id] ?? null);
+
         $action = AuditAction::tryFrom($entry->action);
 
         return [
@@ -100,6 +126,11 @@ final class AuditHistory
             'requestId' => $entry->request_id,
             'ipAddress' => $entry->ip_address,
             'userAgent' => $entry->user_agent,
+            // Written while platform staff looked in under a support grant (AUD-08).
+            'supportGrant' => $grant === null ? null : [
+                'id' => $grant->public_id,
+                'reason' => $grant->reason,
+            ],
         ];
     }
 }

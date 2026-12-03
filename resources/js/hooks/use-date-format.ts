@@ -15,6 +15,11 @@ export type DateFormat = {
      * It has no time or zone, so it is never shifted to another day.
      */
     day: (value: string) => string;
+    /**
+     * Date and time in another organization's zone, for pages outside an
+     * organization that list several (the platform console).
+     */
+    dateTimeIn: (value: DateInput, timeZone: string) => string;
     /** The IANA time zone timestamps are shown in. */
     timeZone: string;
 };
@@ -92,6 +97,11 @@ export function useDateFormat(): DateFormat {
 
                 return date ? dayFormat.format(date) : value;
             },
+            dateTimeIn: (value, timeZone) =>
+                formatter(locale, timeZone || undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                }).format(new Date(value)),
             timeZone: dateTimeFormat.resolvedOptions().timeZone,
         };
     }, [locale, organizationZone]);

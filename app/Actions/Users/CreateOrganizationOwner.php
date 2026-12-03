@@ -8,6 +8,7 @@ use App\Actions\Organizations\CreateOrganization;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Organizations\InvalidOrganizationName;
 use App\Domain\Organizations\OrganizationNaming;
+use App\Domain\Users\EmailAddressTaken;
 use App\Domain\Users\MobileNumberTaken;
 use App\Enums\AuditAction;
 use App\Enums\SystemRole;
@@ -32,23 +33,27 @@ class CreateOrganizationOwner
     /**
      * Create an organization together with its first administrator (the owner).
      *
-     * Operator-only: there is no acting user. The owner must choose their own
-     * password at first sign-in.
+     * Called by the lms:create-admin command (no acting user: the system) and
+     * by a platform administrator in the console (the signed-in person is the
+     * actor) (ORG-01). The owner must choose their own password at first
+     * sign-in.
      *
      * @throws InvalidOrganizationName
      * @throws MobileNumberTaken
+     * @throws EmailAddressTaken
      */
     public function handle(
         string $name,
         MobileNumber $mobile,
         string $organizationName,
         #[SensitiveParameter] string $temporaryPassword,
+        ?string $email = null,
     ): User {
         $organizationName = $this->naming->normalize($organizationName);
 
         $this->naming->assertAcceptable($organizationName);
 
-        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($name, $mobile, $organizationName, $temporaryPassword): User {
+        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($name, $mobile, $organizationName, $temporaryPassword, $email): User {
             if (User::query()->where('mobile', $mobile->e164())->exists()) {
                 throw MobileNumberTaken::byAnotherAccount();
             }
@@ -56,6 +61,7 @@ class CreateOrganizationOwner
             $user = new User([
                 'name' => $name,
                 'mobile' => $mobile->e164(),
+                'email' => $email,
                 'password' => $temporaryPassword,
             ]);
 
@@ -69,6 +75,7 @@ class CreateOrganizationOwner
             $this->audit->record($organization, AuditAction::UserCreated, AuditSubject::for($user), AuditChanges::between([], [
                 'name' => $user->name,
                 'mobile' => $user->mobile,
+                'email' => $user->email,
                 'role' => SystemRole::Owner,
             ]));
 

@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { Heading } from '@/components/common/heading';
+import { useCanViewSupportAccess } from '@/hooks/use-can-view-support-access';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { usePermission } from '@/hooks/use-permission';
 import { useTranslation } from '@/hooks/use-translation';
@@ -8,6 +9,7 @@ import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as periodsIndex } from '@/routes/organization/periods';
 import { edit as editOrganization } from '@/routes/organization/settings';
+import { index as supportAccessIndex } from '@/routes/organization/support-access';
 import { verify as verifyMobile } from '@/routes/mobile/change';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
@@ -15,18 +17,20 @@ import type { NavItem } from '@/types';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { t } = useTranslation();
-    const { currentOrganization } = usePage().props;
+    const { currentOrganization, supportVisit } = usePage().props;
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     // Hides the link only; the server authorizes the page again.
     const canManagePeriods = usePermission('period:manage');
+    const canViewSupportAccess = useCanViewSupportAccess();
 
     // `alsoFor`: sub-pages that belong to an item (verifying a new mobile
     // number is part of the profile settings). The organization and periods
-    // entries need an organization to point at.
+    // entries need an organization to point at; a support visit sees no
+    // organization settings.
     const sidebarNavItems: (NavItem & { alsoFor?: NavItem['href'][] })[] = [
         { title: t('Profile'), href: edit(), alsoFor: [verifyMobile()] },
         { title: t('Security'), href: editSecurity() },
-        ...(currentOrganization
+        ...(currentOrganization && !supportVisit
             ? [
                   {
                       title: t('Organization'),
@@ -39,6 +43,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('Periods'),
                       href: periodsIndex(currentOrganization.slug),
+                  },
+              ]
+            : []),
+        ...(currentOrganization && canViewSupportAccess
+            ? [
+                  {
+                      title: t('Support access'),
+                      href: supportAccessIndex(currentOrganization.slug),
                   },
               ]
             : []),

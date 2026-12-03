@@ -133,6 +133,27 @@ export function AuditEntryDetails({
                                 </section>
                             ) : null}
 
+                            {entry.supportGrant ? (
+                                <section className="grid gap-2">
+                                    <h3 className="text-sm font-medium">
+                                        {t('Under support grant')}
+                                    </h3>
+                                    <dl className="grid gap-2">
+                                        <DetailItem label={t('Grant ID')}>
+                                            <span
+                                                dir="ltr"
+                                                className="font-mono text-xs"
+                                            >
+                                                {entry.supportGrant.id}
+                                            </span>
+                                        </DetailItem>
+                                        <DetailItem label={t('Grant reason')}>
+                                            {entry.supportGrant.reason}
+                                        </DetailItem>
+                                    </dl>
+                                </section>
+                            ) : null}
+
                             {entry.reason ? (
                                 <section className="grid gap-1">
                                     <h3 className="text-sm font-medium">

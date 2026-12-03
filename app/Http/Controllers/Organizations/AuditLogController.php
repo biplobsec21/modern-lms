@@ -40,10 +40,12 @@ class AuditLogController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        $grants = $this->history->supportGrantsOf($organization, $page->items());
+
         return Inertia::render('organizations/audit', [
             'entries' => [
                 'data' => array_map(
-                    fn (AuditEntry $entry): array => $this->history->present($entry, $organization->timezone),
+                    fn (AuditEntry $entry): array => $this->history->present($entry, $organization->timezone, $grants),
                     $page->items(),
                 ),
                 'meta' => [

@@ -17,6 +17,9 @@ enum AuditAction: string
     case OrganizationCreated = 'organization.created';
     case OrganizationRenamed = 'organization.renamed';
     case OrganizationUpdated = 'organization.updated';
+    case OrganizationSuspended = 'organization.suspended';
+    case OrganizationReactivated = 'organization.reactivated';
+    case OrganizationArchived = 'organization.archived';
 
     case PeriodCreated = 'period.created';
     case PeriodUpdated = 'period.updated';
@@ -71,10 +74,24 @@ enum AuditAction: string
 
     case AuditRetentionRun = 'audit.retention_run';
 
+    // Support grants and their use (PRV-16, AUD-06), in the organization's history.
+    case SupportRequested = 'support.requested';
+    case SupportApproved = 'support.approved';
+    case SupportDenied = 'support.denied';
+    case SupportCancelled = 'support.cancelled';
+    case SupportEnded = 'support.ended';
+    case SupportPageViewed = 'support.page_viewed';
+    case SupportChangeRefused = 'support.change_refused';
+
+    // Platform staff (ROL-12), in the platform history.
+    case PlatformRoleGranted = 'platform.role_granted';
+    case PlatformRoleRevoked = 'platform.role_revoked';
+
     public function group(): AuditActionGroup
     {
         return match ($this) {
-            self::OrganizationCreated, self::OrganizationRenamed, self::OrganizationUpdated => AuditActionGroup::Organization,
+            self::OrganizationCreated, self::OrganizationRenamed, self::OrganizationUpdated,
+            self::OrganizationSuspended, self::OrganizationReactivated, self::OrganizationArchived => AuditActionGroup::Organization,
             self::PeriodCreated, self::PeriodUpdated, self::PeriodDeleted => AuditActionGroup::Periods,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
@@ -86,6 +103,9 @@ enum AuditAction: string
             self::TwoFactorEnabled, self::TwoFactorConfirmed, self::TwoFactorDisabled, self::RecoveryCodesRegenerated,
             self::PasskeyAdded, self::PasskeyRemoved => AuditActionGroup::Security,
             self::AuditExported, self::AuditRetentionRun => AuditActionGroup::Audit,
+            self::SupportRequested, self::SupportApproved, self::SupportDenied, self::SupportCancelled,
+            self::SupportEnded, self::SupportPageViewed, self::SupportChangeRefused => AuditActionGroup::Support,
+            self::PlatformRoleGranted, self::PlatformRoleRevoked => AuditActionGroup::Platform,
         };
     }
 
@@ -95,7 +115,7 @@ enum AuditAction: string
      */
     public function isPlatform(): bool
     {
-        return in_array($this->group(), [AuditActionGroup::Authentication, AuditActionGroup::Account, AuditActionGroup::Security], true)
+        return in_array($this->group(), [AuditActionGroup::Authentication, AuditActionGroup::Account, AuditActionGroup::Security, AuditActionGroup::Platform], true)
             || $this === self::AuditRetentionRun;
     }
 
@@ -116,6 +136,11 @@ enum AuditAction: string
             self::UserPasswordReset,
             self::AuditExported,
             self::FileInfected,
+            self::OrganizationSuspended,
+            self::OrganizationReactivated,
+            self::OrganizationArchived,
+            self::SupportApproved,
+            self::SupportChangeRefused,
         ], true);
     }
 
@@ -168,6 +193,18 @@ enum AuditAction: string
             self::PasskeyAdded => 'Passkey added',
             self::PasskeyRemoved => 'Passkey removed',
             self::AuditRetentionRun => 'Old audit entries removed',
+            self::OrganizationSuspended => 'Organization suspended',
+            self::OrganizationReactivated => 'Organization reactivated',
+            self::OrganizationArchived => 'Organization archived',
+            self::SupportRequested => 'Support access requested',
+            self::SupportApproved => 'Support access approved',
+            self::SupportDenied => 'Support access denied',
+            self::SupportCancelled => 'Support access request cancelled',
+            self::SupportEnded => 'Support access ended',
+            self::SupportPageViewed => 'Page viewed under support access',
+            self::SupportChangeRefused => 'Change refused under support access',
+            self::PlatformRoleGranted => 'Platform role granted',
+            self::PlatformRoleRevoked => 'Platform role revoked',
         };
     }
 

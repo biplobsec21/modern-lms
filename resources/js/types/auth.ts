@@ -1,3 +1,6 @@
+/** A platform staff role (`App\Enums\PlatformRole`). */
+export type PlatformRole = 'administrator' | 'support';
+
 /**
  * The signed-in user exactly as `HandleInertiaRequests::authUser()` shares
  * it. The mobile number is the sign-in identifier; email is optional.
@@ -12,6 +15,8 @@ export type User = {
     mobile_verified_at: string | null;
     must_change_password: boolean;
     two_factor_enabled: boolean;
+    /** Platform staff role (console and support access), or null for everyone else. */
+    platformRole: PlatformRole | null;
     created_at: string | null;
     updated_at: string | null;
 };

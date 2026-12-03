@@ -23,6 +23,7 @@ use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationLogoController;
 use App\Http\Controllers\Organizations\OrganizationMemberController;
 use App\Http\Controllers\Organizations\RoleController;
+use App\Http\Controllers\Organizations\SupportAccessController;
 use App\Http\Controllers\Periods\AcademicPeriodController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Users\UserMobileController;
@@ -84,6 +85,13 @@ Route::prefix('{organization}')
         Route::post('settings/audit/export', [AuditLogController::class, 'export'])
             ->middleware('throttle:10,1')
             ->name('organization.audit.export');
+
+        // Support access (PRV-16): owners approve, deny or end platform staff's
+        // time-boxed, read-only access; the organization sees every grant.
+        Route::get('settings/support-access', [SupportAccessController::class, 'index'])->name('organization.support-access.index');
+        Route::post('settings/support-access/{supportGrant}/approve', [SupportAccessController::class, 'approve'])->name('organization.support-access.approve');
+        Route::post('settings/support-access/{supportGrant}/deny', [SupportAccessController::class, 'deny'])->name('organization.support-access.deny');
+        Route::post('settings/support-access/{supportGrant}/end', [SupportAccessController::class, 'end'])->name('organization.support-access.end');
 
         // User administration. Accounts are identified by mobile number and
         // email is optional, so these pages carry no email-verification

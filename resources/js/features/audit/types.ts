@@ -32,6 +32,15 @@ export type AuditEntry = {
     requestId: string | null;
     ipAddress: string | null;
     userAgent: string | null;
+    /**
+     * The support grant platform staff acted under (PRV-16), or null for
+     * an ordinary entry.
+     */
+    supportGrant: {
+        /** Public identifier of the grant. */
+        id: string;
+        reason: string;
+    } | null;
 };
 
 export type PaginatedAuditEntries = {

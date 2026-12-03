@@ -2,8 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\AuditAction;
 use App\Models\Organization;
+use App\Models\SupportGrant;
 use App\Models\User;
+use App\Support\Access\SupportVisit;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
+use App\Support\Platform\SupportGrants;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,7 +29,15 @@ class ResolveOrganization
 {
     public const SESSION_KEY = 'current_organization_id';
 
-    public function __construct(private readonly CurrentOrganization $current) {}
+    /** Request methods a support visit may use: reading only. */
+    private const READ_METHODS = ['GET', 'HEAD'];
+
+    public function __construct(
+        private readonly CurrentOrganization $current,
+        private readonly SupportGrants $grants,
+        private readonly SupportVisit $supportVisit,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -37,14 +51,12 @@ class ResolveOrganization
 
         $membership = $user->activeMembershipIn($organization);
 
-        // Non-members and suspended members cannot tell this organization
-        // apart from one that does not exist.
-        abort_if($membership === null, 404);
+        if ($membership === null) {
+            return $this->supportVisit($request, $next, $user, $organization);
+        }
 
         if (! $organization->isActive()) {
-            return Inertia::render('organizations/unavailable', [
-                'organizationName' => $organization->name,
-            ])->toResponse($request)->setStatusCode(403);
+            return $this->unavailable($request, $organization);
         }
 
         $this->current->set($organization);
@@ -72,6 +84,72 @@ class ResolveOrganization
         } finally {
             $this->current->clear();
         }
+    }
+
+    /**
+     * Admit platform staff through an active support grant, read-only.
+     *
+     * The person's organization choice is not touched: the session key and
+     * the remembered organization stay as they were, so a support view is
+     * never where they land after signing in.
+     *
+     * @param  Closure(Request): (Response)  $next
+     */
+    private function supportVisit(Request $request, Closure $next, User $user, Organization $organization): Response
+    {
+        $grant = $user->isPlatformStaff() ? $this->grants->activeFor($user, $organization) : null;
+
+        // Non-members, suspended members and staff without an active grant of
+        // their own cannot tell this organization apart from one that does
+        // not exist.
+        abort_if($grant === null, 404);
+
+        if (! $organization->isActive()) {
+            return $this->unavailable($request, $organization);
+        }
+
+        if (! $user->hasConfirmedTwoFactor()) {
+            return EnsurePlatformTwoFactor::redirect();
+        }
+
+        $this->current->set($organization);
+        $this->supportVisit->start($grant);
+        $request->route()?->setParameter('organization', $organization);
+        URL::defaults(['organization' => $organization->slug]);
+
+        try {
+            if (! in_array($request->method(), self::READ_METHODS, true)) {
+                $this->record($request, $organization, $grant, AuditAction::SupportChangeRefused);
+
+                abort(403, __('This is a read-only support view. Changes are not allowed.'));
+            }
+
+            // Recorded before the page runs, so a page that fails is still
+            // logged as opened.
+            $this->record($request, $organization, $grant, AuditAction::SupportPageViewed);
+
+            return $next($request);
+        } finally {
+            $this->supportVisit->end();
+            $this->current->clear();
+        }
+    }
+
+    private function record(Request $request, Organization $organization, SupportGrant $grant, AuditAction $action): void
+    {
+        $this->audit->record($organization, $action, AuditSubject::for($grant), metadata: [
+            'method' => $request->method(),
+            'route' => $request->route()?->getName(),
+            // The path only: a query string may hold search terms.
+            'path' => '/'.ltrim($request->path(), '/'),
+        ]);
+    }
+
+    private function unavailable(Request $request, Organization $organization): Response
+    {
+        return Inertia::render('organizations/unavailable', [
+            'organizationName' => $organization->name,
+        ])->toResponse($request)->setStatusCode(403);
     }
 
     private function organization(Request $request): ?Organization

@@ -29,7 +29,10 @@ final class Access
     /** @var array<string, list<Permission>> keyed by "user:organization" */
     private array $permissions = [];
 
-    public function __construct(private readonly CurrentOrganization $current) {}
+    public function __construct(
+        private readonly CurrentOrganization $current,
+        private readonly SupportVisit $supportVisit,
+    ) {}
 
     public function allows(User $user, Permission $permission, Organization $organization): bool
     {
@@ -100,7 +103,14 @@ final class Access
     private function load(User $user, Organization $organization): array
     {
         if ($user->activeMembershipIn($organization) === null) {
-            return [];
+            // Platform staff looking in under an active support grant get the
+            // fixed read-only set; membership, when there is one, always wins
+            // (ROL-12, PRV-16).
+            $grant = $this->supportVisit->grantFor($organization);
+
+            return $grant !== null && $grant->requested_by === $user->id
+                ? Permission::supportViewSet()
+                : [];
         }
 
         return $this->current->runAs($organization, function () use ($user): array {

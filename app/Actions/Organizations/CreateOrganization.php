@@ -17,9 +17,9 @@ use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Provision a new organization with its owner. Operator-only (ORG-01): the
- * `lms:create-admin` command now, the platform console later. There is no
- * web route that reaches this action.
+ * Provision a new organization with its owner. Only operators and platform
+ * administrators (ORG-01): through the `lms:create-admin` command or the
+ * platform console, by way of CreateOrganizationOwner.
  */
 class CreateOrganization
 {

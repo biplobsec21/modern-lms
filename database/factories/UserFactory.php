@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\PlatformRole;
 use App\Enums\SystemRole;
 use App\Models\Organization;
 use App\Models\User;
@@ -111,5 +112,21 @@ class UserFactory extends Factory
             'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
             'two_factor_confirmed_at' => now(),
         ]);
+    }
+
+    /**
+     * A platform staff member (ROL-12) with confirmed two-factor
+     * authentication, as the console requires (ACC-02).
+     */
+    public function platformStaff(PlatformRole $role = PlatformRole::Support): static
+    {
+        return $this->withTwoFactor()->afterMaking(function (User $user) use ($role): void {
+            $user->forceFill(['platform_role' => $role]);
+        });
+    }
+
+    public function platformAdministrator(): static
+    {
+        return $this->platformStaff(PlatformRole::Administrator);
     }
 }

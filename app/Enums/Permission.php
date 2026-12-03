@@ -96,6 +96,41 @@ enum Permission: string
     }
 
     /**
+     * Whether platform staff holding an active support grant have this
+     * permission (PRV-16): viewing only, never a change, an export or any
+     * learner content. Every new permission must be classified here.
+     */
+    public function isSupportViewable(): bool
+    {
+        return match ($this) {
+            self::ViewUsers,
+            self::ViewPermissionMatrix,
+            self::ViewAudit => true,
+            self::UpdateOrganization,
+            self::ManageAcademicPeriods,
+            self::ManageMembers,
+            self::CreateInvitation,
+            self::CancelInvitation,
+            self::CreateUser,
+            self::ResetUserPassword,
+            self::UpdateUserMobile,
+            self::ManageRoleAssignments,
+            self::ManageRoles,
+            self::ExportAudit => false,
+        };
+    }
+
+    /**
+     * The fixed read-only set of a support visit.
+     *
+     * @return list<self>
+     */
+    public static function supportViewSet(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $permission) => $permission->isSupportViewable()));
+    }
+
+    /**
      * The English label, also the translation key.
      */
     public function label(): string
