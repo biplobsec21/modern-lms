@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+/**
+ * Groups of audited actions, used to filter the audit history (AUD-04).
+ */
+enum AuditActionGroup: string
+{
+    case Organization = 'organization';
+    case Membership = 'membership';
+    case Invitation = 'invitation';
+    case UserAdministration = 'user_administration';
+    case Authentication = 'authentication';
+    case Account = 'account';
+    case Security = 'security';
+    case Audit = 'audit';
+
+    /**
+     * The English label, also the translation key.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Organization => 'Organization',
+            self::Membership => 'Membership',
+            self::Invitation => 'Invitations',
+            self::UserAdministration => 'User administration',
+            self::Authentication => 'Sign-in',
+            self::Account => 'Account',
+            self::Security => 'Security',
+            self::Audit => 'Audit log',
+        };
+    }
+
+    /**
+     * @return list<AuditAction>
+     */
+    public function actions(): array
+    {
+        return array_values(array_filter(AuditAction::cases(), fn (AuditAction $action) => $action->group() === $this));
+    }
+
+    /**
+     * Groups that appear in an organization's history.
+     *
+     * @return list<self>
+     */
+    public static function forOrganizations(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            fn (self $group) => array_filter($group->actions(), fn (AuditAction $action) => ! $action->isPlatform()) !== [],
+        ));
+    }
+}

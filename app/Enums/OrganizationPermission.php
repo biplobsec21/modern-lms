@@ -17,4 +17,7 @@ enum OrganizationPermission: string
     case UpdateUserRole = 'user:update-role';
     case ResetUserPassword = 'user:reset-password';
     case UpdateUserMobile = 'user:update-mobile';
+
+    case ViewAudit = 'audit:view';
+    case ExportAudit = 'audit:export';
 }

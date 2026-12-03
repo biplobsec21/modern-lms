@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasPublicId;
 use App\Enums\OrganizationRole;
 use App\Support\Tenancy\BelongsToOrganization;
 use Database\Factories\InvitationFactory;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property string $code
  * @property int $organization_id
  * @property string $email
@@ -30,7 +32,7 @@ use Illuminate\Support\Str;
 class Invitation extends Model
 {
     /** @use HasFactory<InvitationFactory> */
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, HasPublicId;
 
     /**
      * Bootstrap the model and its traits.

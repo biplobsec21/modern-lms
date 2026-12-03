@@ -1,8 +1,17 @@
 <?php
 
+use App\Enums\AuditAction;
+use App\Models\AuditEntry;
 use App\Models\Organization;
+use App\Models\PlatformAuditEntry;
+use App\Support\Audit\AuditChanges;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use Tests\TestCase;
 
 /*
@@ -19,6 +28,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// After every audit test, no entry it wrote may hold a secret (AUD-02).
+pest()->afterEach(fn () => assertNoSecretsInAuditEntries())->in('Feature/Audit');
 
 /*
 |--------------------------------------------------------------------------
@@ -59,4 +71,91 @@ expect()->extend('toBeOne', function () {
 function withinOrganization(Organization $organization, Closure $callback): mixed
 {
     return app(CurrentOrganization::class)->runAs($organization, $callback);
+}
+
+/**
+ * Audit entries of one organization, oldest first (AUD-01).
+ *
+ * @return Collection<int, AuditEntry>
+ */
+function auditEntries(Organization $organization, ?AuditAction $action = null): Collection
+{
+    return withinOrganization($organization, fn () => AuditEntry::query()
+        ->when($action, fn ($query) => $query->where('action', $action->value))
+        ->orderBy('sequence')
+        ->get());
+}
+
+/**
+ * Platform audit entries, oldest first (AUD-01).
+ *
+ * @return Collection<int, PlatformAuditEntry>
+ */
+function platformAuditEntries(?AuditAction $action = null): Collection
+{
+    return PlatformAuditEntry::query()
+        ->when($action, fn ($query) => $query->where('action', $action->value))
+        ->orderBy('sequence')
+        ->get();
+}
+
+/**
+ * Capture the security log channel (SEC-12) in memory.
+ */
+function fakeSecurityLog(): TestHandler
+{
+    $handler = new TestHandler;
+
+    config(['logging.channels.security' => [
+        'driver' => 'custom',
+        'via' => fn () => new Logger('security', [$handler]),
+    ]]);
+    Log::forgetChannel('security');
+
+    return $handler;
+}
+
+/**
+ * Fail when any audit entry holds a sensitive key with a value other than
+ * "changed" (AUD-02). Runs after each test in tests/Feature/Audit.
+ */
+function assertNoSecretsInAuditEntries(): void
+{
+    if (! app()->bound('db')) {
+        return;
+    }
+
+    $found = [];
+
+    $walk = function (mixed $values, string $path) use (&$walk, &$found): void {
+        if (! is_array($values)) {
+            return;
+        }
+
+        foreach ($values as $key => $value) {
+            $here = "{$path}.{$key}";
+
+            if (is_string($key) && AuditChanges::isSensitive($key)) {
+                $redacted = $value === AuditChanges::REDACTED
+                    || $value === ['from' => AuditChanges::REDACTED, 'to' => AuditChanges::REDACTED];
+
+                if (! $redacted) {
+                    $found[] = $here;
+                }
+
+                continue;
+            }
+
+            $walk($value, $here);
+        }
+    };
+
+    foreach (['audit_logs', 'platform_audit_logs'] as $table) {
+        foreach (DB::table($table)->get(['public_id', 'changes', 'metadata']) as $row) {
+            $walk(json_decode((string) $row->changes, true), "{$table}:{$row->public_id}.changes");
+            $walk(json_decode((string) $row->metadata, true), "{$table}:{$row->public_id}.metadata");
+        }
+    }
+
+    expect($found)->toBe([], 'Audit entries hold secrets: '.implode(', ', $found));
 }

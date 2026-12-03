@@ -84,6 +84,32 @@ return [
             ], fn ($value) => $value !== null) : [],
         ],
 
+        /*
+         * The audit retention run (AUD-05, AUD-07). In production this account
+         * is the only one with DELETE on the audit tables; the application
+         * account has SELECT and INSERT only. Locally it falls back to the
+         * application's own credentials.
+         */
+        'audit_maintenance' => [
+            'driver' => env('DB_CONNECTION', 'mariadb') === 'mysql' ? 'mysql' : 'mariadb',
+            'url' => env('AUDIT_DB_URL', env('DB_URL')),
+            'host' => env('AUDIT_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('AUDIT_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('DB_DATABASE', 'laravel'),
+            'username' => env('AUDIT_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('AUDIT_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ], fn ($value) => $value !== null) : [],
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),

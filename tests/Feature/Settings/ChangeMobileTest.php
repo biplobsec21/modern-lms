@@ -14,6 +14,7 @@ use App\Domain\Identity\MobileNumber;
 use App\Domain\Otp\InvalidOtp;
 use App\Domain\Otp\OtpPurpose;
 use App\Domain\Users\MobileNumberTaken;
+use App\Enums\AuditAction;
 use App\Events\Account\MobileNumberChanged;
 use App\Models\OtpChallenge;
 use App\Models\User;
@@ -161,6 +162,9 @@ test('the correct passcode replaces the number and the old number can no longer 
         && $event->previousMobile === MOBILE_OLD
         && $event->mobile === MOBILE_NEW);
 
+    $entry = platformAuditEntries(AuditAction::MobileChanged)->sole();
+    expect($entry->actor_public_id)->toBe($this->user->public_id)
+        ->and($entry->changes)->toBe(['mobile' => ['from' => MOBILE_OLD, 'to' => MOBILE_NEW]]);
     $this->post(route('logout'));
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'password']);
@@ -180,6 +184,8 @@ test('a wrong passcode leaves the number unchanged', function () {
 
     expect($this->user->refresh()->mobile)->toBe(MOBILE_OLD)
         ->and(OtpChallenge::sole()->attempts)->toBe(1);
+
+    expect(platformAuditEntries(AuditAction::MobileChanged))->toBeEmpty();
 });
 
 test('a missing passcode is a field error', function () {

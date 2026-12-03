@@ -7,9 +7,13 @@ namespace App\Actions\Organizations;
 use App\Domain\Organizations\InvalidOrganizationName;
 use App\Domain\Organizations\OrganizationNaming;
 use App\Domain\Organizations\OrganizationSlugs;
+use App\Enums\AuditAction;
 use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +26,7 @@ class CreateOrganization
     public function __construct(
         private readonly OrganizationNaming $naming,
         private readonly OrganizationSlugs $slugs,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -42,6 +47,14 @@ class CreateOrganization
             $organization->addMember($owner, OrganizationRole::Owner);
 
             $owner->rememberOrganization($organization);
+
+            $this->audit->record($organization, AuditAction::OrganizationCreated, AuditSubject::for($organization), AuditChanges::between([], [
+                'name' => $organization->name,
+                'slug' => $organization->slug,
+            ]), metadata: ['owner' => $owner->public_id]);
+            $this->audit->record($organization, AuditAction::MemberJoined, AuditSubject::for($owner), AuditChanges::between([], [
+                'role' => OrganizationRole::Owner,
+            ]));
 
             return $organization;
         });

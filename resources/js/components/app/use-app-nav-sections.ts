@@ -3,6 +3,7 @@ import {
     Building2,
     LayoutGrid,
     Palette,
+    ScrollText,
     Settings,
     ShieldCheck,
     UserRound,
@@ -11,6 +12,7 @@ import {
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
+import { index as auditIndex } from '@/routes/organization/audit';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
@@ -24,8 +26,9 @@ export function useAppNavSections(): NavSection[] {
     const dashboardUrl = currentOrganization
         ? dashboard(currentOrganization.slug)
         : '/';
-    // Only owners and administrators manage users. This hides the link; the
-    // server enforces access (`ViewUsers` permission).
+    // Only owners and administrators manage users and read the audit log.
+    // This hides the links; the server enforces access (`ViewUsers`,
+    // `ViewAudit` permissions).
     const canManageUsers =
         currentOrganization?.role === 'owner' ||
         currentOrganization?.role === 'admin';
@@ -76,6 +79,17 @@ export function useAppNavSections(): NavSection[] {
                                           currentOrganization.slug,
                                       ),
                                       icon: Building2,
+                                  },
+                              ]
+                            : []),
+                        ...(currentOrganization && canManageUsers
+                            ? [
+                                  {
+                                      title: t('Audit log'),
+                                      href: auditIndex(
+                                          currentOrganization.slug,
+                                      ),
+                                      icon: ScrollText,
                                   },
                               ]
                             : []),

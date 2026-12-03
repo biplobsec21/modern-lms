@@ -1,0 +1,149 @@
+# Spec Delta
+
+## Purpose
+
+Keeps a trustworthy, tamper-evident history of security-relevant and administrative actions: who acted, what they did, to which record, in which organization, from where and when. Organization administrators can review and export it, and retention follows configured rules.
+
+## ADDED Requirements
+
+### Requirement: Organization actions are audited
+The system SHALL record an audit entry when any of these succeeds: organization renamed or created by an operator; member role changed or member removed; invitation created, cancelled, accepted or declined, including the person joining; user created, role changed, password reset or mobile number corrected by an administrator (AUD-01).
+
+#### Scenario: Administrator changes a role
+- **WHEN** an administrator changes a member's role from member to admin
+- **THEN** one entry records the administrator as actor, the change of role as action, the member as subject, the organization, the time, and the previous and new role
+
+#### Scenario: Invitation accepted
+- **WHEN** a person accepts an invitation
+- **THEN** one entry records the acceptance and the person joining with the invited role
+
+### Requirement: Account and security actions are audited
+The system SHALL record an audit entry for: sign-in succeeded, failed or blocked after too many attempts; sign-out; password changed, reset by passcode or set for the first time; own mobile number changed; two-factor authentication enabled, confirmed or disabled; recovery codes regenerated; passkey added or removed; account deleted (AUD-01, AUD-06).
+
+#### Scenario: Failed sign-in
+- **WHEN** someone enters a wrong password for a mobile number
+- **THEN** a sign-in failure is recorded with the mobile number as entered, the address it came from and the time, and no password
+
+#### Scenario: Two-factor disabled
+- **WHEN** a person turns off two-factor authentication
+- **THEN** an entry records it with that person as actor
+
+### Requirement: Entries only for committed actions
+An audit entry SHALL exist if and only if the action it describes was committed; an action that fails or is rolled back SHALL leave no entry describing it as done.
+
+#### Scenario: Rolled-back change
+- **WHEN** an action fails after its change was written but before it was committed
+- **THEN** neither the change nor an entry for it remains
+
+#### Scenario: Refused action
+- **WHEN** a member without permission tries to remove another member
+- **THEN** nothing changes and no removal entry is recorded
+
+### Requirement: Content of an entry
+Each entry SHALL hold the actor (or "system"), the action, the subject's type and public identifier, the organization for organization actions, the time in UTC, the changed fields with previous and new values, a reason when one was given, the request identifier, IP address and user agent, and the impersonator or support grant where applicable (AUD-02, AUD-08).
+
+#### Scenario: Request correlation
+- **WHEN** a request carries a request identifier and changes two records
+- **THEN** both entries carry that same request identifier
+
+#### Scenario: Scheduled work
+- **WHEN** the scheduled retention run deletes old entries
+- **THEN** its own entry names the system as actor and carries no IP address
+
+### Requirement: No secrets in entries
+An entry SHALL NOT contain passwords, password hashes, passcodes, recovery codes, tokens, invitation codes, secrets or two-factor keys; a sensitive field that changed SHALL appear only as "changed" (AUD-02).
+
+#### Scenario: Password reset by an administrator
+- **WHEN** an administrator resets a user's password
+- **THEN** the entry says that the password changed, and holds neither the old nor the new password or its hash
+
+#### Scenario: Invitation entry
+- **WHEN** an invitation is created
+- **THEN** the entry identifies it by its public identifier and email, not by its secret code
+
+### Requirement: Organization and platform scope
+Organization actions SHALL be recorded in that organization's audit history and be visible only within it. Account and sign-in events SHALL be recorded in the platform audit history, because they belong to a person, who may be a member of several organizations, rather than to one organization (TEN-01, AUD-04).
+
+#### Scenario: Two organizations
+- **WHEN** an administrator of organization B opens the audit history
+- **THEN** no entry about organization A appears, even for a person who belongs to both
+
+#### Scenario: Sign-in of a member of two organizations
+- **WHEN** a person who belongs to two organizations signs in
+- **THEN** one platform entry records the sign-in, and neither organization's history shows it
+
+### Requirement: Append-only storage
+Audit entries SHALL NOT be changed or deleted by the application during normal operation. The database SHALL reject any change to an entry, and SHALL reject deleting one except during the retention run. Production SHALL run the application under a database account without change or delete rights on the audit tables (AUD-03, AUD-07, OPS-13).
+
+#### Scenario: Attempt to change an entry
+- **WHEN** any code or database session tries to update an audit entry
+- **THEN** the database refuses and the entry is unchanged
+
+#### Scenario: Attempt to delete an entry
+- **WHEN** code outside the retention run tries to delete an audit entry
+- **THEN** the database refuses and the entry remains
+
+### Requirement: Tamper evidence
+Each entry SHALL be linked to the previous entry of the same history (one history per organization, one for the platform) by a cryptographic hash of its own content and of the previous link. A verification command SHALL check every history and report the first entry whose link does not match. Entries removed by the retention run SHALL NOT count as tampering (AUD-07).
+
+#### Scenario: Untouched history
+- **WHEN** the verification command runs on a history nobody has altered
+- **THEN** it reports the history as intact
+
+#### Scenario: Altered entry
+- **WHEN** an entry's content was altered outside the application, for example by a database administrator
+- **THEN** the verification command reports that entry as the first broken link and exits with a failure status
+
+#### Scenario: After retention
+- **WHEN** the retention run removed the oldest entries
+- **THEN** verification starts from the oldest remaining entry and reports the history as intact
+
+### Requirement: Reviewing the organization audit history
+Organization owners and administrators SHALL be able to open the organization's audit history, newest first, page by page. They SHALL be able to filter it by:
+- date range;
+- actor;
+- action or group of actions;
+- subject.
+
+They SHALL be able to open an entry's details, including its changes and reason. Members without that permission SHALL be refused (AUD-04).
+
+#### Scenario: Filter by actor and date
+- **WHEN** an administrator filters by one actor and the last seven days
+- **THEN** only that actor's entries from those days are listed
+
+#### Scenario: Member refused
+- **WHEN** a member without the audit permission opens the audit history
+- **THEN** access is refused and no entry is shown
+
+#### Scenario: Page data
+- **WHEN** the audit history page is shown
+- **THEN** people and records are identified by name and public identifier, never by internal numeric identifiers
+
+### Requirement: Exporting the organization audit history
+Organization owners and administrators SHALL be able to export the entries matching the current filters as a CSV file. The export SHALL be limited to the organization's own entries and to a configured maximum number of rows, and SHALL itself be recorded as an audit entry naming the filters used (AUD-04, AUD-01).
+
+#### Scenario: Export with filters
+- **WHEN** an administrator exports with the action group "user administration" selected
+- **THEN** the file contains only that organization's user administration entries, and a new entry records the export and its filters
+
+#### Scenario: Too many rows
+- **WHEN** the filters match more entries than the configured export maximum
+- **THEN** the administrator is told to narrow the filters and no file is produced
+
+### Requirement: Retention
+Retention SHALL be configurable separately for the organization history and the platform history. The defaults SHALL be 24 months and 12 months, and no period below 12 months SHALL be accepted. The rules SHALL be documented. A scheduled run SHALL delete entries older than their period and SHALL record its own entry with the cut-off date and the number of entries removed per history (AUD-05, AUD-09, AUD-06).
+
+#### Scenario: Scheduled run
+- **WHEN** the retention run executes with the default periods
+- **THEN** organization entries older than 24 months and platform entries older than 12 months are removed, and an entry records how many were removed from each history
+
+#### Scenario: Too short a period
+- **WHEN** retention is configured below 12 months
+- **THEN** the application refuses to start the retention run and reports the minimum
+
+### Requirement: Security events outside the database
+Sign-in, two-factor, passkey, password and audit-export events SHALL also be written as structured lines to a log destination separate from the application database (SEC-12).
+
+#### Scenario: Failed sign-in logged
+- **WHEN** a sign-in fails
+- **THEN** a structured line with the event, the time, the request identifier and the address is written to the security log, without the password

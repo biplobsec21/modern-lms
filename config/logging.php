@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -71,6 +72,20 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+        ],
+
+        /*
+         * Security events (SEC-12): one JSON line per event, kept apart from
+         * the application database and from the general log, for at least
+         * the 12 months AUD-09 asks for.
+         */
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'max_files' => env('LOG_SECURITY_DAYS', 400),
+            'formatter' => JsonFormatter::class,
+            'replace_placeholders' => false,
         ],
 
         'monthly' => [

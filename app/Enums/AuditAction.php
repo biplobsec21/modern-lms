@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+/**
+ * The catalogue of audited actions (AUD-01, AUD-06).
+ *
+ * Values are stable, searchable names; never rename one that has been
+ * recorded. A new feature adds its cases here, with a group, a label in
+ * lang/en.json and lang/bn.json, and a test that records it.
+ */
+enum AuditAction: string
+{
+    // Organization history ----------------------------------------------------
+    case OrganizationCreated = 'organization.created';
+    case OrganizationRenamed = 'organization.renamed';
+
+    case MemberRoleChanged = 'member.role_changed';
+    case MemberRemoved = 'member.removed';
+    case MemberJoined = 'member.joined';
+
+    case InvitationCreated = 'invitation.created';
+    case InvitationCancelled = 'invitation.cancelled';
+    case InvitationAccepted = 'invitation.accepted';
+    case InvitationDeclined = 'invitation.declined';
+
+    case UserCreated = 'user.created';
+    case UserPasswordReset = 'user.password_reset';
+    case UserMobileCorrected = 'user.mobile_corrected';
+
+    case AuditExported = 'audit.exported';
+
+    // Platform history: a person's account and security ---------------------
+    case SignedIn = 'auth.signed_in';
+    case SignInFailed = 'auth.sign_in_failed';
+    case SignInLockedOut = 'auth.sign_in_locked_out';
+    case SignedOut = 'auth.signed_out';
+
+    case PasswordChanged = 'account.password_changed';
+    case PasswordResetByPasscode = 'account.password_reset_by_passcode';
+    case InitialPasswordSet = 'account.initial_password_set';
+    case MobileChanged = 'account.mobile_changed';
+    case AccountDeleted = 'account.deleted';
+
+    case TwoFactorEnabled = 'security.two_factor_enabled';
+    case TwoFactorConfirmed = 'security.two_factor_confirmed';
+    case TwoFactorDisabled = 'security.two_factor_disabled';
+    case RecoveryCodesRegenerated = 'security.recovery_codes_regenerated';
+    case PasskeyAdded = 'security.passkey_added';
+    case PasskeyRemoved = 'security.passkey_removed';
+
+    case AuditRetentionRun = 'audit.retention_run';
+
+    public function group(): AuditActionGroup
+    {
+        return match ($this) {
+            self::OrganizationCreated, self::OrganizationRenamed => AuditActionGroup::Organization,
+            self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined => AuditActionGroup::Membership,
+            self::InvitationCreated, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
+            self::UserCreated, self::UserPasswordReset, self::UserMobileCorrected => AuditActionGroup::UserAdministration,
+            self::SignedIn, self::SignInFailed, self::SignInLockedOut, self::SignedOut => AuditActionGroup::Authentication,
+            self::PasswordChanged, self::PasswordResetByPasscode, self::InitialPasswordSet, self::MobileChanged, self::AccountDeleted => AuditActionGroup::Account,
+            self::TwoFactorEnabled, self::TwoFactorConfirmed, self::TwoFactorDisabled, self::RecoveryCodesRegenerated,
+            self::PasskeyAdded, self::PasskeyRemoved => AuditActionGroup::Security,
+            self::AuditExported, self::AuditRetentionRun => AuditActionGroup::Audit,
+        };
+    }
+
+    /**
+     * Platform actions belong to a person or to the platform, not to one
+     * organization, and go to the platform history.
+     */
+    public function isPlatform(): bool
+    {
+        return in_array($this->group(), [AuditActionGroup::Authentication, AuditActionGroup::Account, AuditActionGroup::Security], true)
+            || $this === self::AuditRetentionRun;
+    }
+
+    /**
+     * Also written to the separate security log (SEC-12).
+     */
+    public function isSecurityEvent(): bool
+    {
+        return $this->isPlatform() || in_array($this, [
+            self::MemberRoleChanged,
+            self::UserPasswordReset,
+            self::AuditExported,
+        ], true);
+    }
+
+    /**
+     * The English label, also the translation key.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::OrganizationCreated => 'Organization created',
+            self::OrganizationRenamed => 'Organization renamed',
+            self::MemberRoleChanged => 'Member role changed',
+            self::MemberRemoved => 'Member removed',
+            self::MemberJoined => 'Member joined',
+            self::InvitationCreated => 'Invitation sent',
+            self::InvitationCancelled => 'Invitation cancelled',
+            self::InvitationAccepted => 'Invitation accepted',
+            self::InvitationDeclined => 'Invitation declined',
+            self::UserCreated => 'User created',
+            self::UserPasswordReset => 'User password reset',
+            self::UserMobileCorrected => 'User mobile number corrected',
+            self::AuditExported => 'Audit log exported',
+            self::SignedIn => 'Signed in',
+            self::SignInFailed => 'Sign-in failed',
+            self::SignInLockedOut => 'Sign-in blocked after too many attempts',
+            self::SignedOut => 'Signed out',
+            self::PasswordChanged => 'Password changed',
+            self::PasswordResetByPasscode => 'Password reset with a passcode',
+            self::InitialPasswordSet => 'First password set',
+            self::MobileChanged => 'Mobile number changed',
+            self::AccountDeleted => 'Account deleted',
+            self::TwoFactorEnabled => 'Two-factor authentication turned on',
+            self::TwoFactorConfirmed => 'Two-factor authentication confirmed',
+            self::TwoFactorDisabled => 'Two-factor authentication turned off',
+            self::RecoveryCodesRegenerated => 'Recovery codes regenerated',
+            self::PasskeyAdded => 'Passkey added',
+            self::PasskeyRemoved => 'Passkey removed',
+            self::AuditRetentionRun => 'Old audit entries removed',
+        };
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function forOrganizations(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $action) => ! $action->isPlatform()));
+    }
+}

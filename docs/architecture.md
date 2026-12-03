@@ -78,6 +78,7 @@ New files in `app/Actions`, `app/Domain` and `app/Support` declare `strict_types
 | Domain rule | `app/Domain/Organizations/OrganizationNaming.php`, `InvalidOrganizationName.php` |
 | Persistence | `app/Models/Organization.php` (row lock + update in a transaction; the slug never changes) |
 | Event | `app/Events/Organizations/OrganizationRenamed.php` (after commit) |
+| Audit entry | `AuditLog::record()` inside the same transaction (`organization.renamed`, old and new name) |
 | Conflict mapping | `app/Http/Responses/DomainExceptionResponse.php`, `bootstrap/app.php` |
 | Tests | `tests/Unit/Domain/Organizations/OrganizationNamingTest.php`, `tests/Feature/Organizations/RenameOrganizationActionTest.php`, `tests/Feature/Organizations/RenameOrganizationHttpTest.php`, `tests/Feature/RequestIdTest.php` |
 
@@ -205,6 +206,120 @@ the sweep fails and names the route until you do. The sweep then checks that ano
 organization's address and another organization's records answer 404, and the props
 test checks that its page shows nothing of another organization.
 
+## Audit trail
+
+Requirements AUD-01 to AUD-09 and SEC-12; spec `openspec/specs/audit-log/spec.md`.
+
+### Two histories
+
+| Store | Table | Holds | Read by |
+| --- | --- | --- | --- |
+| Organization history | `audit_logs` (organization-owned, `AuditEntry`) | Organization, membership, invitation and user administration actions, exports | Owners and admins on `{organization}/settings/audit` |
+| Platform history | `platform_audit_logs` (`PlatformAuditEntry`) | Sign-in, sign-out, failed and blocked sign-ins, password, mobile, two-factor, passkey and account events, retention runs | Operators (console and database) |
+
+A person's sign-in belongs to them, not to one of their organizations, so it is never
+shown in an organization's history. Actor and subject are snapshots (public id, name,
+label) without foreign keys, so an entry still reads correctly after the person or
+record is renamed or deleted.
+
+### Auditing an Action
+
+1. Add a case to `app/Enums/AuditAction.php` with a dotted value (`area.verb`), its group
+   in `group()`, and a label in `label()`. Add the label to `lang/en.json` and
+   `lang/bn.json`. Values are stable: never rename one that has been recorded.
+2. Inject `App\Support\Audit\AuditLog` into the Action and call it **inside the Action's
+   transaction**, after the write:
+
+   ```php
+   $this->audit->record(
+       $organization,
+       AuditAction::MemberRoleChanged,
+       AuditSubject::for($target),
+       AuditChanges::between(['role' => $previousRole], ['role' => $role]),
+       reason: $reason,
+       actor: $actor,
+   );
+   ```
+
+   The entry commits or rolls back with the change, so a failed action leaves no entry.
+   Account events use `recordPlatform()`.
+3. Pass only what changed. `AuditChanges` stores sensitive keys (password, token, code,
+   secret, recovery, two_factor...) as `"changed"`, refuses values over 1,000 characters
+   and objects. Name invitations by public id and email, never by their code.
+4. Test it: `auditEntries($organization, AuditAction::...)` or `platformAuditEntries()`
+   in the Action's test, including a refused case that leaves no entry.
+   `tests/Arch/AuditTest.php` fails for a writing Action that never uses `AuditLog`;
+   an Action that deliberately records nothing goes on its list with the reason.
+
+Framework and package events (Fortify, passkeys, `Login`, `Failed`, `Lockout`, `Logout`)
+are recorded by `app/Listeners/RecordSecurityEvents.php`.
+
+### Append-only storage and tamper evidence
+
+- Triggers on both tables refuse every `UPDATE`, and every `DELETE` unless the session
+  set `@lms_audit_retention = 1`. The models also throw on update and delete.
+- Each entry carries `sequence`, `previous_hash` and `hash`: an HMAC-SHA256 of its
+  canonical content keyed by `AUDIT_CHAIN_KEY` (`AuditChain`). There is one chain per
+  organization (`org:{id}`) and one for the platform; `audit_chain_heads` holds each
+  chain's last link, locked while an entry is written.
+- `php artisan lms:audit:verify` walks every chain and reports the first broken link.
+
+### Production database grants (OPS-13)
+
+The application's database account gets `SELECT, INSERT` on `audit_logs` and
+`platform_audit_logs` and nothing more; `audit_chain_heads` needs `SELECT, INSERT,
+UPDATE`. Only the maintenance account used by the `audit_maintenance` connection
+(`AUDIT_DB_USERNAME` / `AUDIT_DB_PASSWORD`, falling back to the main credentials
+locally) gets `DELETE`, and only the retention run uses it:
+
+```sql
+GRANT SELECT, INSERT ON lms.audit_logs TO 'lms_app'@'%';
+GRANT SELECT, INSERT ON lms.platform_audit_logs TO 'lms_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON lms.audit_chain_heads TO 'lms_app'@'%';
+GRANT SELECT, DELETE ON lms.audit_logs TO 'lms_audit'@'%';
+GRANT SELECT, DELETE ON lms.platform_audit_logs TO 'lms_audit'@'%';
+```
+
+### The chain key
+
+- `AUDIT_CHAIN_KEY` is required: recording refuses to run without it. Generate it with
+  `openssl rand -base64 32`, keep it in the secret store and back it up with the database
+  backups. Without it, the histories can no longer be verified.
+- To rotate: move the current key into `AUDIT_CHAIN_PREVIOUS_KEYS` as `version:key`
+  (comma-separated for several), set the new key and raise `AUDIT_CHAIN_KEY_VERSION`.
+  New entries use the new version; old entries verify with the key of the version they
+  store. Never remove a previous key while entries signed with it are kept.
+
+### Retention
+
+| History | Default | Setting |
+| --- | --- | --- |
+| Organization | 24 months | `AUDIT_RETENTION_ORGANIZATION_MONTHS` |
+| Platform | 12 months | `AUDIT_RETENTION_PLATFORM_MONTHS` |
+
+No period below 12 months is accepted: `lms:audit:prune` stops and names the minimum.
+The run (`AuditRetention`, daily at 02:30) deletes the oldest entries in chunks on the
+`audit_maintenance` connection and records `audit.retention_run` with both cut-off dates
+and the number of entries removed from each history. Verification (daily at 03:00)
+starts each chain at its oldest remaining entry.
+
+### Security log (SEC-12)
+
+Security events (sign-in, two-factor, passkey, password, role and export events) are
+also written after commit as JSON lines to `storage/logs/security-*.log` (channel
+`security`, kept `LOG_SECURITY_DAYS`, default 400). Ship that directory to storage
+outside the application database. The verify command writes each chain's head hash
+there too, so a copy outside the database can be compared later.
+
+### Viewing and exporting
+
+`{organization}/settings/audit` (`organization.audit.index`) lists entries newest first
+with filters for dates (the organization's calendar days), actor, area, action and record.
+`POST .../settings/audit/export` streams the matching entries as CSV, at most
+`AUDIT_EXPORT_MAX_ROWS` (10,000), records `audit.exported` with the filters, and prefixes
+cells that a spreadsheet would run as a formula. Both need the `ViewAudit` / `ExportAudit`
+permissions (owners and admins).
+
 ## Tests
 
 - `tests/Unit/Domain/**` — domain rules on the plain PHPUnit test case (no app boot, no DB).
@@ -232,6 +347,7 @@ test checks that its page shows nothing of another organization.
 7. **Route** under `{organization}` with the right middleware, plus an isolation fixture for
    any new parameter; HTTP feature test (allowed, denied, non-member 404, invalid, conflict).
 8. **Page** — explicit props only (`app/Data` for anything non-trivial); assert prop keys.
-9. **Audit event** — record who did what to which record (audit log arrives in Phase 1;
-   until then the domain event is the hook).
+9. **Audit entry** — the Action calls `AuditLog::record()` (or `recordPlatform()`) inside
+   its transaction; add the action to `AuditAction` with a label in both language files.
+   See "Audit trail" above.
 10. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.

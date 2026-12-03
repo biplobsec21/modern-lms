@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace App\Actions\Auth;
 
 use App\Domain\Auth\InitialPasswordRejected;
+use App\Enums\AuditAction;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class SetInitialPassword
 {
+    public function __construct(private readonly AuditLog $audit) {}
+
     /**
      * Replace the temporary password an administrator gave the user with one
      * the user chose, and lift the forced password change.
@@ -43,6 +49,8 @@ class SetInitialPassword
                 'must_change_password' => false,
                 'remember_token' => Str::random(60),
             ])->save();
+
+            $this->audit->recordPlatform(AuditAction::InitialPasswordSet, AuditSubject::for($user), ['password' => ['from' => AuditChanges::REDACTED, 'to' => AuditChanges::REDACTED]], actor: $user);
 
             return $user;
         });

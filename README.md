@@ -51,6 +51,33 @@ herd php artisan migrate:fresh --seed
 composer ci:check
 ```
 
+## Audit log
+
+Every administrative and security action is recorded in an append-only, tamper-evident
+audit log (see "Audit trail" in `docs/architecture.md`). Set `AUDIT_CHAIN_KEY` before the
+first run:
+
+```bash
+openssl rand -base64 32
+```
+
+Check that no history was altered (exits with a failure status and names the first
+broken entry otherwise):
+
+```bash
+herd php artisan lms:audit:verify
+```
+
+Remove entries older than the retention period (24 months for organizations, 12 for the
+platform; never below 12):
+
+```bash
+herd php artisan lms:audit:prune
+```
+
+Both run daily from the scheduler. Owners and administrators read and export their
+organization's history under Settings → Audit log.
+
 ## Demo accounts (local only)
 
 Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Running it again resets their names, roles and password.

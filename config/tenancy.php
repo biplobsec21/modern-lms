@@ -36,8 +36,8 @@ return [
 
     'global_tables' => [
         'cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs',
-        'migrations', 'organizations', 'otp_challenges', 'passkeys',
-        'password_reset_tokens', 'sessions', 'users',
+        'audit_chain_heads', 'migrations', 'organizations', 'otp_challenges',
+        'passkeys', 'password_reset_tokens', 'platform_audit_logs', 'sessions', 'users',
     ],
 
 ];

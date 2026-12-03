@@ -8,16 +8,23 @@ use App\Domain\Users\CannotChangeRole;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Domain\Users\RoleNotAssignable;
+use App\Enums\AuditAction;
 use App\Enums\OrganizationRole;
 use App\Events\Users\UserRoleChanged;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 
 class ChangeUserRole
 {
-    public function __construct(private readonly RoleAssignment $roles) {}
+    public function __construct(
+        private readonly RoleAssignment $roles,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * Change the role a user holds in the organization.
@@ -56,6 +63,14 @@ class ChangeUserRole
             $previousRole = $membership->role;
 
             $membership->update(['role' => $role]);
+
+            $this->audit->record(
+                $organization,
+                AuditAction::MemberRoleChanged,
+                AuditSubject::for($target),
+                AuditChanges::between(['role' => $previousRole], ['role' => $role]),
+                actor: $actor,
+            );
 
             UserRoleChanged::dispatch($organization->id, $target->id, $actor->id, $previousRole->value, $role->value);
 

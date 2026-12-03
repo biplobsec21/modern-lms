@@ -7,9 +7,13 @@ namespace App\Actions\Users;
 use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
+use App\Enums\AuditAction;
 use App\Events\Users\UserPasswordReset;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use App\Support\Auth\UserSessions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +24,7 @@ class ResetUserPassword
     public function __construct(
         private readonly RoleAssignment $roles,
         private readonly UserSessions $sessions,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -54,6 +59,15 @@ class ResetUserPassword
             ])->save();
 
             $this->sessions->end($user->id);
+
+            $this->audit->record(
+                $organization,
+                AuditAction::UserPasswordReset,
+                AuditSubject::for($user),
+                ['password' => ['from' => AuditChanges::REDACTED, 'to' => AuditChanges::REDACTED]],
+                metadata: ['sessions_ended' => true, 'must_change_password' => true],
+                actor: $actor,
+            );
 
             UserPasswordReset::dispatch($organization->id, $user->id, $actor->id);
 

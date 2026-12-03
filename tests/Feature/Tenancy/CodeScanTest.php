@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Source scan (TEN-05): validation rules and query-builder access to tenant
  * tables go through OrganizationRules or the scoped models, never through a
  * plain Rule::exists / Rule::unique, an "exists:" / "unique:" string rule or
- * DB::table(). Tenant tables are read from the schema, so a new tenant table
+ * DB::table() / $connection->table(). Tenant tables are read from the schema, so a new tenant table
  * is covered without changing this test.
  *
  * Text-based: a dynamic table name escapes it. The route sweep's 422 and 404
@@ -22,6 +22,13 @@ const TENANT_RULE_FILES_ALLOWED = [
     'app/Support/Tenancy/OrganizationRules.php',
 ];
 
+/** Files allowed raw queries on tenant tables, with the reason. */
+const TENANT_RAW_QUERY_FILES_ALLOWED = [
+    // The audit retention run deletes old entries of every organization on the
+    // maintenance connection (AUD-05); the triggers refuse anyone else.
+    'app/Support/Audit/AuditRetention.php',
+];
+
 /**
  * @return list<string> "file:line: text" for each use of a tenant table
  */
@@ -31,7 +38,7 @@ function tenantTableAccess(string $directory, array $tenantTables): array
     $patterns = [
         "/Rule::(exists|unique)\\(\\s*['\"]({$tables})['\"]/",
         "/['\"|](exists|unique):({$tables})\\b/",
-        "/DB::table\\(\\s*['\"]({$tables})['\"]/",
+        "/(DB::|->)table\\(\\s*['\"]({$tables})['\"]/",
     ];
 
     $found = [];
@@ -44,7 +51,7 @@ function tenantTableAccess(string $directory, array $tenantTables): array
 
         $relative = ltrim(str_replace(base_path(), '', $file->getPathname()), '/');
 
-        if (in_array($relative, TENANT_RULE_FILES_ALLOWED, true)) {
+        if (in_array($relative, [...TENANT_RULE_FILES_ALLOWED, ...TENANT_RAW_QUERY_FILES_ALLOWED], true)) {
             continue;
         }
 
@@ -88,6 +95,7 @@ it('finds each forbidden form when it appears', function () {
         "Rule::exists('branches', 'public_id');",
         "\$rules = ['branch' => 'required|exists:branches,public_id'];",
         "DB::table('invitations')->count();",
+        "DB::connection('other')->table('branches')->delete();",
         "Rule::unique('users', 'email');",
     ]));
 
@@ -98,7 +106,7 @@ it('finds each forbidden form when it appears', function () {
         @rmdir($directory);
     }
 
-    expect($found)->toHaveCount(3)
-        ->and(implode("\n", $found))->toContain("Rule::exists('branches'")->toContain('exists:branches')->toContain("DB::table('invitations')")
+    expect($found)->toHaveCount(4)
+        ->and(implode("\n", $found))->toContain("Rule::exists('branches'")->toContain('exists:branches')->toContain("DB::table('invitations')")->toContain("->table('branches')")
         ->not->toContain("Rule::unique('users'");
 });

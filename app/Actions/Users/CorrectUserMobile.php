@@ -9,16 +9,23 @@ use App\Domain\Users\CannotCorrectMobile;
 use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
+use App\Enums\AuditAction;
 use App\Events\Users\UserMobileCorrected;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 
 class CorrectUserMobile
 {
     use TranslatesUniqueViolations;
 
-    public function __construct(private readonly RoleAssignment $roles) {}
+    public function __construct(
+        private readonly RoleAssignment $roles,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * Correct the mobile number of a user who has never signed in.
@@ -53,10 +60,20 @@ class CorrectUserMobile
                 throw MobileNumberTaken::byAnotherAccount();
             }
 
+            $previousMobile = $user->mobile;
+
             $user->forceFill([
                 'mobile' => $mobile->e164(),
                 'mobile_verified_at' => null,
             ])->save();
+
+            $this->audit->record(
+                $organization,
+                AuditAction::UserMobileCorrected,
+                AuditSubject::for($user),
+                AuditChanges::between(['mobile' => $previousMobile], ['mobile' => $user->mobile]),
+                actor: $actor,
+            );
 
             UserMobileCorrected::dispatch($organization->id, $user->id, $actor->id);
 

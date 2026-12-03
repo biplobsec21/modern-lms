@@ -9,9 +9,13 @@ use App\Domain\Identity\MobileNumber;
 use App\Domain\Organizations\InvalidOrganizationName;
 use App\Domain\Organizations\OrganizationNaming;
 use App\Domain\Users\MobileNumberTaken;
+use App\Enums\AuditAction;
 use App\Enums\OrganizationRole;
 use App\Events\Users\UserCreated;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 
@@ -22,6 +26,7 @@ class CreateOrganizationOwner
     public function __construct(
         private readonly CreateOrganization $createOrganization,
         private readonly OrganizationNaming $naming,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -60,6 +65,12 @@ class CreateOrganizationOwner
             ])->save();
 
             $organization = $this->createOrganization->handle($user, $organizationName);
+
+            $this->audit->record($organization, AuditAction::UserCreated, AuditSubject::for($user), AuditChanges::between([], [
+                'name' => $user->name,
+                'mobile' => $user->mobile,
+                'role' => OrganizationRole::Owner,
+            ]));
 
             UserCreated::dispatch($user->id, $organization->id, null, OrganizationRole::Owner->value);
 

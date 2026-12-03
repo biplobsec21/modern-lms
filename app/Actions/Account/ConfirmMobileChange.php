@@ -12,8 +12,12 @@ use App\Domain\Otp\OtpAttemptsExceeded;
 use App\Domain\Otp\OtpExpired;
 use App\Domain\Otp\OtpPurpose;
 use App\Domain\Users\MobileNumberTaken;
+use App\Enums\AuditAction;
 use App\Events\Account\MobileNumberChanged;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
@@ -22,7 +26,10 @@ class ConfirmMobileChange
 {
     use TranslatesUniqueViolations;
 
-    public function __construct(private readonly VerifyOtp $verifyOtp) {}
+    public function __construct(
+        private readonly VerifyOtp $verifyOtp,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * Move the user's account to a new mobile number, after the passcode sent
@@ -60,6 +67,13 @@ class ConfirmMobileChange
 
             if ($previousMobile !== $user->mobile) {
                 MobileNumberChanged::dispatch($user->id, $previousMobile, $user->mobile);
+
+                $this->audit->recordPlatform(
+                    AuditAction::MobileChanged,
+                    AuditSubject::for($user),
+                    AuditChanges::between(['mobile' => $previousMobile], ['mobile' => $user->mobile]),
+                    actor: $user,
+                );
             }
 
             return $user;

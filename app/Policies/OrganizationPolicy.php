@@ -49,6 +49,22 @@ class OrganizationPolicy
         return $user->hasOrganizationPermission($organization, OrganizationPermission::CancelInvitation);
     }
 
+    /**
+     * Open the organization's audit history (AUD-04).
+     */
+    public function viewAudit(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, OrganizationPermission::ViewAudit);
+    }
+
+    /**
+     * Export the organization's audit history as CSV (AUD-04).
+     */
+    public function exportAudit(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, OrganizationPermission::ExportAudit);
+    }
+
     public function delete(User $user, Organization $organization): bool
     {
         return false;

@@ -16,6 +16,7 @@
 */
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Organizations\AuditLogController;
 use App\Http\Controllers\Organizations\InvitationController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationMemberController;
@@ -38,6 +39,12 @@ Route::prefix('{organization}')
         Route::delete('settings/organization/members/{user}', [OrganizationMemberController::class, 'destroy'])->name('organization.members.destroy');
         Route::post('settings/organization/invitations', [InvitationController::class, 'store'])->name('organization.invitations.store');
         Route::delete('settings/organization/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('organization.invitations.destroy');
+
+        // Audit history (AUD-04). The export is a POST: it records an entry.
+        Route::get('settings/audit', [AuditLogController::class, 'index'])->name('organization.audit.index');
+        Route::post('settings/audit/export', [AuditLogController::class, 'export'])
+            ->middleware('throttle:10,1')
+            ->name('organization.audit.export');
 
         // User administration. Accounts are identified by mobile number and
         // email is optional, so these pages carry no email-verification

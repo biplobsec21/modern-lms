@@ -9,16 +9,23 @@ use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Domain\Users\RoleNotAssignable;
+use App\Enums\AuditAction;
 use App\Events\Users\UserCreated;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use Illuminate\Support\Facades\DB;
 
 class CreateUser
 {
     use TranslatesUniqueViolations;
 
-    public function __construct(private readonly RoleAssignment $roles) {}
+    public function __construct(
+        private readonly RoleAssignment $roles,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * Create a user in the actor's organization with a temporary password.
@@ -66,6 +73,13 @@ class CreateUser
                 'user_id' => $user->id,
                 'role' => $data->role,
             ]);
+
+            $this->audit->record($organization, AuditAction::UserCreated, AuditSubject::for($user), AuditChanges::between([], [
+                'name' => $user->name,
+                'mobile' => $user->mobile,
+                'email' => $user->email,
+                'role' => $data->role,
+            ]), actor: $actor);
 
             UserCreated::dispatch($user->id, $organization->id, $actor->id, $data->role->value);
 

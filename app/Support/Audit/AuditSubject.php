@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Audit;
+
+use App\Models\Branch;
+use App\Models\Invitation;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+
+/**
+ * The record an audit entry is about, as a snapshot (AUD-02).
+ *
+ * It holds the public identifier and a readable label, never the numeric id,
+ * so the entry stays meaningful after the record is renamed or deleted.
+ */
+final readonly class AuditSubject
+{
+    public function __construct(
+        public string $type,
+        public string $publicId,
+        public ?string $label = null,
+    ) {}
+
+    public static function for(Model $model): self
+    {
+        return match (true) {
+            $model instanceof User => new self('user', $model->public_id, $model->name),
+            $model instanceof Organization => new self('organization', $model->public_id, $model->name),
+            // The email, never the secret invitation code.
+            $model instanceof Invitation => new self('invitation', $model->public_id, $model->email),
+            $model instanceof Branch => new self('branch', $model->public_id, $model->name),
+            default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
+        };
+    }
+}

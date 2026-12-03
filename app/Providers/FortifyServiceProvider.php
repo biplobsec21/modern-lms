@@ -8,7 +8,9 @@ use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Rules\Mobile;
 use App\Support\Tenancy\InvitationCodes;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -96,7 +98,13 @@ class FortifyServiceProvider extends ServiceProvider
 
             $throttleKey = Str::transliterate(Mobile::normalize($username) ?? Str::lower($username)).'|'.$request->ip();
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(5)->by($throttleKey)->response(function (Request $request, array $headers): never {
+                // The route limiter answers before Fortify's own pipeline,
+                // which would otherwise announce the lockout (AUD-01).
+                event(new Lockout($request));
+
+                throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+            });
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

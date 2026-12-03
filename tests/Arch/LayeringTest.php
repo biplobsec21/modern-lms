@@ -18,14 +18,6 @@ declare(strict_types=1);
 |
 */
 
-/**
- * Starter-kit controllers that still call DB::transaction() directly.
- * New controllers must delegate multi-record writes to an Action (spec 9.2).
- */
-const KIT_CONTROLLERS_USING_DB = [
-    'App\Http\Controllers\Organizations\InvitationController',
-];
-
 // --- Debugging and configuration hygiene -----------------------------------
 
 arch('no debugging helpers are left in application code')
@@ -96,8 +88,7 @@ arch('controllers have the Controller suffix')
 
 arch('controllers do not talk to the database facade directly')
     ->expect('App\Http\Controllers')
-    ->not->toUse('Illuminate\Support\Facades\DB')
-    ->ignoring(KIT_CONTROLLERS_USING_DB);
+    ->not->toUse('Illuminate\Support\Facades\DB');
 
 arch('controllers are only referenced from the HTTP layer')
     ->expect('App\Http\Controllers')

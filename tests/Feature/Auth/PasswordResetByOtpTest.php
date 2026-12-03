@@ -11,6 +11,7 @@ use App\Actions\Otp\IssueOtp;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Otp\InvalidOtp;
 use App\Domain\Otp\OtpPurpose;
+use App\Enums\AuditAction;
 use App\Events\Auth\PasswordResetByOtp;
 use App\Models\OtpChallenge;
 use App\Models\User;
@@ -261,6 +262,12 @@ test('the correct passcode and a valid password reset the password', function ()
     Event::assertDispatchedTimes(PasswordResetByOtp::class, 1);
     Event::assertDispatched(fn (PasswordResetByOtp $event) => $event->userId === $user->id);
 
+    // AUD-01, AUD-02: recorded in the platform history, without the password.
+    $entry = platformAuditEntries(AuditAction::PasswordResetByPasscode)->sole();
+    expect($entry->actor_public_id)->toBe($user->public_id)
+        ->and($entry->subject_public_id)->toBe($user->public_id)
+        ->and($entry->changes)->toBe(['password' => ['from' => 'changed', 'to' => 'changed']])
+        ->and(json_encode($entry->getAttributes()))->not->toContain('my-new-password');
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'old-password']);
     $this->assertGuest();
 
@@ -279,6 +286,8 @@ test('a wrong passcode is refused and changes nothing', function () {
 
     expect(Hash::check('old-password', $user->refresh()->password))->toBeTrue()
         ->and(OtpChallenge::sole()->attempts)->toBe(1);
+
+    expect(platformAuditEntries(AuditAction::PasswordResetByPasscode))->toBeEmpty();
 });
 
 test('the password is validated before the passcode is checked', function (string $password, string $confirmation) {

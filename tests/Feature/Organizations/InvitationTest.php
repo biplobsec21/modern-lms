@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Organizations;
 
+use App\Enums\AuditAction;
 use App\Enums\OrganizationRole;
 use App\Models\Invitation;
 use App\Models\Organization;
@@ -38,6 +39,15 @@ class InvitationTest extends TestCase
             'email' => 'invited@example.com',
             'role' => OrganizationRole::Member->value,
         ]);
+
+        $invitation = withinOrganization($organization, fn () => Invitation::query()->where('email', 'invited@example.com')->sole());
+        $entry = auditEntries($organization, AuditAction::InvitationCreated)->sole();
+        $this->assertSame($owner->public_id, $entry->actor_public_id);
+        $this->assertSame($invitation->public_id, $entry->subject_public_id);
+        $this->assertSame('invited@example.com', $entry->subject_label);
+        $this->assertSame(['email' => ['from' => null, 'to' => 'invited@example.com'], 'role' => ['from' => null, 'to' => 'member']], $entry->changes);
+        // Never the secret invitation code.
+        $this->assertStringNotContainsString($invitation->code, json_encode($entry->getAttributes()));
     }
 
     public function test_invitation_email_for_existing_users_uses_login_route()
@@ -162,6 +172,8 @@ class InvitationTest extends TestCase
             ]);
 
         $response->assertForbidden();
+
+        $this->assertCount(0, auditEntries($organization));
     }
 
     public function test_invitations_can_be_cancelled_by_owners()
@@ -185,6 +197,10 @@ class InvitationTest extends TestCase
         $this->assertDatabaseMissing('invitations', [
             'id' => $invitation->id,
         ]);
+
+        $entry = auditEntries($organization, AuditAction::InvitationCancelled)->sole();
+        $this->assertSame($owner->public_id, $entry->actor_public_id);
+        $this->assertSame($invitation->public_id, $entry->subject_public_id);
     }
 
     public function test_invitations_can_be_accepted()
@@ -211,6 +227,15 @@ class InvitationTest extends TestCase
 
         $this->assertTrue($invitedUser->fresh()->belongsToOrganization($organization));
         $this->assertNotNull($invitation->fresh()->accepted_at);
+
+        $this->assertSame(
+            ['invitation.accepted', 'member.joined'],
+            auditEntries($organization)->pluck('action')->all(),
+        );
+        $joined = auditEntries($organization, AuditAction::MemberJoined)->sole();
+        $this->assertSame($invitedUser->public_id, $joined->actor_public_id);
+        $this->assertSame($invitedUser->public_id, $joined->subject_public_id);
+        $this->assertSame(['role' => ['from' => null, 'to' => 'member']], $joined->changes);
     }
 
     public function test_invitations_can_be_declined_by_the_invited_user()
@@ -236,6 +261,10 @@ class InvitationTest extends TestCase
         $this->assertDatabaseMissing('invitations', [
             'id' => $invitation->id,
         ]);
+
+        $entry = auditEntries($organization, AuditAction::InvitationDeclined)->sole();
+        $this->assertSame($invitedUser->public_id, $entry->actor_public_id);
+        $this->assertSame($invitation->public_id, $entry->subject_public_id);
     }
 
     public function test_invitations_cannot_be_declined_by_uninvited_user()
@@ -309,6 +338,8 @@ class InvitationTest extends TestCase
         $response->assertSessionHasErrors('invitation');
 
         $this->assertFalse($uninvitedUser->fresh()->belongsToOrganization($organization));
+
+        $this->assertCount(0, auditEntries($organization));
     }
 
     public function test_expired_invitations_cannot_be_accepted()

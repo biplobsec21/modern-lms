@@ -10,8 +10,12 @@ use App\Domain\Otp\InvalidOtp;
 use App\Domain\Otp\OtpAttemptsExceeded;
 use App\Domain\Otp\OtpExpired;
 use App\Domain\Otp\OtpPurpose;
+use App\Enums\AuditAction;
 use App\Events\Auth\PasswordResetByOtp;
 use App\Models\User;
+use App\Support\Audit\AuditChanges;
+use App\Support\Audit\AuditLog;
+use App\Support\Audit\AuditSubject;
 use App\Support\Auth\UserSessions;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +27,7 @@ class ResetPasswordWithOtp
     public function __construct(
         private readonly VerifyOtp $verifyOtp,
         private readonly UserSessions $sessions,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -61,6 +66,14 @@ class ResetPasswordWithOtp
             ])->save();
 
             $this->sessions->end($user->id);
+
+            $this->audit->recordPlatform(
+                AuditAction::PasswordResetByPasscode,
+                AuditSubject::for($user),
+                ['password' => ['from' => AuditChanges::REDACTED, 'to' => AuditChanges::REDACTED]],
+                metadata: ['sessions_ended' => true],
+                actor: $user,
+            );
 
             PasswordResetByOtp::dispatch($user->id);
 

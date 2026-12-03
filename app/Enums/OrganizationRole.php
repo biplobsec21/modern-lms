@@ -34,6 +34,8 @@ enum OrganizationRole: string
                 OrganizationPermission::UpdateUserRole,
                 OrganizationPermission::ResetUserPassword,
                 OrganizationPermission::UpdateUserMobile,
+                OrganizationPermission::ViewAudit,
+                OrganizationPermission::ExportAudit,
             ],
             self::Member => [],
         };

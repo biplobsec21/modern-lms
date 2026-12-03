@@ -2,6 +2,7 @@
 
 use App\Actions\Auth\SetInitialPassword;
 use App\Domain\Auth\InitialPasswordRejected;
+use App\Enums\AuditAction;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
@@ -20,6 +21,11 @@ test('it sets the password, clears the flag and rotates the remember token', fun
         ->and(Hash::check('my-own-password', $user->password))->toBeTrue()
         ->and($user->remember_token)->not->toBe('old-remember-token')
         ->and($user->remember_token)->toHaveLength(60);
+
+    $entry = platformAuditEntries(AuditAction::InitialPasswordSet)->sole();
+    expect($entry->actor_public_id)->toBe($user->public_id)
+        ->and($entry->changes)->toBe(['password' => ['from' => 'changed', 'to' => 'changed']])
+        ->and(json_encode($entry->getAttributes()))->not->toContain('my-own-password')->not->toContain('temporary-password');
 });
 
 test('it refuses to keep the temporary password', function () {
@@ -29,6 +35,8 @@ test('it refuses to keep the temporary password', function () {
         ->toThrow(InitialPasswordRejected::class, 'Choose a password that is different from your temporary password.');
 
     expect($user->refresh()->must_change_password)->toBeTrue();
+
+    expect(platformAuditEntries())->toBeEmpty();
 });
 
 test('it refuses an account that does not have to change its password', function () {
