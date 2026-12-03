@@ -32,6 +32,7 @@ function routeParameterFixtures(): array
         'user' => fn (array $side): string => $side['member']->public_id,
         'invitation' => fn (array $side): string => $side['invitation']->public_id,
         'role' => fn (array $side): string => $side['role']->public_id,
+        'period' => fn (array $side): string => $side['period']->public_id,
     ];
 }
 
@@ -140,12 +141,14 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('role_has_permissions')->whereIn('role_id', DB::table('roles')->where('organization_id', $a['organization']->id)->select('id'))->orderBy('role_id')->orderBy('permission_id')->get()->map(fn ($row) => (array) $row)->all(),
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
+        DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
         $this->actingAs($b['owner'])->call($method, routeUrl($route, $b, $a), [
             'name' => 'Taken over', 'role' => $a['role']->public_id, 'permissions' => array_map(fn (Permission $permission) => $permission->value, Permission::cases()),
             'mobile' => '01799999999',
+            'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30', 'grades_close_on' => '2027-07-15',
             'password' => 'Changed-Pass-123', 'password_confirmation' => 'Changed-Pass-123',
         ]);
     }
@@ -158,5 +161,6 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('role_has_permissions')->whereIn('role_id', DB::table('roles')->where('organization_id', $a['organization']->id)->select('id'))->orderBy('role_id')->orderBy('permission_id')->get()->map(fn ($row) => (array) $row)->all(),
         $a['organization']->invitations()->pluck('code')->all(),
         $a['member']->fresh()->only(['mobile', 'password']),
+        DB::table('academic_periods')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name', 'starts_on', 'ends_on', 'grades_close_on'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
 });

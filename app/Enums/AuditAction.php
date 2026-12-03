@@ -16,6 +16,11 @@ enum AuditAction: string
     // Organization history ----------------------------------------------------
     case OrganizationCreated = 'organization.created';
     case OrganizationRenamed = 'organization.renamed';
+    case OrganizationUpdated = 'organization.updated';
+
+    case PeriodCreated = 'period.created';
+    case PeriodUpdated = 'period.updated';
+    case PeriodDeleted = 'period.deleted';
 
     /** Retired: kept so older entries display; never recorded (ROL-13). */
     case MemberRoleChanged = 'member.role_changed';
@@ -66,7 +71,8 @@ enum AuditAction: string
     public function group(): AuditActionGroup
     {
         return match ($this) {
-            self::OrganizationCreated, self::OrganizationRenamed => AuditActionGroup::Organization,
+            self::OrganizationCreated, self::OrganizationRenamed, self::OrganizationUpdated => AuditActionGroup::Organization,
+            self::PeriodCreated, self::PeriodUpdated, self::PeriodDeleted => AuditActionGroup::Periods,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
             self::UserCreated, self::UserPasswordReset, self::UserMobileCorrected => AuditActionGroup::UserAdministration,
@@ -116,6 +122,10 @@ enum AuditAction: string
         return match ($this) {
             self::OrganizationCreated => 'Organization created',
             self::OrganizationRenamed => 'Organization renamed',
+            self::OrganizationUpdated => 'Organization details updated',
+            self::PeriodCreated => 'Period created',
+            self::PeriodUpdated => 'Period updated',
+            self::PeriodDeleted => 'Period deleted',
             self::MemberRoleChanged => 'Member role changed',
             self::MemberRoleGranted => 'Role granted',
             self::MemberRoleRevoked => 'Role revoked',

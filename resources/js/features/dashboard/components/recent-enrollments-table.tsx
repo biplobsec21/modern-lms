@@ -7,6 +7,7 @@ import {
     enrollmentStatusTone,
 } from '@/features/dashboard/lib/enrollment-status';
 import type { Enrollment } from '@/features/dashboard/types';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type RecentEnrollmentsTableProps = {
@@ -17,8 +18,8 @@ export type RecentEnrollmentsTableProps = {
 export function RecentEnrollmentsTable({
     enrollments,
 }: RecentEnrollmentsTableProps) {
-    const { t, locale } = useTranslation();
-    const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    const { t } = useTranslation();
+    const { date } = useDateFormat();
 
     const columns: DataTableColumn<Enrollment>[] = [
         {
@@ -39,7 +40,7 @@ export function RecentEnrollmentsTable({
             header: t('Enrolled on'),
             cell: (row) => (
                 <span className="text-muted-foreground">
-                    {dateFormat.format(new Date(row.enrolledOn))}
+                    {date(row.enrolledOn)}
                 </span>
             ),
         },

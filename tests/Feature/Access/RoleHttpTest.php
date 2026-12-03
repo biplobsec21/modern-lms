@@ -88,7 +88,7 @@ it('creates a custom role, optionally starting from another role', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organizations/roles/create', false)
-            ->where('from.permissions', ['user:view', 'access:view-matrix'])
+            ->where('from.permissions', ['period:manage', 'user:view', 'access:view-matrix'])
             ->where('catalogue.3.permissions.1.key', 'role:manage')
             ->where('catalogue.3.permissions.1.separate', true)
             ->where('catalogue.3.permissions.1.held', true));

@@ -8,6 +8,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { UserStatusBadge } from '@/features/users/components/user-status-badge';
 import type { ManagedUser } from '@/features/users/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 import { edit } from '@/routes/users';
 
@@ -29,9 +30,9 @@ export function UsersTable({
     emptyDescription,
     toolbar,
 }: UsersTableProps) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
+    const { date } = useDateFormat();
     const organization = useOrganizationSlug();
-    const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
     const columns: DataTableColumn<ManagedUser>[] = [
         {
@@ -88,9 +89,7 @@ export function UsersTable({
             header: t('Created'),
             cell: (row) => (
                 <span className="text-muted-foreground">
-                    {row.created_at
-                        ? dateFormat.format(new Date(row.created_at))
-                        : '—'}
+                    {row.created_at ? date(row.created_at) : '—'}
                 </span>
             ),
         },

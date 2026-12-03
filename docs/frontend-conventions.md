@@ -5,7 +5,7 @@ Stack: Inertia 3, React 19, TypeScript, Tailwind 4, shadcn/ui (`resources/js/com
 ## Adding a page
 
 1. Create `resources/js/pages/<area>/<name>.tsx` and render it with `Inertia::render('<area>/<name>')`.
-2. The layout is chosen by page name in `resources/js/app.tsx` (`auth/*`, `no-organization` and `organizations/unavailable` → auth layout, `settings/*` and `organizations/settings` → app + settings layout, everything else → app layout). Do not set a layout component on the page; pass layout props only (`Page.layout = { breadcrumbs: [...] }`).
+2. The layout is chosen by page name in `resources/js/app.tsx` (`auth/*`, `no-organization` and `organizations/unavailable` → auth layout, `settings/*`, `organizations/settings` and `organizations/periods/*` → app + settings layout, everything else → app layout). Do not set a layout component on the page; pass layout props only (`Page.layout = { breadcrumbs: [...] }`).
 3. Start the page with `<Head title={t('...')} />` and one `<h1>` (see `pages/dashboard.tsx`).
 4. Link with Wayfinder route helpers (`@/routes/...`), never hard-coded URLs.
 5. Before pushing: `npm run check`, `npm run types:check`, `npm run build`.
@@ -163,6 +163,8 @@ Build pages from these before writing new markup:
 | `DataTable` | `components/data/data-table.tsx` | Compact table with toolbar, row actions, empty and loading states |
 | `Field` | `components/form/field.tsx` | Label, control, hint and announced error with the aria wiring |
 | `MobileInput` / `PasswordInput` | `components/form/` | Mobile number and password controls |
+| `Combobox` | `components/form/combobox.tsx` | Searchable select for long lists (time zones); submits through a hidden input |
+| `useDateFormat` | `hooks/use-date-format.ts` | The only way to show dates: `dateTime`, `date`, `time` in the organization's time zone, `day` for `YYYY-MM-DD` values |
 | `SubmitButton` | `components/form/submit-button.tsx` | Submit with spinner and double-submit guard |
 | `Pagination` / `PaginationLink` | `components/data/` | Result range (live region) and previous/next links for a Laravel paginator (`PaginationMeta` in `types/pagination.ts`) |
 | `SectionCard` | `components/data/section-card.tsx` | A page section: card with an `<h2>`, description and content |

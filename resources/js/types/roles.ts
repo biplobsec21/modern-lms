@@ -7,6 +7,7 @@
 /** Permission keys (`App\Enums\Permission`). */
 export type PermissionKey =
     | 'organization:update'
+    | 'period:manage'
     | 'member:manage'
     | 'invitation:create'
     | 'invitation:cancel'

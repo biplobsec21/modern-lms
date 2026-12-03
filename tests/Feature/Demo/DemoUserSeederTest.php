@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\SystemRole;
+use App\Models\AcademicPeriod;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
@@ -128,4 +129,23 @@ it('refuses to seed without a shared password', function () {
     config(['demo.enabled' => true, 'demo.password' => null]);
 
     expect(fn () => $this->seed(DemoUserSeeder::class))->toThrow(RuntimeException::class);
+});
+
+it('gives each demo organization two sample periods and resets them on a re-run', function () {
+    config(['demo.enabled' => true, 'demo.password' => 'demo-password-1']);
+    $this->seed(DemoUserSeeder::class);
+
+    $home = Organization::query()->where('slug', 'demo-training-center')->sole();
+    withinOrganization($home, fn () => AcademicPeriod::query()->where('name', '2027 Intake 1')->sole()->update(['ends_on' => '2027-07-01', 'grades_close_on' => '2027-07-31']));
+
+    $this->seed(DemoUserSeeder::class);
+
+    foreach (Organization::query()->get() as $organization) {
+        expect(withinOrganization($organization, fn () => AcademicPeriod::query()->orderBy('starts_on')->get()
+            ->map(fn (AcademicPeriod $period) => [$period->name, $period->starts_on->format('Y-m-d'), $period->ends_on->format('Y-m-d'), $period->grades_close_on->format('Y-m-d')])
+            ->all()))->toBe([
+                ['2027 Intake 1', '2027-01-01', '2027-06-30', '2027-07-15'],
+                ['2027 Intake 2', '2027-07-01', '2027-12-31', '2028-01-15'],
+            ]);
+    }
 });

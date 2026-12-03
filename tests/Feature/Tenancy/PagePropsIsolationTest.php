@@ -29,6 +29,7 @@ function organizationPages(array $side): array
         'user' => $side['member']->public_id,
         'invitation' => $side['invitation']->public_id,
         'role' => $side['role']->public_id,
+        'period' => $side['period']->public_id,
     ];
 
     $pages = [];
@@ -76,6 +77,7 @@ it('shows organization B\'s pages without anything of organization A', function 
     $foreign = [
         $a['organization']->slug, $a['organization']->public_id, $a['organization']->name,
         $a['branch']->public_id, $a['branch']->name, $a['invitation']->code, $a['invitation']->public_id, $a['invitation']->mobile,
+        $a['period']->public_id, $a['period']->name,
     ];
 
     foreach (['owner', 'admin', 'member'] as $person) {

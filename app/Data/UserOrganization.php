@@ -16,6 +16,9 @@ readonly class UserOrganization
         public string $name,
         public string $slug,
         public array $roles,
+        // Pages show dates in the organization's zone and its language (ORG-02).
+        public string $timezone,
+        public string $locale,
         public ?bool $isCurrent = null,
     ) {
         //

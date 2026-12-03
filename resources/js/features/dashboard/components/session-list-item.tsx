@@ -1,19 +1,16 @@
 import { Clock, MapPin, Video } from 'lucide-react';
 import type { UpcomingSession } from '@/features/dashboard/types';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type SessionListItemProps = {
     session: UpcomingSession;
-    /** Shared formatter for the start time. */
-    dateTimeFormat: Intl.DateTimeFormat;
 };
 
 /** One upcoming session: title, batch, start time, mode and place. */
-export function SessionListItem({
-    session,
-    dateTimeFormat,
-}: SessionListItemProps) {
+export function SessionListItem({ session }: SessionListItemProps) {
     const { t } = useTranslation();
+    const { dateTime } = useDateFormat();
     const ModeIcon = session.mode === 'online' ? Video : MapPin;
 
     return (
@@ -27,7 +24,9 @@ export function SessionListItem({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                     <Clock aria-hidden="true" className="size-3.5" />
-                    {dateTimeFormat.format(new Date(session.startsAt))}
+                    <time dateTime={session.startsAt}>
+                        {dateTime(session.startsAt)}
+                    </time>
                 </span>
                 <span className="inline-flex items-center gap-1">
                     <ModeIcon aria-hidden="true" className="size-3.5" />

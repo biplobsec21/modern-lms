@@ -3,6 +3,7 @@ import { RoleBadges } from '@/components/data/role-badges';
 import { SectionCard } from '@/components/data/section-card';
 import { UserStatusBadge } from '@/features/users/components/user-status-badge';
 import type { ManagedUser } from '@/features/users/types';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type UserDetailsCardProps = {
@@ -11,10 +12,9 @@ export type UserDetailsCardProps = {
 
 /** Read-only account details of one user. */
 export function UserDetailsCard({ user }: UserDetailsCardProps) {
-    const { t, locale } = useTranslation();
-    const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-    const formatDate = (value: string | null) =>
-        value ? dateFormat.format(new Date(value)) : null;
+    const { t } = useTranslation();
+    const { date } = useDateFormat();
+    const formatDate = (value: string | null) => (value ? date(value) : null);
 
     return (
         <SectionCard title={t('Account details')}>

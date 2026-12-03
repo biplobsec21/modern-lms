@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Permission;
 use App\Enums\SystemRole;
+use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\Organization;
@@ -44,6 +45,7 @@ function twoOrganizations(): array
             ...$people,
             'role' => $role,
             'branch' => Branch::factory()->create(['organization_id' => $organization->id, 'name' => "{$label} Branch {$marker}"]),
+            'period' => AcademicPeriod::factory()->create(['organization_id' => $organization->id, 'name' => "{$label} Intake {$marker}"]),
             'invitation' => Invitation::factory()->create([
                 'organization_id' => $organization->id,
                 'invited_by' => $people['owner']->id,

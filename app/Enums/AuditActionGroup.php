@@ -10,6 +10,7 @@ namespace App\Enums;
 enum AuditActionGroup: string
 {
     case Organization = 'organization';
+    case Periods = 'periods';
     case Membership = 'membership';
     case Invitation = 'invitation';
     case UserAdministration = 'user_administration';
@@ -26,6 +27,7 @@ enum AuditActionGroup: string
     {
         return match ($this) {
             self::Organization => 'Organization',
+            self::Periods => 'Academic periods',
             self::Membership => 'Membership',
             self::Invitation => 'Invitations',
             self::UserAdministration => 'User administration',

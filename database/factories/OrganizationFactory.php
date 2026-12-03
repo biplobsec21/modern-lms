@@ -26,6 +26,15 @@ class OrganizationFactory extends Factory
         ];
     }
 
+    public function withContactDetails(): static
+    {
+        return $this->state(fn () => [
+            'contact_email' => fake()->unique()->companyEmail(),
+            'contact_phone' => '+88029660000',
+            'contact_address' => fake()->address(),
+        ]);
+    }
+
     public function suspended(): static
     {
         return $this->state(fn () => ['status' => OrganizationStatus::Suspended]);

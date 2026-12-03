@@ -59,7 +59,7 @@ it('fills the organization into generated addresses for the rest of the request'
 
     // The controller redirects with to_route() and no organization argument.
     $this->actingAs($owner)
-        ->patch("/{$organization->slug}/settings/organization", ['name' => 'Renamed'])
+        ->patch("/{$organization->slug}/settings/organization", profileForm($organization, ['name' => 'Renamed']))
         ->assertRedirect("/{$organization->slug}/settings/organization");
 });
 

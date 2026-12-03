@@ -6,12 +6,11 @@ import { StatusBadge } from '@/components/data/status-badge';
 import { Button } from '@/components/ui/button';
 import { AuditEntryDetails } from '@/features/audit/components/audit-entry-details';
 import type { AuditEntry } from '@/features/audit/types';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type AuditTableProps = {
     entries: AuditEntry[];
-    /** The organization's time zone; times are shown in it. */
-    timezone: string;
     emptyTitle: string;
     emptyDescription?: string;
     toolbar?: ReactNode;
@@ -22,21 +21,16 @@ export type AuditTableProps = {
  */
 export function AuditTable({
     entries,
-    timezone,
     emptyTitle,
     emptyDescription,
     toolbar,
 }: AuditTableProps) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
+    // Times are shown in the organization's time zone.
+    const { dateTime } = useDateFormat();
     const [selected, setSelected] = useState<AuditEntry | null>(null);
-    const timeFormat = new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: timezone,
-    });
 
-    const formatTime = (entry: AuditEntry) =>
-        timeFormat.format(new Date(entry.occurredAt));
+    const formatTime = (entry: AuditEntry) => dateTime(entry.occurredAt);
 
     const actorName = (entry: AuditEntry) =>
         entry.actor.name ??

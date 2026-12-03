@@ -70,7 +70,6 @@ class AuditLogController extends Controller
                     'group' => $action->group()->value,
                 ], AuditAction::forOrganizations()),
             ],
-            'timezone' => $organization->timezone,
             'maxExportRows' => (int) config('audit.export.max_rows'),
             'can' => [
                 'export' => Gate::allows('exportAudit', $organization),

@@ -55,7 +55,8 @@ test('owners and administrators see the history, newest first', function (string
             ->where('entries.data.0.occurredAt', '2026-12-03T10:00:00+06:00')
             ->where('entries.data.2.action', 'organization.renamed')
             ->where('can.export', true)
-            ->where('timezone', 'Asia/Dhaka'));
+            ->where('currentOrganization.timezone', 'Asia/Dhaka')
+            ->missing('timezone'));
 })->with(['owner', 'admin']);
 
 test('a member without the audit permission is refused and sees nothing', function () {

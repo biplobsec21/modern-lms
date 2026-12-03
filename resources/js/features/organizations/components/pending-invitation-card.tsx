@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 import type { PendingInvitation } from '@/types';
 
@@ -19,11 +20,8 @@ export function PendingInvitationCard({
     onAccept,
     onDecline,
 }: PendingInvitationCardProps) {
-    const { t, locale } = useTranslation();
-    const dateFormat = new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    const { t } = useTranslation();
+    const { dateTime } = useDateFormat();
 
     return (
         <div
@@ -47,9 +45,7 @@ export function PendingInvitationCard({
                         ) : null}
                         {invitation.expiresAt
                             ? t('Expires on :date', {
-                                  date: dateFormat.format(
-                                      new Date(invitation.expiresAt),
-                                  ),
+                                  date: dateTime(invitation.expiresAt),
                               })
                             : null}
                     </p>

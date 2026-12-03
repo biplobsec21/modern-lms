@@ -21,6 +21,7 @@ use App\Http\Controllers\Organizations\InvitationController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationMemberController;
 use App\Http\Controllers\Organizations\RoleController;
+use App\Http\Controllers\Periods\AcademicPeriodController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Users\UserMobileController;
 use App\Http\Controllers\Users\UserPasswordController;
@@ -56,6 +57,13 @@ Route::prefix('{organization}')
         Route::get('settings/roles/{role}/edit', [RoleController::class, 'edit'])->name('organization.roles.edit');
         Route::put('settings/roles/{role}', [RoleController::class, 'update'])->name('organization.roles.update');
         Route::delete('settings/roles/{role}', [RoleController::class, 'destroy'])->name('organization.roles.destroy');
+
+        // Academic and training periods (ORG-14). {period} binds by public
+        // identifier within this organization.
+        Route::get('settings/periods', [AcademicPeriodController::class, 'index'])->name('organization.periods.index');
+        Route::post('settings/periods', [AcademicPeriodController::class, 'store'])->name('organization.periods.store');
+        Route::put('settings/periods/{period}', [AcademicPeriodController::class, 'update'])->name('organization.periods.update');
+        Route::delete('settings/periods/{period}', [AcademicPeriodController::class, 'destroy'])->name('organization.periods.destroy');
 
         // Audit history (AUD-04). The export is a POST: it records an entry.
         Route::get('settings/audit', [AuditLogController::class, 'index'])->name('organization.audit.index');

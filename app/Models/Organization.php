@@ -29,6 +29,9 @@ use LogicException;
  * @property OrganizationStatus $status
  * @property string $timezone
  * @property string $locale
+ * @property string|null $contact_email
+ * @property string|null $contact_phone
+ * @property string|null $contact_address
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -37,7 +40,7 @@ use LogicException;
  * @property-read Collection<int, User> $members
  * @property-read Collection<int, Branch> $branches
  */
-#[Fillable(['name', 'slug', 'status', 'timezone', 'locale'])]
+#[Fillable(['name', 'slug', 'status', 'timezone', 'locale', 'contact_email', 'contact_phone', 'contact_address'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */

@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import {
     Building2,
+    CalendarRange,
     KeyRound,
     LayoutGrid,
     Palette,
@@ -15,6 +16,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as auditIndex } from '@/routes/organization/audit';
+import { index as periodsIndex } from '@/routes/organization/periods';
 import { index as rolesIndex } from '@/routes/organization/roles';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { edit as editProfile } from '@/routes/profile';
@@ -37,6 +39,7 @@ export function useAppNavSections(): NavSection[] {
         permissions.includes('role:manage') ||
         permissions.includes('access:view-matrix');
     const canViewAudit = permissions.includes('audit:view');
+    const canManagePeriods = permissions.includes('period:manage');
 
     return [
         {
@@ -84,6 +87,17 @@ export function useAppNavSections(): NavSection[] {
                                           currentOrganization.slug,
                                       ),
                                       icon: Building2,
+                                  },
+                              ]
+                            : []),
+                        ...(currentOrganization && canManagePeriods
+                            ? [
+                                  {
+                                      title: t('Periods'),
+                                      href: periodsIndex(
+                                          currentOrganization.slug,
+                                      ),
+                                      icon: CalendarRange,
                                   },
                               ]
                             : []),

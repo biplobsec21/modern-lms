@@ -21,6 +21,7 @@ void createInertiaApp({
                 return AuthLayout;
             case name.startsWith('settings/'):
             case name === 'organizations/settings':
+            case name.startsWith('organizations/periods/'):
                 return [AppLayout, SettingsLayout];
             default:
                 return AppLayout;

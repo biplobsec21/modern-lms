@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Organizations;
 
-use App\Actions\Organizations\RenameOrganization;
+use App\Actions\Organizations\UpdateOrganizationProfile;
 use App\Data\RoleOption;
 use App\Enums\MembershipStatus;
 use App\Http\Controllers\Controller;
@@ -13,6 +13,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\Guard;
 use App\Support\Access\MemberRoles;
+use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +48,21 @@ class OrganizationController extends Controller
                 'name' => $organization->name,
                 'slug' => $organization->slug,
             ],
+            // The full profile, for the profile form (ORG-02). Status is shown
+            // only: operators change it.
+            'profile' => [
+                'name' => $organization->name,
+                'contactEmail' => $organization->contact_email,
+                'contactPhone' => $organization->contact_phone,
+                'contactAddress' => $organization->contact_address,
+                'timezone' => $organization->timezone,
+                'locale' => $organization->locale,
+                'status' => $organization->status->value,
+            ],
+            'timezones' => DateTimeZone::listIdentifiers(),
+            'locales' => collect(config()->array('lms.locales'))
+                ->map(fn (string $label, string $code) => ['value' => $code, 'label' => $label])
+                ->values(),
             'members' => $members->map(fn (User $member) => [
                 'publicId' => $member->public_id,
                 'name' => $member->name,
@@ -80,13 +96,15 @@ class OrganizationController extends Controller
         ]);
     }
 
-    public function update(SaveOrganizationRequest $request, Organization $organization, RenameOrganization $renameOrganization): RedirectResponse
+    public function update(SaveOrganizationRequest $request, Organization $organization, UpdateOrganizationProfile $updateProfile): RedirectResponse
     {
-        Gate::authorize('update', $organization);
+        /** @var User $actor */
+        $actor = $request->user();
 
-        $renameOrganization->handle($request->user(), $organization, $request->validated('name'));
+        $organization = $updateProfile->handle($actor, $organization, $request->toData());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organization updated.')]);
+        // The next page is shown in the language just saved, so the toast is too.
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organization updated.', locale: $organization->locale)]);
 
         return to_route('organization.settings.edit');
     }

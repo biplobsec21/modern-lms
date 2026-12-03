@@ -2,9 +2,11 @@ import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { Heading } from '@/components/common/heading';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { usePermission } from '@/hooks/use-permission';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { index as periodsIndex } from '@/routes/organization/periods';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { verify as verifyMobile } from '@/routes/mobile/change';
 import { edit } from '@/routes/profile';
@@ -15,10 +17,12 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { t } = useTranslation();
     const { currentOrganization } = usePage().props;
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
+    // Hides the link only; the server authorizes the page again.
+    const canManagePeriods = usePermission('period:manage');
 
     // `alsoFor`: sub-pages that belong to an item (verifying a new mobile
-    // number is part of the profile settings). The organization entry needs
-    // an organization to point at.
+    // number is part of the profile settings). The organization and periods
+    // entries need an organization to point at.
     const sidebarNavItems: (NavItem & { alsoFor?: NavItem['href'][] })[] = [
         { title: t('Profile'), href: edit(), alsoFor: [verifyMobile()] },
         { title: t('Security'), href: editSecurity() },
@@ -27,6 +31,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('Organization'),
                       href: editOrganization(currentOrganization.slug),
+                  },
+              ]
+            : []),
+        ...(currentOrganization && canManagePeriods
+            ? [
+                  {
+                      title: t('Periods'),
+                      href: periodsIndex(currentOrganization.slug),
                   },
               ]
             : []),

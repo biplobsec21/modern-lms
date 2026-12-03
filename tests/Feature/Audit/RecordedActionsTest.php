@@ -6,7 +6,6 @@ use App\Actions\Access\GrantRole;
 use App\Actions\Access\RevokeRole;
 use App\Actions\Organizations\CreateOrganization;
 use App\Actions\Organizations\RemoveMember;
-use App\Actions\Organizations\RenameOrganization;
 use App\Actions\Users\CorrectUserMobile;
 use App\Actions\Users\CreateOrganizationOwner;
 use App\Actions\Users\CreateUser;
@@ -33,7 +32,7 @@ beforeEach(function () {
 });
 
 test('renaming the organization records the old and new name', function () {
-    app(RenameOrganization::class)->handle($this->admin, $this->organization, 'Bright Future Academy');
+    renameOrganization($this->admin, $this->organization, 'Bright Future Academy');
 
     $entry = auditEntries($this->organization, AuditAction::OrganizationRenamed)->sole();
 
@@ -44,7 +43,7 @@ test('renaming the organization records the old and new name', function () {
 });
 
 test('an unchanged name records nothing', function () {
-    app(RenameOrganization::class)->handle($this->admin, $this->organization, 'Acme Training');
+    renameOrganization($this->admin, $this->organization, 'Acme Training');
 
     expect(auditEntries($this->organization))->toBeEmpty();
 });
@@ -174,7 +173,7 @@ test('removing the last owner or someone holding more is refused and recorded no
 });
 
 test('the history of several actions verifies as intact', function () {
-    app(RenameOrganization::class)->handle($this->admin, $this->organization, 'Renamed Academy');
+    renameOrganization($this->admin, $this->organization, 'Renamed Academy');
     app(GrantRole::class)->handle($this->admin, $this->organization, $this->member, roleTemplate(SystemRole::Teacher));
     withinOrganization($this->organization, fn () => app(RemoveMember::class)->handle($this->owner, $this->organization, $this->member));
 

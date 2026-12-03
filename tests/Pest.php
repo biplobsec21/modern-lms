@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Organizations\OrganizationProfileData;
+use App\Actions\Organizations\UpdateOrganizationProfile;
 use App\Enums\AuditAction;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
@@ -217,4 +219,52 @@ function assertNoSecretsInAuditEntries(): void
     }
 
     expect($found)->toBe([], 'Audit entries hold secrets: '.implode(', ', $found));
+}
+
+/**
+ * The organization's current profile as settings form input, with overrides
+ * (ORG-02).
+ *
+ * @param  array<string, string|null>  $overrides
+ * @return array<string, string|null>
+ */
+function profileForm(Organization $organization, array $overrides = []): array
+{
+    return [
+        'name' => $organization->name,
+        'contact_email' => $organization->contact_email,
+        'contact_phone' => $organization->contact_phone,
+        'contact_address' => $organization->contact_address,
+        'timezone' => $organization->timezone,
+        'locale' => $organization->locale,
+        ...$overrides,
+    ];
+}
+
+/**
+ * The organization's current profile as action input, with overrides in
+ * form-field names.
+ *
+ * @param  array<string, string|null>  $overrides
+ */
+function profileData(Organization $organization, array $overrides = []): OrganizationProfileData
+{
+    $form = profileForm($organization, $overrides);
+
+    return new OrganizationProfileData(
+        name: (string) $form['name'],
+        contactEmail: $form['contact_email'],
+        contactPhone: $form['contact_phone'],
+        contactAddress: $form['contact_address'],
+        timezone: (string) $form['timezone'],
+        locale: (string) $form['locale'],
+    );
+}
+
+/**
+ * Rename through the profile action, keeping the other fields.
+ */
+function renameOrganization(User $actor, Organization $organization, string $name): Organization
+{
+    return app(UpdateOrganizationProfile::class)->handle($actor, $organization, profileData($organization, ['name' => $name]));
 }

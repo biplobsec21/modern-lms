@@ -64,7 +64,7 @@ New files in `app/Actions`, `app/Domain` and `app/Support` declare `strict_types
   (`ShouldDispatchAfterCommit` / `->afterCommit()`), so an outer rollback discards them.
 - Back every invariant with a database constraint as well as application code.
 
-## Worked example: rename an organization
+## Worked example: update the organization profile
 
 `PATCH {organization}/settings/organization` (`organization.settings.update`)
 
@@ -74,13 +74,13 @@ New files in `app/Actions`, `app/Domain` and `app/Support` declare `strict_types
 | Controller | `app/Http/Controllers/Organizations/OrganizationController.php` → `update()` |
 | Form Request | `app/Http/Requests/Organizations/SaveOrganizationRequest.php` |
 | Policy | `app/Policies/OrganizationPolicy.php` → `update()` |
-| Action | `app/Actions/Organizations/RenameOrganization.php` |
-| Domain rule | `app/Domain/Organizations/OrganizationNaming.php`, `InvalidOrganizationName.php` |
+| Action | `app/Actions/Organizations/UpdateOrganizationProfile.php` (input `OrganizationProfileData`) |
+| Domain rule | `app/Domain/Organizations/OrganizationNaming.php`, `InvalidOrganizationName.php`, `ContactPhone.php`, `InvalidOrganizationProfile.php` |
 | Persistence | `app/Models/Organization.php` (row lock + update in a transaction; the slug never changes) |
 | Event | `app/Events/Organizations/OrganizationRenamed.php` (after commit) |
-| Audit entry | `AuditLog::record()` inside the same transaction (`organization.renamed`, old and new name) |
+| Audit entry | `AuditLog::record()` inside the same transaction: `organization.renamed` for a new name, one `organization.updated` with before and after values for the other fields, nothing when nothing changed |
 | Conflict mapping | `app/Http/Responses/DomainExceptionResponse.php`, `bootstrap/app.php` |
-| Tests | `tests/Unit/Domain/Organizations/OrganizationNamingTest.php`, `tests/Feature/Organizations/RenameOrganizationActionTest.php`, `tests/Feature/Organizations/RenameOrganizationHttpTest.php`, `tests/Feature/RequestIdTest.php` |
+| Tests | `tests/Unit/Domain/Organizations/OrganizationNamingTest.php`, `tests/Feature/Organizations/UpdateOrganizationProfileActionTest.php`, `tests/Feature/Organizations/OrganizationProfileHttpTest.php`, `tests/Feature/RequestIdTest.php` |
 
 The domain rule: a new organization's address is derived from its name, so a name must
 yield a non-empty slug. The slug is chosen once (`OrganizationSlugs`) and never changes.
@@ -168,6 +168,45 @@ Use it only when the work is genuinely about more than one organization and ther
 request selecting one. Put the query in one small class in `app/Support/Tenancy`, add it
 to the allow-list with a reason, and give it a test. `withoutGlobalScope(s)` is never
 used.
+
+### Language and time zone of a request
+
+Requirements: "Organization time zone and language apply to its pages" in
+`openspec/specs/organizations/spec.md` (ORG-02).
+
+- **Language.** `App\Http\Middleware\SetLocale` runs in the `web` group before
+  `HandleInertiaRequests`, so the shared `locale`, `direction` and `translations.{locale}`
+  props follow it. It picks, in order:
+  1. the organization in the address (the route's `organization` slug), only when the
+     signed-in person is an active member of it, so a 404 never reveals another
+     organization's language;
+  2. the organization in the session (account pages), re-checked through
+     `UserOrganizations::activeFor`;
+  3. the platform default, `app.locale`.
+
+  It always sets both `app()->setLocale()` and `Carbon::setLocale()`, resetting to the
+  default when no organization applies. A personal preference (ACC-06) will slot in
+  before step 1. Supported languages are `config('lms.locales')`.
+- **Time zone.** Timestamps leave the server as UTC ISO strings. The shared
+  `currentOrganization` carries `timezone` and `locale`, and the frontend formats every
+  date and time with `useDateFormat()` (`resources/js/hooks/use-date-format.ts`), which
+  uses the organization's zone. Calendar days (`YYYY-MM-DD`, such as period dates) go
+  through its date-only formatter, which never shifts a day. Never build
+  `Intl.DateTimeFormat` or call `toLocaleDateString` elsewhere. Server-side day
+  boundaries, such as the audit filters, use the organization's zone.
+
+### Academic periods
+
+`academic_periods` (`App\Models\AcademicPeriod`, ORG-14) is an ordinary
+organization-owned table with a unique `(organization_id, id)` key, so later tables
+(batches, grade closing) reference a period with a composite foreign key
+`(organization_id, academic_period_id)` and can never point into another organization.
+Names are unique per organization (`(organization_id, name)`, compared without case),
+and check constraints keep `ends_on >= starts_on` and `grades_close_on >= ends_on`; the
+`App\Domain\Periods\PeriodDates` rule gives the same checks as field errors. Deleting a
+period is unrestricted until something references it: each later reference adds its own
+restrict and "in use" check. Managing periods needs "Manage academic periods"
+(`period:manage`).
 
 ### Memberships and invitations
 

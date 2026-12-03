@@ -15,14 +15,7 @@ export type UpcomingSessionsCardProps = {
 
 /** The next sessions on the calendar. */
 export function UpcomingSessionsCard({ sessions }: UpcomingSessionsCardProps) {
-    const { t, locale } = useTranslation();
-    const dateTimeFormat = new Intl.DateTimeFormat(locale, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        hour: 'numeric',
-        minute: '2-digit',
-    });
+    const { t } = useTranslation();
 
     return (
         <Card>
@@ -37,11 +30,7 @@ export function UpcomingSessionsCard({ sessions }: UpcomingSessionsCardProps) {
             <CardContent>
                 <ul className="flex flex-col divide-y divide-border">
                     {sessions.map((session) => (
-                        <SessionListItem
-                            key={session.id}
-                            session={session}
-                            dateTimeFormat={dateTimeFormat}
-                        />
+                        <SessionListItem key={session.id} session={session} />
                     ))}
                 </ul>
             </CardContent>

@@ -1,6 +1,7 @@
 import { Phone, RotateCw, X } from 'lucide-react';
 import { IconButton } from '@/components/common/icon-button';
 import { StatusBadge } from '@/components/data/status-badge';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OrganizationInvitation } from '@/types';
 
@@ -26,11 +27,8 @@ export function OrganizationInvitationRow({
     onResend,
     onCancel,
 }: OrganizationInvitationRowProps) {
-    const { t, locale } = useTranslation();
-    const dateFormat = new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    const { t } = useTranslation();
+    const { dateTime } = useDateFormat();
 
     return (
         <li
@@ -62,14 +60,10 @@ export function OrganizationInvitationRow({
                                 <span aria-hidden="true"> · </span>
                                 {invitation.expired
                                     ? t('Expired on :date', {
-                                          date: dateFormat.format(
-                                              new Date(invitation.expiresAt),
-                                          ),
+                                          date: dateTime(invitation.expiresAt),
                                       })
                                     : t('Expires on :date', {
-                                          date: dateFormat.format(
-                                              new Date(invitation.expiresAt),
-                                          ),
+                                          date: dateTime(invitation.expiresAt),
                                       })}
                             </>
                         ) : null}

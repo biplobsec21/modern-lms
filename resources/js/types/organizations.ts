@@ -17,6 +17,10 @@ export type UserOrganization = {
     slug: string;
     /** The roles the user holds there (none when not an active member). */
     roles: HeldOrganizationRole[];
+    /** IANA time zone, e.g. "Asia/Dhaka". Dates on screen are shown in it. */
+    timezone: string;
+    /** Interface language code, e.g. "bn". */
+    locale: string;
     isCurrent?: boolean | null;
 };
 

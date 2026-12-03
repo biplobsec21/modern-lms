@@ -14,11 +14,13 @@ use Illuminate\Support\Str;
  * MariaDB, so this suite runs outside the per-test transaction.
  */
 
+const INVITEES_MIGRATION = 'database/migrations/2026_12_03_000400_bind_invitations_to_invitees.php';
+
 beforeEach(fn () => $this->artisan('migrate:fresh'));
 afterEach(fn () => $this->artisan('migrate:fresh'));
 
 it('moves email invitations to their invitee accounts and back', function () {
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--path' => INVITEES_MIGRATION])->assertSuccessful();
 
     expect(Schema::hasColumn('invitations', 'email'))->toBeTrue()
         ->and(Schema::hasColumn('invitations', 'invitee_id'))->toBeFalse();
@@ -41,13 +43,13 @@ it('moves email invitations to their invitee accounts and back', function () {
         ]);
     }
 
-    $this->artisan('migrate')->assertSuccessful();
+    $this->artisan('migrate', ['--path' => INVITEES_MIGRATION])->assertSuccessful();
 
     expect(Schema::hasColumn('invitations', 'email'))->toBeFalse()
         ->and(DB::table('invitations')->get(['invitee_id', 'mobile'])->map(fn ($row) => (array) $row)->all())
         ->toBe([['invitee_id' => $invitee->id, 'mobile' => '+8801712345678']]);
 
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--path' => INVITEES_MIGRATION])->assertSuccessful();
 
     expect(Schema::hasColumn('invitations', 'invitee_id'))->toBeFalse()
         ->and(DB::table('invitations')->pluck('email')->all())->toBe(['Rahim@Example.com']);

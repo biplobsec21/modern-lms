@@ -26,4 +26,20 @@ return [
 
     'default_timezone' => env('LMS_DEFAULT_TIMEZONE', 'Asia/Dhaka'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Interface languages
+    |--------------------------------------------------------------------------
+    |
+    | Languages the interface ships in, keyed by locale, each labelled in its
+    | own language. An organization's default language is one of these, and
+    | every key needs a lang/{locale}.json file.
+    |
+    */
+
+    'locales' => [
+        'en' => 'English',
+        'bn' => 'বাংলা',
+    ],
+
 ];

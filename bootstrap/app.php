@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveOrganization;
+use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetOrganizationUrlDefaults;
 use App\Http\Responses\DomainExceptionResponse;
 use App\Support\Tenancy\UserOrganizations;
@@ -29,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            // Before Inertia shares the locale and its translations.
+            SetLocale::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             SetOrganizationUrlDefaults::class,

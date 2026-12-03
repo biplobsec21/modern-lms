@@ -17,6 +17,7 @@ namespace App\Enums;
 enum Permission: string
 {
     case UpdateOrganization = 'organization:update';
+    case ManageAcademicPeriods = 'period:manage';
 
     case ManageMembers = 'member:manage';
     case CreateInvitation = 'invitation:create';
@@ -37,7 +38,7 @@ enum Permission: string
     public function group(): PermissionGroup
     {
         return match ($this) {
-            self::UpdateOrganization => PermissionGroup::Organization,
+            self::UpdateOrganization, self::ManageAcademicPeriods => PermissionGroup::Organization,
             self::ManageMembers, self::CreateInvitation, self::CancelInvitation => PermissionGroup::Membership,
             self::ViewUsers, self::CreateUser, self::ResetUserPassword, self::UpdateUserMobile => PermissionGroup::UserAdministration,
             self::ManageRoleAssignments, self::ManageRoles, self::ViewPermissionMatrix => PermissionGroup::Access,
@@ -54,6 +55,7 @@ enum Permission: string
         return match ($this) {
             self::ManageRoles => true,
             self::UpdateOrganization,
+            self::ManageAcademicPeriods,
             self::ManageMembers,
             self::CreateInvitation,
             self::CancelInvitation,
@@ -78,6 +80,7 @@ enum Permission: string
         return match ($this) {
             self::ManageRoles => [SystemRole::Owner],
             self::ViewUsers,
+            self::ManageAcademicPeriods,
             self::ViewPermissionMatrix => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
             self::UpdateOrganization,
             self::ManageMembers,
@@ -99,6 +102,7 @@ enum Permission: string
     {
         return match ($this) {
             self::UpdateOrganization => 'Update the organization',
+            self::ManageAcademicPeriods => 'Manage academic periods',
             self::ManageMembers => 'Manage members',
             self::CreateInvitation => 'Send invitations',
             self::CancelInvitation => 'Cancel invitations',

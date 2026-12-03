@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Audit;
 
+use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\Organization;
@@ -35,6 +36,7 @@ final readonly class AuditSubject
             $model instanceof Invitation => new self('invitation', $model->public_id, $model->mobile),
             $model instanceof Branch => new self('branch', $model->public_id, $model->name),
             $model instanceof Role => new self('role', $model->public_id, $model->name),
+            $model instanceof AcademicPeriod => new self('period', $model->public_id, $model->name),
             default => throw new InvalidArgumentException('No audit subject mapping for '.$model::class.'.'),
         };
     }

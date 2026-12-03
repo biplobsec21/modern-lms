@@ -100,6 +100,8 @@ trait HasOrganizations
             name: $organization->name,
             slug: $organization->slug,
             roles: array_map(fn (Role $role) => ['name' => $role->name, 'label' => $role->isSystem() ? __($role->label()) : $role->label(), 'system' => $role->isSystem()], $roles),
+            timezone: $organization->timezone,
+            locale: $organization->locale,
             isCurrent: $this->isCurrentOrganization($organization),
         );
     }

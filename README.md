@@ -59,6 +59,8 @@ After `php artisan migrate --force` on every deploy, bring the permission catalo
 php artisan lms:sync-permissions
 ```
 
+Run it after any release that adds a permission, for example "Manage academic periods" (`period:manage`); until then nobody holds the new permission.
+
 ## Audit log
 
 Every administrative and security action is recorded in an append-only, tamper-evident
@@ -86,6 +88,13 @@ herd php artisan lms:audit:prune
 Both run daily from the scheduler. People holding "View audit history" read their
 organization's history under Settings → Audit log; exporting needs "Export audit history".
 
+## Organization settings
+
+- **Profile** (Settings → Organization, needs "Update the organization"): name, optional contact email, phone (any valid number, stored in international format) and postal address, the time zone (IANA list) and the default language (English or Bangla). The status is shown read-only; only operators change it.
+- **Language and time zone in use:** an organization's pages, including toasts and validation messages, are shown in its default language, and dates and times in its time zone. Account pages follow the organization shown in their navigation; the sign-in page uses the platform default. Changes apply from the next page.
+- **Periods** (Settings → Periods, needs "Manage academic periods", held by owners, administrators and training managers): academic or training periods with a name, start date, end date and grade close date. The end cannot be before the start, grades cannot close before the end, names are unique within the organization (ignoring case and spaces), and periods may overlap.
+- Every profile and period change is recorded in the audit log.
+
 ## Members and invitations
 
 - Owners and admins invite someone who already has an account by their **mobile number**, with a role, under Settings → Organization. The person gets an SMS (and an email if their account has one) and sees the invitation on their dashboard; they accept or decline it there. An invitation works only for the account it was sent to, and expires after 3 days.
@@ -96,14 +105,14 @@ organization's history under Settings → Audit log; exporting needs "Export aud
 
 ## Demo accounts (local only)
 
-Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Running it again resets their names, roles and password.
+Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Each demo organization also gets two periods, "2027 Intake 1" (January to June 2027) and "2027 Intake 2" (July to December 2027). Running it again resets their names, roles, password and the sample periods' dates.
 
 | User type                  | Mobile      | Role (template)      | Can do today                                                |
 | -------------------------- | ----------- | -------------------- | ----------------------------------------------------------- |
 | Platform administrator     | 01300000001 | Administrator        | Everything in the organization except managing roles        |
 | Organization owner         | 01300000002 | Owner                | Everything, including custom roles and the owner role       |
 | Organization administrator | 01300000003 | Administrator        | Users, members, invitations, role grants, audit log         |
-| Training manager           | 01300000004 | Training manager     | View users and the permission matrix                        |
+| Training manager           | 01300000004 | Training manager     | View users and the permission matrix, manage periods        |
 | Teacher                    | 01300000005 | Teacher              | Dashboard and own account (teaching permissions come later) |
 | Assessor                   | 01300000006 | Assistant / assessor | Dashboard and own account                                   |
 | Learner                    | 01300000007 | Learner              | Dashboard and own account                                   |

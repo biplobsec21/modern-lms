@@ -10,6 +10,7 @@ import type {
     AuditFilters,
     PaginatedAuditEntries,
 } from '@/features/audit/types';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
@@ -23,7 +24,6 @@ type Props = {
     entries: PaginatedAuditEntries;
     filters: AuditFilters;
     options: AuditFilterOptions;
-    timezone: string;
     maxExportRows: number;
     can: AuditAbilities;
 };
@@ -32,11 +32,12 @@ export default function OrganizationAudit({
     entries,
     filters,
     options,
-    timezone,
     maxExportRows,
     can,
 }: Props) {
     const { t } = useTranslation();
+    // Times in the table are shown in the organization's time zone.
+    const { timeZone } = useDateFormat();
     const filtered = Object.values(filters).some((value) => value !== null);
 
     return (
@@ -47,7 +48,10 @@ export default function OrganizationAudit({
                     title={t('Audit log')}
                     description={t(
                         'Who changed what in your organization, and when. Times are in :timezone. Exports hold at most :max entries.',
-                        { timezone, max: maxExportRows.toLocaleString() },
+                        {
+                            timezone: timeZone,
+                            max: maxExportRows.toLocaleString(),
+                        },
                     )}
                     actions={
                         can.export ? (
@@ -60,7 +64,6 @@ export default function OrganizationAudit({
 
                 <AuditTable
                     entries={entries.data}
-                    timezone={timezone}
                     emptyTitle={
                         filtered
                             ? t('No entries match these filters')
