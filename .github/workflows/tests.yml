@@ -1,0 +1,112 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: PHP ${{ matrix.php }}${{ matrix.experimental && ' (canary)' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # PHP 8.4 is the required gate. PHP 8.5 is a canary: it reports, but does not fail the run.
+    continue-on-error: ${{ matrix.experimental }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.4'
+            experimental: false
+          - php: '8.5'
+            experimental: true
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: test_lms
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # phpunit.xml sets DB_CONNECTION=mariadb and DB_DATABASE=test_lms for the test run.
+    # .env.testing is git-ignored, so the connection details come from here. Real
+    # environment variables win over the values copied from .env.example.
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: test_lms
+      DB_USERNAME: root
+      DB_PASSWORD: secret
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_mysql, intl, bcmath
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Check PHP code style (Pint)
+        run: composer lint:check
+
+      - name: Static analysis (Larastan)
+        run: composer types:check
+
+      - name: Architecture tests
+        run: composer test:arch
+
+      - name: Run migrations
+        run: php artisan migrate --force --ansi
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Check frontend format and lint
+        run: npm run check
+
+      - name: Check frontend types
+        run: npm run types:check
+
+      - name: Run tests
+        run: php artisan test --ansi

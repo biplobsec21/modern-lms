@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Users\CreateUser;
+use App\Actions\Users\CreateUserData;
+use App\Domain\Identity\MobileNumber;
+use App\Domain\Users\EmailAddressTaken;
+use App\Domain\Users\MobileNumberTaken;
+use App\Domain\Users\NotAMemberOfOrganization;
+use App\Domain\Users\RoleNotAssignable;
+use App\Enums\TeamRole;
+use App\Events\Users\UserCreated;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
+
+require_once __DIR__.'/Support.php';
+
+function newUserData(string $mobile = '01712345678', TeamRole $role = TeamRole::Member, ?string $email = null): CreateUserData
+{
+    return new CreateUserData(
+        name: 'Rahim Uddin',
+        mobile: MobileNumber::parse($mobile, 'BD'),
+        role: $role,
+        temporaryPassword: 'Temp-Pass-12345',
+        email: $email,
+    );
+}
+
+it('creates the user in the organization with the role and a temporary password', function () {
+    Event::fake([UserCreated::class]);
+
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    $user = app(CreateUser::class)->handle($admin, $team, newUserData(role: TeamRole::Admin));
+
+    $user->refresh();
+
+    expect($user->name)->toBe('Rahim Uddin')
+        ->and($user->mobile)->toBe('+8801712345678')
+        ->and($user->email)->toBeNull()
+        ->and($user->must_change_password)->toBeTrue()
+        ->and($user->mobile_verified_at)->toBeNull()
+        ->and($user->first_signed_in_at)->toBeNull()
+        ->and($user->current_team_id)->toBe($team->id)
+        ->and($user->teamRole($team))->toBe(TeamRole::Admin)
+        ->and($user->password)->not->toBe('Temp-Pass-12345')
+        ->and(Hash::check('Temp-Pass-12345', $user->password))->toBeTrue();
+
+    // The user belongs only to the administrator's organization: no personal team.
+    expect($user->teams()->pluck('teams.id')->all())->toBe([$team->id])
+        ->and(Team::where('is_personal', true)->where('name', 'like', 'Rahim%')->exists())->toBeFalse();
+
+    Event::assertDispatchedTimes(UserCreated::class, 1);
+    Event::assertDispatched(fn (UserCreated $event) => $event->userId === $user->id
+        && $event->teamId === $team->id
+        && $event->actorId === $admin->id
+        && $event->role === 'admin'
+        && ! str_contains(serialize($event), 'Temp-Pass-12345'));
+});
+
+it('lets the created user sign in with the mobile number and temporary password', function () {
+    ['team' => $team, 'owner' => $owner] = organizationWithStaff();
+
+    $user = app(CreateUser::class)->handle($owner, $team, newUserData());
+
+    expect(User::findByMobile('01712345678')?->is($user))->toBeTrue()
+        ->and(Auth::validate(['mobile' => '+8801712345678', 'password' => 'wrong-password']))->toBeFalse()
+        ->and(Auth::attempt(['mobile' => '+8801712345678', 'password' => 'Temp-Pass-12345']))->toBeTrue()
+        ->and(Auth::id())->toBe($user->id);
+});
+
+it('stores an optional email address', function () {
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    $user = app(CreateUser::class)->handle($admin, $team, newUserData(email: 'rahim@example.com'));
+
+    expect($user->refresh()->email)->toBe('rahim@example.com')
+        ->and($user->email_verified_at)->toBeNull();
+});
+
+it('refuses a mobile number that already belongs to an account, whatever format it was typed in', function (string $input) {
+    Event::fake([UserCreated::class]);
+
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    User::factory()->create(['mobile' => '+8801712345678']);
+    $before = User::count();
+
+    expect(fn () => app(CreateUser::class)->handle($admin, $team, newUserData($input)))
+        ->toThrow(MobileNumberTaken::class, 'This mobile number already belongs to an account.');
+
+    expect(User::count())->toBe($before);
+
+    Event::assertNotDispatched(UserCreated::class);
+})->with(['01712345678', '+8801712345678', '+880 1712-345678', '8801712345678']);
+
+it('refuses an email address that already belongs to an account', function () {
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    User::factory()->create(['email' => 'taken@example.com']);
+
+    expect(fn () => app(CreateUser::class)->handle($admin, $team, newUserData(email: 'taken@example.com')))
+        ->toThrow(EmailAddressTaken::class);
+
+    expect(User::where('mobile', '+8801712345678')->exists())->toBeFalse();
+});
+
+it('turns a lost race on the unique mobile index into the same refusal', function () {
+    Event::fake([UserCreated::class]);
+
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    // Another request inserts the same number after the up-front check passed.
+    User::creating(function (User $user): void {
+        DB::table('users')->insert([
+            'name' => 'Raced',
+            'mobile' => $user->mobile,
+            'password' => 'x',
+        ]);
+    });
+
+    expect(fn () => app(CreateUser::class)->handle($admin, $team, newUserData()))
+        ->toThrow(MobileNumberTaken::class);
+
+    expect(User::where('name', 'Rahim Uddin')->exists())->toBeFalse();
+
+    Event::assertNotDispatched(UserCreated::class);
+});
+
+it('never lets the owner role be assigned', function (string $actor) {
+    $organization = organizationWithStaff();
+    $before = User::count();
+
+    expect(fn () => app(CreateUser::class)->handle($organization[$actor], $organization['team'], newUserData(role: TeamRole::Owner)))
+        ->toThrow(RoleNotAssignable::class, 'The owner role cannot be assigned.');
+
+    expect(User::count())->toBe($before);
+})->with(['owner', 'admin']);
+
+it('refuses a role above the actor\'s own', function () {
+    ['team' => $team, 'member' => $member] = organizationWithStaff();
+    $before = User::count();
+
+    expect(fn () => app(CreateUser::class)->handle($member, $team, newUserData(role: TeamRole::Admin)))
+        ->toThrow(RoleNotAssignable::class, 'You cannot assign a role above your own.');
+
+    expect(User::count())->toBe($before);
+});
+
+it('refuses an actor who is not a member of the organization', function () {
+    ['team' => $team] = organizationWithStaff();
+    ['admin' => $outsider] = organizationWithStaff('Other Org');
+    $before = User::count();
+
+    expect(fn () => app(CreateUser::class)->handle($outsider, $team, newUserData()))
+        ->toThrow(NotAMemberOfOrganization::class);
+
+    expect(User::count())->toBe($before);
+});
+
+it('creates nothing when the membership cannot be written', function () {
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    $team->memberships()->getModel()::creating(fn () => throw new RuntimeException('membership failed'));
+
+    expect(fn () => app(CreateUser::class)->handle($admin, $team, newUserData()))
+        ->toThrow(RuntimeException::class, 'membership failed');
+
+    expect(User::where('mobile', '+8801712345678')->exists())->toBeFalse();
+});
+
+it('dispatches the event only after the surrounding transaction commits', function () {
+    $received = [];
+    Event::listen(function (UserCreated $event) use (&$received) {
+        $received[] = $event;
+    });
+
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    DB::transaction(function () use ($admin, $team, &$received) {
+        app(CreateUser::class)->handle($admin, $team, newUserData());
+
+        expect($received)->toBeEmpty();
+    });
+
+    expect($received)->toHaveCount(1);
+});
+
+it('never dispatches the event when the surrounding transaction rolls back', function () {
+    $received = [];
+    Event::listen(function (UserCreated $event) use (&$received) {
+        $received[] = $event;
+    });
+
+    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+
+    try {
+        DB::transaction(function () use ($admin, $team) {
+            app(CreateUser::class)->handle($admin, $team, newUserData());
+
+            throw new RuntimeException('later step failed');
+        });
+    } catch (RuntimeException) {
+        // expected
+    }
+
+    expect($received)->toBeEmpty()
+        ->and(User::where('mobile', '+8801712345678')->exists())->toBeFalse();
+});

@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @see https://inertiajs.com/server-side-setup#root-template
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    /**
+     * Language codes that are written right-to-left.
+     *
+     * @var list<string>
+     */
+    private const RTL_LANGUAGES = ['ar', 'dv', 'fa', 'he', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi'];
+
+    /**
+     * Determines the current asset version.
+     *
+     * @see https://inertiajs.com/asset-versioning
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $user = $request->user();
+        $locale = app()->getLocale();
+
+        return [
+            ...parent::share($request),
+            'name' => config('app.name'),
+            'auth' => [
+                'user' => $user ? $this->authUser($user) : null,
+            ],
+            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
+            'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
+            'locale' => $locale,
+            'direction' => $this->direction($locale),
+            // Interface strings for the active locale only. A "once" prop is sent on the
+            // first response and then kept by the client, so later visits do not carry it
+            // again; the locale in the key makes a locale change fetch the new strings.
+            'translations' => Inertia::once(fn (): array => $this->translations($locale))
+                ->as("translations.{$locale}"),
+        ];
+    }
+
+    /**
+     * The signed-in user as the pages see it: an explicit list of fields,
+     * never the whole model, and never a secret.
+     *
+     * @return array{
+     *     id: int,
+     *     name: string,
+     *     mobile: string,
+     *     email: string|null,
+     *     email_verified_at: string|null,
+     *     mobile_verified_at: string|null,
+     *     must_change_password: bool,
+     *     two_factor_enabled: bool,
+     *     created_at: string|null,
+     *     updated_at: string|null,
+     * }
+     */
+    private function authUser(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'mobile' => $user->mobile,
+            'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at?->toJSON(),
+            'mobile_verified_at' => $user->mobile_verified_at?->toJSON(),
+            'must_change_password' => (bool) $user->must_change_password,
+            'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
+            'created_at' => $user->created_at?->toJSON(),
+            'updated_at' => $user->updated_at?->toJSON(),
+        ];
+    }
+
+    /**
+     * Text direction for a locale such as "en", "bn" or "ar_EG".
+     */
+    private function direction(string $locale): string
+    {
+        $language = strtolower((string) preg_replace('/[-_].*$/', '', $locale));
+
+        return in_array($language, self::RTL_LANGUAGES, true) ? 'rtl' : 'ltr';
+    }
+
+    /**
+     * Interface strings from lang/{locale}.json, layered over the fallback
+     * locale so an untranslated key still shows readable text.
+     *
+     * @return array<string, string>
+     */
+    private function translations(string $locale): array
+    {
+        $fallback = (string) config('app.fallback_locale', 'en');
+
+        return [
+            ...$this->translationFile($fallback),
+            ...($locale === $fallback ? [] : $this->translationFile($locale)),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function translationFile(string $locale): array
+    {
+        if (preg_match('/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$/', $locale) !== 1) {
+            return [];
+        }
+
+        $path = lang_path("{$locale}.json");
+
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $lines = json_decode((string) file_get_contents($path), true);
+
+        if (! is_array($lines)) {
+            return [];
+        }
+
+        return array_filter(
+            $lines,
+            fn (mixed $line, mixed $key): bool => is_string($line) && is_string($key),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+}
