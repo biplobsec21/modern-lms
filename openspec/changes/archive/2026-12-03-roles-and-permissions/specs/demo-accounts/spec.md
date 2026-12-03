@@ -3,12 +3,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: Demo users for every user type
-When demo mode is on, the system SHALL provide a seeding command that creates:
+When demo mode is on, the system SHALL provide a seeding command that creates two demo organizations and one verified demo user for each user type that signs in, with a fixed documented mobile number and the shared demo password.
 
-- two demo organizations;
-- one verified demo user for each user type that signs in, with a fixed documented mobile number and the shared demo password.
-
-Each demo user SHALL hold the system role template of its user type. The platform administrator is the exception: it holds the administrator template until platform administration has its own authority. One demo user SHALL belong to both organizations with a different role in each.
+Each demo user SHALL hold its user type's system role template; the platform administrator holds the administrator template until platform administration has its own authority. One demo user SHALL belong to both organizations with a different role in each.
 
 #### Scenario: Seeding creates the personas
 - **WHEN** the demo seeder runs with demo mode on

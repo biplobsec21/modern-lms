@@ -7,15 +7,27 @@ Keeps a trustworthy, tamper-evident history of security-relevant and administrat
 ## Requirements
 
 ### Requirement: Organization actions are audited
-The system SHALL record an audit entry when any of these succeeds: organization renamed or created by an operator; member role changed or member removed; invitation created, cancelled, accepted or declined, including the person joining; user created, role changed, password reset or mobile number corrected by an administrator (AUD-01).
+The system SHALL record an audit entry when any of these succeeds (AUD-01, ROL-09):
+
+- an operator creates the organization, or it is renamed;
+- a member is removed;
+- an invitation is created, cancelled, accepted or declined, including the person joining;
+- an administrator creates a user, resets a password or corrects a mobile number;
+- a role is granted to or revoked from a member;
+- a custom role is created, edited or deleted.
 
 #### Scenario: Administrator changes a role
-- **WHEN** an administrator changes a member's role from member to admin
-- **THEN** one entry records the administrator as actor, the change of role as action, the member as subject, the organization, the time, and the previous and new role
+- **WHEN** an administrator grants a member the teacher role
+- **THEN** one entry records:
+  - the administrator as actor;
+  - the grant as action;
+  - the member as subject;
+  - the organization and the time;
+  - the role granted.
 
 #### Scenario: Invitation accepted
 - **WHEN** a person accepts an invitation
-- **THEN** one entry records the acceptance and the person joining with the invited role
+- **THEN** one entry records the acceptance, and one records the person joining with the invited role
 
 ### Requirement: Account and security actions are audited
 The system SHALL record an audit entry for: sign-in succeeded, failed or blocked after too many attempts; sign-out; password changed, reset by passcode or set for the first time; own mobile number changed; two-factor authentication enabled, confirmed or disabled; recovery codes regenerated; passkey added or removed; account deleted (AUD-01, AUD-06).
@@ -99,13 +111,13 @@ Each entry SHALL be linked to the previous entry of the same history (one histor
 - **THEN** verification starts from the oldest remaining entry and reports the history as intact
 
 ### Requirement: Reviewing the organization audit history
-Organization owners and administrators SHALL be able to open the organization's audit history, newest first, page by page. They SHALL be able to filter it by:
+People holding the "view audit history" permission SHALL be able to open the organization's audit history, newest first, page by page. They SHALL be able to filter it by:
 - date range;
 - actor;
 - action or group of actions;
 - subject.
 
-They SHALL be able to open an entry's details, including its changes and reason. Members without that permission SHALL be refused (AUD-04).
+They SHALL be able to open an entry's details, including its changes and reason. Everyone else SHALL be refused (AUD-04).
 
 #### Scenario: Filter by actor and date
 - **WHEN** an administrator filters by one actor and the last seven days
@@ -115,12 +127,20 @@ They SHALL be able to open an entry's details, including its changes and reason.
 - **WHEN** a member without the audit permission opens the audit history
 - **THEN** access is refused and no entry is shown
 
+#### Scenario: Auditor custom role
+- **WHEN** a person whose only role is a custom "Auditor" role holding "view audit history" opens the audit history
+- **THEN** the history is shown
+
 #### Scenario: Page data
 - **WHEN** the audit history page is shown
 - **THEN** people and records are identified by name and public identifier, never by internal numeric identifiers
 
 ### Requirement: Exporting the organization audit history
-Organization owners and administrators SHALL be able to export the entries matching the current filters as a CSV file. The export SHALL be limited to the organization's own entries and to a configured maximum number of rows, and SHALL itself be recorded as an audit entry naming the filters used (AUD-04, AUD-01).
+People holding the "export audit history" permission SHALL be able to export the entries matching the current filters as a CSV file. The export SHALL:
+
+- be limited to the organization's own entries;
+- hold at most a configured maximum number of rows;
+- be recorded as an audit entry naming the filters used (AUD-04, AUD-01).
 
 #### Scenario: Export with filters
 - **WHEN** an administrator exports with the action group "user administration" selected
@@ -129,6 +149,10 @@ Organization owners and administrators SHALL be able to export the entries match
 #### Scenario: Too many rows
 - **WHEN** the filters match more entries than the configured export maximum
 - **THEN** the administrator is told to narrow the filters and no file is produced
+
+#### Scenario: View without export
+- **WHEN** a person who holds "view audit history" but not "export audit history" requests an export
+- **THEN** the request is refused and no entry is recorded
 
 ### Requirement: Retention
 Retention SHALL be configurable separately for the organization history and the platform history. The defaults SHALL be 24 months and 12 months, and no period below 12 months SHALL be accepted. The rules SHALL be documented. A scheduled run SHALL delete entries older than their period and SHALL record its own entry with the cut-off date and the number of entries removed per history (AUD-05, AUD-09, AUD-06).
