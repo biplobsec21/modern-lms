@@ -7,6 +7,7 @@ namespace App\Jobs\Otp;
 use App\Models\OtpChallenge;
 use App\Support\Sms\SmsDeliveryFailed;
 use App\Support\Sms\SmsSender;
+use App\Support\Tenancy\Jobs\RunsWithoutOrganization;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -18,7 +19,7 @@ use Throwable;
  * The message contains the passcode, so the payload is encrypted on the queue
  * and a failure is reported by challenge ID only.
  */
-final class SendOtpSms implements ShouldBeEncrypted, ShouldQueue
+final class SendOtpSms implements RunsWithoutOrganization, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

@@ -1,0 +1,118 @@
+# Spec Delta
+
+## Purpose
+
+Defines what an organization is on the platform: its identity and lifecycle status, its branches, who belongs to it, and how a person who belongs to several organizations moves between them.
+
+## ADDED Requirements
+
+### Requirement: Organization record
+The system SHALL keep for each organization a name, a slug, a public identifier, a status of active, suspended or archived, a time zone and a default language (ORG-02).
+
+#### Scenario: New organization defaults
+- **WHEN** an operator creates an organization with only a name
+- **THEN** it is active, has a slug derived from the name, and uses the platform's default time zone and language
+
+#### Scenario: Unknown status refused
+- **WHEN** something tries to store a status other than active, suspended or archived
+- **THEN** the change is rejected
+
+### Requirement: Organizations are created only by operators
+The system SHALL let only an operator create an organization, together with its first owner; signed-in users SHALL NOT be able to create or delete organizations, and no organization is personal to one user (ORG-01).
+
+#### Scenario: Operator creates an organization
+- **WHEN** an operator runs the create-administrator command with an organization name and an owner's details
+- **THEN** the organization exists with that person as its owner
+
+#### Scenario: User cannot create one
+- **WHEN** a signed-in user sends a request to create an organization
+- **THEN** no organization is created
+
+#### Scenario: User cannot delete one
+- **WHEN** an organization owner sends a request to delete their organization
+- **THEN** the organization still exists
+
+### Requirement: Stable organization slug
+The system SHALL fix an organization's slug when the organization is created, SHALL keep it unchanged when the organization is renamed, and SHALL refuse slugs that are reserved words or already used (TEN-02).
+
+#### Scenario: Rename keeps the address
+- **WHEN** an owner renames the organization
+- **THEN** its name changes and its pages stay at the same address
+
+#### Scenario: Reserved word
+- **WHEN** an organization is created whose name would produce a reserved slug such as "settings" or "login"
+- **THEN** it receives a different slug that does not clash with any reserved word or application path
+
+#### Scenario: Duplicate name
+- **WHEN** a second organization is created with the same name as an existing one
+- **THEN** it receives its own unique slug
+
+### Requirement: Organization lifecycle status limits access
+The system SHALL let members use an organization's pages only while the organization is active.
+
+#### Scenario: Suspended organization
+- **WHEN** a member opens a page of a suspended organization
+- **THEN** they see a message that the organization is not available and no organization data
+
+#### Scenario: Archived organization
+- **WHEN** a member opens a page of an archived organization
+- **THEN** they see a message that the organization is not available and no organization data
+
+### Requirement: Branches
+The system SHALL let an organization have branches, each with a name and a code that is unique within that organization, and SHALL keep every branch inside exactly one organization (ORG-04).
+
+#### Scenario: Same code in two organizations
+- **WHEN** two organizations each create a branch with code "DHK"
+- **THEN** both branches exist
+
+#### Scenario: Duplicate code in one organization
+- **WHEN** an organization creates a second branch with a code it already uses
+- **THEN** the branch is refused with a message that the code is taken
+
+### Requirement: Membership status
+The system SHALL record each person's membership of an organization with a role and a status of active or suspended, and SHALL treat a suspended membership as no membership for access (business rule 2).
+
+#### Scenario: Suspended member
+- **WHEN** a person whose membership is suspended opens any page of that organization
+- **THEN** the page answers "not found"
+
+#### Scenario: Suspension takes effect at once
+- **WHEN** a membership is suspended while the person is signed in
+- **THEN** their very next request to that organization answers "not found"
+
+### Requirement: Switching organizations
+The system SHALL let a person who belongs to several organizations switch between them, listing only organizations where their membership and the organization are active, and SHALL show only the selected organization's data (ORG-05, ACC-04).
+
+#### Scenario: Switch
+- **WHEN** a person who belongs to two organizations picks the other one in the organization switcher
+- **THEN** they land on that organization's dashboard and see only its data
+
+#### Scenario: Suspended membership not listed
+- **WHEN** a person has an active membership in one organization and a suspended one in another
+- **THEN** the switcher lists only the first organization
+
+### Requirement: Landing after sign-in
+The system SHALL send a person who signs in to the organization they used last when that membership is still active, otherwise to their first active organization by name, otherwise to a page explaining they have no organization yet.
+
+#### Scenario: Last organization
+- **WHEN** a person who last used organization B signs in again
+- **THEN** they land on organization B's dashboard
+
+#### Scenario: Last organization no longer available
+- **WHEN** a person whose membership of their last organization was suspended signs in
+- **THEN** they land on another organization where they are active
+
+#### Scenario: No organization
+- **WHEN** a person with no active membership signs in
+- **THEN** they see a page saying they need an invitation from an organization, with a sign-out option, and no organization data
+
+### Requirement: Organization settings page
+The system SHALL provide owners and administrators with an organization settings page inside the organization's address, where they can rename the organization and manage members and invitations.
+
+#### Scenario: Administrator renames
+- **WHEN** an administrator changes the organization name on the settings page
+- **THEN** the new name is shown everywhere and the slug is unchanged
+
+#### Scenario: Member without permission
+- **WHEN** a member without the update permission submits a new name
+- **THEN** the request is refused and the name is unchanged

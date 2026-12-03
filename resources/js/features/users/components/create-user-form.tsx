@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { RoleSelect } from '@/features/users/components/role-select';
 import { TemporaryPasswordField } from '@/features/users/components/temporary-password-field';
 import type { AssignableRole } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, store } from '@/routes/users';
 
@@ -19,7 +19,7 @@ export type CreateUserFormProps = {
 /** New account: name, mobile, optional email, role and temporary password. */
 export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
     const [password, setPassword] = useState('');
 
     // The least privileged role is the safe default.
@@ -29,7 +29,7 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
 
     return (
         <Form
-            {...store.form(team)}
+            {...store.form(organization)}
             // The server requires a lowercase email address.
             transform={(data) => ({
                 ...data,
@@ -116,7 +116,9 @@ export function CreateUserForm({ assignableRoles }: CreateUserFormProps) {
                             {t('Create user')}
                         </SubmitButton>
                         <Button variant="outline" asChild>
-                            <Link href={index(team)}>{t('Cancel')}</Link>
+                            <Link href={index(organization)}>
+                                {t('Cancel')}
+                            </Link>
                         </Button>
                     </div>
                 </>

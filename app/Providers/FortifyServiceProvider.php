@@ -6,8 +6,8 @@ use App\Actions\Auth\AuthenticateWithMobile;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
-use App\Models\TeamInvitation;
 use App\Rules\Mobile;
+use App\Support\Tenancy\InvitationCodes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -71,7 +71,7 @@ class FortifyServiceProvider extends ServiceProvider
             // Reset is by one-time passcode (routes/password-reset.php), not Fortify's emailed link.
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
-            'teamInvitation' => $this->teamInvitation($request),
+            'invitation' => $this->invitation($request),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
@@ -109,11 +109,11 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Get the pending team invitation context for auth pages.
+     * Get the pending organization invitation context for auth pages.
      *
-     * @return array{code: string, teamName: string}|null
+     * @return array{code: string, organizationName: string}|null
      */
-    private function teamInvitation(Request $request): ?array
+    private function invitation(Request $request): ?array
     {
         $invitationCode = $request->query('invitation');
 
@@ -121,14 +121,7 @@ class FortifyServiceProvider extends ServiceProvider
             return null;
         }
 
-        $invitation = TeamInvitation::query()
-            ->with('team')
-            ->where('code', $invitationCode)
-            ->whereNull('accepted_at')
-            ->where(fn ($query) => $query
-                ->whereNull('expires_at')
-                ->orWhere('expires_at', '>=', now()))
-            ->first();
+        $invitation = app(InvitationCodes::class)->findPending($invitationCode);
 
         if (! $invitation) {
             return null;
@@ -136,7 +129,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         return [
             'code' => $invitation->code,
-            'teamName' => $invitation->team->name,
+            'organizationName' => $invitation->organization->name,
         ];
     }
 }

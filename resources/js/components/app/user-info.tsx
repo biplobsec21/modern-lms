@@ -1,16 +1,16 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useInitials } from '@/hooks/use-initials';
-import type { Team, User } from '@/types';
+import type { User, UserOrganization } from '@/types';
 
 export function UserInfo({
     user,
     showContact = false,
-    team = null,
+    organization = null,
 }: {
     user: User;
     /** Show the mobile number, and the email address when there is one. */
     showContact?: boolean;
-    team?: Team | null;
+    organization?: UserOrganization | null;
 }) {
     const getInitials = useInitials();
     const showAvatar = Boolean(user.avatar && user.avatar !== '');
@@ -27,12 +27,12 @@ export function UserInfo({
             </Avatar>
             <div className="grid min-w-0 flex-1 text-start text-sm leading-tight">
                 <span className="truncate font-semibold">{user.name}</span>
-                {team ? (
+                {organization ? (
                     <span className="truncate text-xs text-muted-foreground">
-                        {team.name}
+                        {organization.name}
                     </span>
                 ) : null}
-                {!team && showContact ? (
+                {!organization && showContact ? (
                     <>
                         <span
                             dir="ltr"

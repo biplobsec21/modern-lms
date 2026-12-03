@@ -12,16 +12,16 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 test('a user signs in with the number in local form', function () {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'password'])
-        ->assertRedirect(route('dashboard', ['current_team' => $user->currentTeam->slug]));
+        ->assertRedirect(route('dashboard', ['organization' => $user->currentOrganization->slug]));
 
     $this->assertAuthenticatedAs($user);
 });
 
 test('a user signs in with the number in international form', function (string $mobile) {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     $this->post(route('login.store'), ['mobile' => $mobile, 'password' => 'password'])
         ->assertSessionHasNoErrors();
@@ -30,7 +30,7 @@ test('a user signs in with the number in international form', function (string $
 })->with(['+8801712345678', '+880 1712-345678', '8801712345678', '017 1234 5678']);
 
 test('a user without an email address can sign in', function () {
-    $user = User::factory()->withoutEmail()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->withoutEmail()->create(['mobile' => '+8801712345678']);
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'password']);
 
@@ -38,7 +38,7 @@ test('a user without an email address can sign in', function () {
 });
 
 test('an unknown number and a wrong password fail with the same generic message', function () {
-    User::factory()->create(['mobile' => '+8801712345678']);
+    User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     $unknown = $this->post(route('login.store'), ['mobile' => '01812345678', 'password' => 'password']);
     $this->assertGuest();
@@ -55,7 +55,7 @@ test('an unknown number and a wrong password fail with the same generic message'
 });
 
 test('an email address is not accepted as the sign-in identifier', function () {
-    $user = User::factory()->create(['email' => 'person@example.com']);
+    $user = User::factory()->inOrganization()->create(['email' => 'person@example.com']);
 
     $this->post(route('login.store'), ['mobile' => 'person@example.com', 'password' => 'password'])
         ->assertSessionHasErrors(['mobile' => __('auth.failed')]);
@@ -68,7 +68,7 @@ test('an email address is not accepted as the sign-in identifier', function () {
 });
 
 test('repeated failures for one number and address are locked out for a while', function () {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     // Local and international spellings count against the same allowance.
     foreach (['01712345678', '+8801712345678', '01712345678', '+880 1712 345678', '01712345678'] as $mobile) {
@@ -86,7 +86,7 @@ test('repeated failures for one number and address are locked out for a while', 
     $this->assertGuest();
 
     // Another number from the same address is not affected.
-    $other = User::factory()->create(['mobile' => '+8801812345678']);
+    $other = User::factory()->inOrganization()->create(['mobile' => '+8801812345678']);
     $this->post(route('login.store'), ['mobile' => '01812345678', 'password' => 'password']);
     $this->assertAuthenticatedAs($other);
 
@@ -94,7 +94,7 @@ test('repeated failures for one number and address are locked out for a while', 
 });
 
 test('the first successful sign-in is recorded once', function () {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     expect($user->first_signed_in_at)->toBeNull();
 
@@ -113,7 +113,7 @@ test('the first successful sign-in is recorded once', function () {
 });
 
 test('a failed sign-in does not record a first sign-in', function () {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'wrong-password']);
 
@@ -121,7 +121,7 @@ test('a failed sign-in does not record a first sign-in', function () {
 });
 
 test('a password stored with outdated hashing options is rehashed at sign-in', function () {
-    $user = User::factory()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
     User::whereKey($user->id)->toBase()->update(['password' => Hash::make('password', ['rounds' => 5])]);
     $outdated = $user->refresh()->password;
 
@@ -133,7 +133,7 @@ test('a password stored with outdated hashing options is rehashed at sign-in', f
 });
 
 test('password confirmation works for an account identified by mobile', function () {
-    $user = User::factory()->withoutEmail()->create();
+    $user = User::factory()->inOrganization()->withoutEmail()->create();
 
     $this->actingAs($user)
         ->post(route('password.confirm.store'), ['password' => 'wrong-password'])
@@ -146,7 +146,7 @@ test('password confirmation works for an account identified by mobile', function
 });
 
 test('the shared user prop exposes the mobile number', function () {
-    $user = User::factory()->withoutEmail()->create(['mobile' => '+8801712345678']);
+    $user = User::factory()->inOrganization()->withoutEmail()->create(['mobile' => '+8801712345678']);
 
     $this->actingAs($user)
         ->get(route('dashboard'))

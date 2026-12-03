@@ -3,7 +3,7 @@
  * it. The mobile number is the sign-in identifier; email is optional.
  */
 export type User = {
-    id: number;
+    publicId: string;
     name: string;
     mobile: string;
     email: string | null;

@@ -32,7 +32,7 @@ function inertiaHeaders(): array
 
 function flaggedUser(array $attributes = []): User
 {
-    return User::factory()->mustChangePassword()->create([
+    return User::factory()->inOrganization()->mustChangePassword()->create([
         'password' => 'temporary-password',
         ...$attributes,
     ]);
@@ -55,14 +55,14 @@ test('a flagged user is sent to set-password from every application page', funct
 
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route($route, ['current_team' => $user->currentTeam->slug]))
+        ->get(route($route, ['organization' => $user->currentOrganization->slug]))
         ->assertRedirect(route('password.set.edit'));
 })->with([
     'dashboard',
     'profile.edit',
     'security.edit',
     'appearance.edit',
-    'teams.index',
+    'organization.settings.edit',
     'home',
     'password.confirm',
 ]);
@@ -155,7 +155,7 @@ test('setting a new password clears the flag and opens the app', function () {
             'password_confirmation' => 'my-own-password',
         ])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard', ['current_team' => $user->currentTeam->slug]));
+        ->assertRedirect(route('dashboard', ['organization' => $user->currentOrganization->slug]));
 
     $user->refresh();
 
@@ -182,7 +182,7 @@ test('the new password works at the next sign-in and the temporary one does not'
     $this->assertGuest();
 
     $this->post(route('login.store'), ['mobile' => '01712345678', 'password' => 'my-own-password'])
-        ->assertRedirect(route('dashboard', ['current_team' => $user->currentTeam->slug]));
+        ->assertRedirect(route('dashboard', ['organization' => $user->currentOrganization->slug]));
     $this->assertAuthenticatedAs($user);
 });
 
@@ -222,22 +222,22 @@ test('the new password must be confirmed and meet the password rules', function 
 ]);
 
 test('a user who does not have to change their password is sent to the dashboard', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->inOrganization()->create();
 
     $this->actingAs($user)
         ->get(route('password.set.edit'))
-        ->assertRedirect(route('dashboard', ['current_team' => $user->currentTeam->slug]));
+        ->assertRedirect(route('dashboard', ['organization' => $user->currentOrganization->slug]));
 });
 
 test('the endpoint does not change the password of a user who is not flagged', function () {
-    $user = User::factory()->create(['remember_token' => 'kept-token']);
+    $user = User::factory()->inOrganization()->create(['remember_token' => 'kept-token']);
 
     $this->actingAs($user)
         ->put(route('password.set.update'), [
             'password' => 'sneaky-password',
             'password_confirmation' => 'sneaky-password',
         ])
-        ->assertRedirect(route('dashboard', ['current_team' => $user->currentTeam->slug]));
+        ->assertRedirect(route('dashboard', ['organization' => $user->currentOrganization->slug]));
 
     $user->refresh();
 

@@ -36,26 +36,40 @@ php artisan test
 ```
 
 ```bash
+php artisan test --group=isolation
+```
+
+The last one is the tenant isolation suite: it proves one organization's data can never be reached from another. CI runs it as its own step, "Tenant isolation suite (release gate)", before the full test run. In the GitHub repository settings, make the `tests` workflow a required status check on the `main` branch protection rule so a failure blocks merging; the repository cannot set that itself.
+
+To start over with a clean development database and the demo data:
+
+```bash
+herd php artisan migrate:fresh --seed
+```
+
+```bash
 composer ci:check
 ```
 
 ## Demo accounts (local only)
 
-Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" and one user per user type. Running it again resets their names, roles and password.
+Sign-in is by mobile number and password. With `DEMO_MODE=true` in `.env`, `herd php artisan db:seed` creates the organization "Demo Training Center" (`/demo-training-center/`) with one user per user type, and a second organization "Demo Skills Institute" (`/demo-skills-institute/`). Running it again resets their names, roles and password.
 
-| User type                  | Mobile      | Team role for now |
-| -------------------------- | ----------- | ----------------- |
-| Platform administrator     | 01300000001 | admin             |
-| Organization owner         | 01300000002 | owner             |
-| Organization administrator | 01300000003 | admin             |
-| Training manager           | 01300000004 | admin             |
-| Teacher                    | 01300000005 | member            |
-| Assessor                   | 01300000006 | member            |
-| Learner                    | 01300000007 | member            |
-| Guardian                   | 01300000008 | member            |
+| User type                  | Mobile      | Organization role for now |
+| -------------------------- | ----------- | ------------------------- |
+| Platform administrator     | 01300000001 | admin                     |
+| Organization owner         | 01300000002 | owner                     |
+| Organization administrator | 01300000003 | admin                     |
+| Training manager           | 01300000004 | admin                     |
+| Teacher                    | 01300000005 | member                    |
+| Assessor                   | 01300000006 | member                    |
+| Learner                    | 01300000007 | member                    |
+| Guardian                   | 01300000008 | member                    |
 
+- The training manager (`01300000004`) is also a member of Demo Skills Institute. Sign in as them to try the organization switcher and to see that each organization shows only its own users.
+- Every organization page lives under its address, for example `/demo-training-center/dashboard` and `/demo-training-center/users`. Someone who is not a member of an organization gets "not found" there.
 - Password for all of them: `DEMO_USER_PASSWORD` in `.env`.
 - One-time passcode: `DEMO_OTP` in `.env` is accepted wherever a passcode is asked for. The real passcode also works; with `SMS_DRIVER=log` it is written to `storage/logs/laravel.log` once the queue worker has run (`herd composer dev` runs one).
 - The list of personas and their role mapping is in `config/demo.php`.
 - The application refuses to boot in production if any `DEMO_*` value is set.
-- There is no public sign-up. Create the first owner of a real organization with `herd php artisan lms:create-admin "Name" 017XXXXXXXX --team="Organization name"`; owners and admins add other users from the Users page.
+- There is no public sign-up. Create the first owner of a real organization with `herd php artisan lms:create-admin "Name" 017XXXXXXXX --organization="Organization name"`; owners and admins add other users from the Users page. People cannot create or delete organizations themselves.

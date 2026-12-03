@@ -7,7 +7,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { UserStatusBadge } from '@/features/users/components/user-status-badge';
 import { roleLabel } from '@/lib/role-label';
 import type { ManagedUser } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { edit } from '@/routes/users';
 
@@ -30,7 +30,7 @@ export function UsersTable({
     toolbar,
 }: UsersTableProps) {
     const { t, locale } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
     const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
     const columns: DataTableColumn<ManagedUser>[] = [
@@ -40,7 +40,7 @@ export function UsersTable({
             cell: (row) => (
                 <span className="inline-flex items-center gap-2">
                     <Link
-                        href={edit([team, row.id])}
+                        href={edit([organization, row.publicId])}
                         className="font-medium underline-offset-4 hover:underline"
                     >
                         {row.name}
@@ -102,7 +102,7 @@ export function UsersTable({
             caption={t('Users')}
             columns={columns}
             rows={users}
-            getRowKey={(row) => row.id}
+            getRowKey={(row) => row.publicId}
             emptyTitle={emptyTitle}
             emptyDescription={emptyDescription}
             toolbar={toolbar}
@@ -113,7 +113,7 @@ export function UsersTable({
             rowActions={(row) => (
                 <DropdownMenuItem asChild>
                     <Link
-                        href={edit([team, row.id])}
+                        href={edit([organization, row.publicId])}
                         className="block w-full cursor-pointer"
                     >
                         {t('Edit')}

@@ -15,7 +15,7 @@ use Illuminate\Validation\Rules\Password;
 #[Signature('lms:create-admin
     {name : Full name of the administrator}
     {mobile : Mobile number, local or international form}
-    {--team= : Name of the organization (default: "<name>\'s Organization")}
+    {--organization= : Name of the organization (default: "<name>\'s Organization")}
     {--password= : Temporary password (default: a random one, printed once)}')]
 #[Description('Create the first administrator (owner) of a new organization')]
 class CreateAdmin extends Command
@@ -27,7 +27,7 @@ class CreateAdmin extends Command
     {
         $name = Str::squish((string) $this->argument('name'));
         $mobileInput = (string) $this->argument('mobile');
-        $teamOption = $this->option('team');
+        $organizationOption = $this->option('organization');
         $passwordOption = $this->option('password');
 
         if ($name === '' || mb_strlen($name) > 255) {
@@ -59,17 +59,17 @@ class CreateAdmin extends Command
             }
         }
 
-        $teamName = is_string($teamOption) && trim($teamOption) !== '' ? $teamOption : "{$name}'s Organization";
+        $organizationName = is_string($organizationOption) && trim($organizationOption) !== '' ? $organizationOption : "{$name}'s Organization";
 
         try {
-            $user = $createOrganizationOwner->handle($name, $mobile, $teamName, $password);
+            $user = $createOrganizationOwner->handle($name, $mobile, $organizationName, $password);
         } catch (DomainException $exception) {
             $this->components->error(__($exception->getMessage(), $exception->replacements()));
 
             return self::FAILURE;
         }
 
-        $this->components->info("Owner account created for {$user->name} ({$user->mobile}) in \"{$user->currentTeam?->name}\".");
+        $this->components->info("Owner account created for {$user->name} ({$user->mobile}) in \"{$user->currentOrganization?->name}\".");
 
         if ($generated) {
             $this->line("  Temporary password: {$password}");

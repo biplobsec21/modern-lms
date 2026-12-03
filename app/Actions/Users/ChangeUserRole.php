@@ -8,10 +8,10 @@ use App\Domain\Users\CannotChangeRole;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Domain\Users\RoleNotAssignable;
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use App\Events\Users\UserRoleChanged;
 use App\Models\Membership;
-use App\Models\Team;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -28,11 +28,11 @@ class ChangeUserRole
      * @throws CannotChangeRole
      * @throws RoleNotAssignable
      */
-    public function handle(User $actor, Team $team, User $target, TeamRole $role): Membership
+    public function handle(User $actor, Organization $organization, User $target, OrganizationRole $role): Membership
     {
-        return DB::transaction(function () use ($actor, $team, $target, $role): Membership {
+        return DB::transaction(function () use ($actor, $organization, $target, $role): Membership {
             $memberships = Membership::query()
-                ->where('team_id', $team->id)
+                ->where('organization_id', $organization->id)
                 ->whereIn('user_id', [$actor->id, $target->id])
                 ->lockForUpdate()
                 ->get()
@@ -57,7 +57,7 @@ class ChangeUserRole
 
             $membership->update(['role' => $role]);
 
-            UserRoleChanged::dispatch($team->id, $target->id, $actor->id, $previousRole->value, $role->value);
+            UserRoleChanged::dispatch($organization->id, $target->id, $actor->id, $previousRole->value, $role->value);
 
             return $membership;
         });

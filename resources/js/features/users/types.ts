@@ -4,7 +4,7 @@ import type { PaginationMeta } from '@/types/pagination';
 
 /** One user of the organization, as `UserController::present()` sends it. */
 export type ManagedUser = {
-    id: number;
+    publicId: string;
     name: string;
     /** E.164, e.g. "+8801712345678". */
     mobile: string;

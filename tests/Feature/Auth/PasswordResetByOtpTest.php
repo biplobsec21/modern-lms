@@ -36,7 +36,7 @@ beforeEach(function () {
 
 function resetUser(array $attributes = []): User
 {
-    return User::factory()->create(['mobile' => RESET_KNOWN, 'password' => 'old-password', ...$attributes]);
+    return User::factory()->inOrganization()->create(['mobile' => RESET_KNOWN, 'password' => 'old-password', ...$attributes]);
 }
 
 /**
@@ -227,7 +227,7 @@ test('the correct passcode and a valid password reset the password', function ()
         'mobile_verified_at' => null,
         'remember_token' => 'old-remember-token',
     ]);
-    $other = User::factory()->create();
+    $other = User::factory()->inOrganization()->create();
 
     foreach ([$user, $user, $other] as $index => $owner) {
         DB::table('sessions')->insert([

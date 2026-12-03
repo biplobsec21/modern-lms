@@ -1,31 +1,34 @@
 import { usePage } from '@inertiajs/react';
 import {
+    Building2,
     LayoutGrid,
     Palette,
     Settings,
     ShieldCheck,
     UserRound,
-    Users,
     UsersRound,
 } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editOrganization } from '@/routes/organization/settings';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
-import { index as teamsIndex } from '@/routes/teams';
 import { index as usersIndex } from '@/routes/users';
 import type { NavSection } from '@/types';
 
 /** The sidebar's sections and entries for the signed-in user. */
 export function useAppNavSections(): NavSection[] {
-    const { currentTeam } = usePage().props;
+    const { currentOrganization } = usePage().props;
     const { t } = useTranslation();
-    const dashboardUrl = currentTeam ? dashboard(currentTeam.slug) : '/';
+    const dashboardUrl = currentOrganization
+        ? dashboard(currentOrganization.slug)
+        : '/';
     // Only owners and administrators manage users. This hides the link; the
     // server enforces access (`ViewUsers` permission).
     const canManageUsers =
-        currentTeam?.role === 'owner' || currentTeam?.role === 'admin';
+        currentOrganization?.role === 'owner' ||
+        currentOrganization?.role === 'admin';
 
     return [
         {
@@ -36,11 +39,11 @@ export function useAppNavSections(): NavSection[] {
                     href: dashboardUrl,
                     icon: LayoutGrid,
                 },
-                ...(currentTeam && canManageUsers
+                ...(currentOrganization && canManageUsers
                     ? [
                           {
                               title: t('Users'),
-                              href: usersIndex(currentTeam.slug),
+                              href: usersIndex(currentOrganization.slug),
                               icon: UsersRound,
                           },
                       ]
@@ -65,11 +68,17 @@ export function useAppNavSections(): NavSection[] {
                             href: editSecurity(),
                             icon: ShieldCheck,
                         },
-                        {
-                            title: t('Teams'),
-                            href: teamsIndex(),
-                            icon: Users,
-                        },
+                        ...(currentOrganization
+                            ? [
+                                  {
+                                      title: t('Organization'),
+                                      href: editOrganization(
+                                          currentOrganization.slug,
+                                      ),
+                                      icon: Building2,
+                                  },
+                              ]
+                            : []),
                         {
                             title: t('Appearance'),
                             href: editAppearance(),

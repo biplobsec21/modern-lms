@@ -7,9 +7,11 @@ import { dashboard, login } from '@/routes';
  * no register link: accounts are created by an administrator.
  */
 export function WelcomeNav() {
-    const { auth, currentTeam } = usePage().props;
+    const { auth, currentOrganization } = usePage().props;
     const { t } = useTranslation();
-    const dashboardUrl = currentTeam ? dashboard(currentTeam.slug) : '/';
+    const dashboardUrl = currentOrganization
+        ? dashboard(currentOrganization.slug)
+        : '/';
 
     return (
         <header className="mb-6 w-full max-w-[335px] text-sm lg:max-w-4xl">

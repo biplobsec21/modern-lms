@@ -4,7 +4,7 @@ import { MobileInput } from '@/components/form/mobile-input';
 import { SubmitButton } from '@/components/form/submit-button';
 import { SectionCard } from '@/components/data/section-card';
 import type { ManagedUser } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { update as updateMobile } from '@/routes/users/mobile';
 
@@ -15,7 +15,7 @@ export type CorrectMobileFormProps = {
 /** Correct a mobile number before the user's first sign-in. */
 export function CorrectMobileForm({ user }: CorrectMobileFormProps) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
 
     return (
         <SectionCard
@@ -25,7 +25,7 @@ export function CorrectMobileForm({ user }: CorrectMobileFormProps) {
             )}
         >
             <Form
-                {...updateMobile.form([team, user.id])}
+                {...updateMobile.form([organization, user.publicId])}
                 options={{ preserveScroll: true }}
                 className="grid gap-3 sm:max-w-64"
             >

@@ -108,5 +108,10 @@ jobs:
       - name: Check frontend types
         run: npm run types:check
 
+      # TEN-10: organization data must never cross organizations. This runs on
+      # its own so a failure is named in the checks list; it blocks the full run.
+      - name: Tenant isolation suite (release gate)
+        run: php artisan test --group=isolation --ansi
+
       - name: Run tests
         run: php artisan test --ansi

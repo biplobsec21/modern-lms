@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -12,25 +12,25 @@ require_once __DIR__.'/Support.php';
 beforeEach(fn () => $this->withoutVite());
 
 const USER_ROW_KEYS = [
-    'id', 'name', 'mobile', 'email', 'role', 'role_label',
+    'publicId', 'name', 'mobile', 'email', 'role', 'role_label',
     'must_change_password', 'first_signed_in_at', 'created_at', 'is_self',
 ];
 
 it('redirects guests to the login page', function () {
-    ['team' => $team, 'member' => $member] = organizationWithStaff();
+    ['organization' => $staff, 'member' => $member] = organizationWithStaff();
 
-    $this->get(route('users.index', ['current_team' => $team]))->assertRedirect(route('login'));
-    $this->get(route('users.create', ['current_team' => $team]))->assertRedirect(route('login'));
-    $this->get(route('users.edit', ['current_team' => $team, 'user' => $member]))->assertRedirect(route('login'));
+    $this->get(route('users.index', ['organization' => $staff]))->assertRedirect(route('login'));
+    $this->get(route('users.create', ['organization' => $staff]))->assertRedirect(route('login'));
+    $this->get(route('users.edit', ['organization' => $staff, 'user' => $member]))->assertRedirect(route('login'));
 });
 
 it('lists the organization\'s users for an owner or administrator with explicit props only', function (string $actor) {
     $organization = organizationWithStaff();
-    $team = $organization['team'];
+    $staff = $organization['organization'];
     organizationWithStaff('Other Org');
 
     $response = $this->actingAs($organization[$actor])
-        ->get(route('users.index', ['current_team' => $team]))
+        ->get(route('users.index', ['organization' => $staff]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/index', false)
@@ -52,14 +52,14 @@ it('lists the organization\'s users for an owner or administrator with explicit 
 
     $rows = $response->inertiaProps('users.data');
 
-    expect(collect($rows)->pluck('id')->sort()->values()->all())
-        ->toBe(collect([$organization['owner'], $organization['admin'], $organization['member']])->pluck('id')->sort()->values()->all());
+    expect(collect($rows)->pluck('publicId')->sort()->values()->all())
+        ->toBe(collect([$organization['owner'], $organization['admin'], $organization['member']])->pluck('public_id')->sort()->values()->all());
 
     foreach ($rows as $row) {
         expect(array_keys($row))->toBe(USER_ROW_KEYS);
     }
 
-    $self = collect($rows)->firstWhere('id', $organization[$actor]->id);
+    $self = collect($rows)->firstWhere('publicId', $organization[$actor]->public_id);
 
     expect($self['is_self'])->toBeTrue()
         ->and($self['role'])->toBe($actor)
@@ -79,37 +79,37 @@ it('lists the organization\'s users for an owner or administrator with explicit 
 })->with(['owner', 'admin']);
 
 it('searches by name and by mobile number in local or international form', function (string $search) {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
-    $wanted = organizationUser($team, TeamRole::Member, ['name' => 'Zubair Hossain', 'mobile' => '+8801999888777']);
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
+    $wanted = organizationUser($staff, OrganizationRole::Member, ['name' => 'Zubair Hossain', 'mobile' => '+8801999888777']);
 
     $this->actingAs($admin)
-        ->get(route('users.index', ['current_team' => $team, 'search' => $search]))
+        ->get(route('users.index', ['organization' => $staff, 'search' => $search]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/index', false)
             ->has('users.data', 1)
-            ->where('users.data.0.id', $wanted->id)
+            ->where('users.data.0.publicId', $wanted->public_id)
             ->where('filters.search', $search));
 })->with(['Zubair', 'zubair hoss', '01999888777', '+8801999888777', '999888']);
 
 it('treats search wildcards literally', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
 
     $this->actingAs($admin)
-        ->get(route('users.index', ['current_team' => $team, 'search' => '%']))
+        ->get(route('users.index', ['organization' => $staff, 'search' => '%']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('users/index', false)->has('users.data', 0));
 });
 
 it('paginates the list', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
 
     foreach (range(1, 20) as $i) {
-        organizationUser($team, TeamRole::Member);
+        organizationUser($staff, OrganizationRole::Member);
     }
 
     $this->actingAs($admin)
-        ->get(route('users.index', ['current_team' => $team, 'page' => 2]))
+        ->get(route('users.index', ['organization' => $staff, 'page' => 2]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/index', false)
@@ -121,34 +121,34 @@ it('paginates the list', function () {
 });
 
 it('refuses a member without the administrator role', function () {
-    ['team' => $team, 'member' => $member, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $staff, 'member' => $member, 'admin' => $admin] = organizationWithStaff();
 
-    $this->actingAs($member)->get(route('users.index', ['current_team' => $team]))->assertForbidden();
-    $this->actingAs($member)->get(route('users.create', ['current_team' => $team]))->assertForbidden();
-    $this->actingAs($member)->get(route('users.edit', ['current_team' => $team, 'user' => $admin]))->assertForbidden();
-    $this->actingAs($member)->get(route('users.edit', ['current_team' => $team, 'user' => 999999]))->assertForbidden();
+    $this->actingAs($member)->get(route('users.index', ['organization' => $staff]))->assertForbidden();
+    $this->actingAs($member)->get(route('users.create', ['organization' => $staff]))->assertForbidden();
+    $this->actingAs($member)->get(route('users.edit', ['organization' => $staff, 'user' => $admin]))->assertForbidden();
+    $this->actingAs($member)->get(route('users.edit', ['organization' => $staff, 'user' => 999999]))->assertForbidden();
 });
 
-it('refuses the user list of another organization and returns none of its data', function () {
+it('answers not found for the user list of another organization and returns none of its data', function () {
     ['admin' => $admin] = organizationWithStaff();
-    ['team' => $otherTeam, 'member' => $otherMember] = organizationWithStaff('Other Org');
+    ['organization' => $otherOrganization, 'member' => $otherMember] = organizationWithStaff('Other Org');
 
-    $response = $this->actingAs($admin)->get(route('users.index', ['current_team' => $otherTeam]));
+    $response = $this->actingAs($admin)->get(route('users.index', ['organization' => $otherOrganization]));
 
-    $response->assertForbidden();
+    $response->assertNotFound();
 
     expect($response->getContent())->not->toContain($otherMember->mobile)
         ->not->toContain($otherMember->name);
 
-    $this->actingAs($admin)->get(route('users.create', ['current_team' => $otherTeam]))->assertForbidden();
-    $this->actingAs($admin)->get(route('users.edit', ['current_team' => $otherTeam, 'user' => $otherMember]))->assertForbidden();
+    $this->actingAs($admin)->get(route('users.create', ['organization' => $otherOrganization]))->assertNotFound();
+    $this->actingAs($admin)->get(route('users.edit', ['organization' => $otherOrganization, 'user' => $otherMember]))->assertNotFound();
 });
 
 it('reports a user of another organization as not found', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
     ['member' => $otherMember] = organizationWithStaff('Other Org');
 
-    $response = $this->actingAs($admin)->get(route('users.edit', ['current_team' => $team, 'user' => $otherMember]));
+    $response = $this->actingAs($admin)->get(route('users.edit', ['organization' => $staff, 'user' => $otherMember]));
 
     $response->assertNotFound();
 
@@ -156,14 +156,14 @@ it('reports a user of another organization as not found', function () {
         ->not->toContain($otherMember->name);
 
     // Indistinguishable from an account that does not exist at all.
-    $this->actingAs($admin)->get(route('users.edit', ['current_team' => $team, 'user' => 999999]))->assertNotFound();
+    $this->actingAs($admin)->get(route('users.edit', ['organization' => $staff, 'user' => 999999]))->assertNotFound();
 });
 
 it('shows the create page with the roles the actor may assign', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $staff, 'admin' => $admin] = organizationWithStaff();
 
     $response = $this->actingAs($admin)
-        ->get(route('users.create', ['current_team' => $team]))
+        ->get(route('users.create', ['organization' => $staff]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/create', false)
@@ -177,15 +177,15 @@ it('shows the create page with the roles the actor may assign', function () {
 });
 
 it('shows the edit page with what the actor may do to that user', function () {
-    ['team' => $team, 'owner' => $owner, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    ['organization' => $staff, 'owner' => $owner, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
     $member->forceFill(['first_signed_in_at' => null, 'must_change_password' => true])->save();
 
     $response = $this->actingAs($admin)
-        ->get(route('users.edit', ['current_team' => $team, 'user' => $member]))
+        ->get(route('users.edit', ['organization' => $staff, 'user' => $member]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/edit', false)
-            ->where('user.id', $member->id)
+            ->where('user.publicId', $member->public_id)
             ->where('user.mobile', $member->mobile)
             ->where('user.role', 'member')
             ->where('user.must_change_password', true)
@@ -204,7 +204,7 @@ it('shows the edit page with what the actor may do to that user', function () {
 
     // The owner outranks the administrator: nothing can be changed.
     $this->actingAs($admin)
-        ->get(route('users.edit', ['current_team' => $team, 'user' => $owner]))
+        ->get(route('users.edit', ['organization' => $staff, 'user' => $owner]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('users/edit', false)
@@ -214,7 +214,7 @@ it('shows the edit page with what the actor may do to that user', function () {
 
     // Yourself: no role change and no administrator password reset.
     $this->actingAs($admin)
-        ->get(route('users.edit', ['current_team' => $team, 'user' => $admin]))
+        ->get(route('users.edit', ['organization' => $staff, 'user' => $admin]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('user.is_self', true)
@@ -225,7 +225,7 @@ it('shows the edit page with what the actor may do to that user', function () {
     $member->forceFill(['first_signed_in_at' => now()])->save();
 
     $this->actingAs($admin)
-        ->get(route('users.edit', ['current_team' => $team, 'user' => $member]))
+        ->get(route('users.edit', ['organization' => $staff, 'user' => $member]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('can.updateMobile', false)
@@ -234,9 +234,9 @@ it('shows the edit page with what the actor may do to that user', function () {
 });
 
 it('does not require a verified email address', function () {
-    ['team' => $team] = organizationWithStaff();
+    ['organization' => $staff] = organizationWithStaff();
     $admin = User::factory()->withoutEmail()->create();
-    $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
+    $staff->addMember($admin, OrganizationRole::Admin);
 
-    $this->actingAs($admin)->get(route('users.index', ['current_team' => $team]))->assertOk();
+    $this->actingAs($admin)->get(route('users.index', ['organization' => $staff]))->assertOk();
 });

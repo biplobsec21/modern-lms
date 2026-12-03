@@ -13,7 +13,7 @@ import type {
     ManagedUser,
     UserAbilities,
 } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
@@ -34,7 +34,7 @@ type Props = {
 
 export default function UsersEdit({ user, assignableRoles, can }: Props) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
 
     const nothingAllowed =
         !can.updateRole && !can.resetPassword && !can.updateMobile;
@@ -59,7 +59,7 @@ export default function UsersEdit({ user, assignableRoles, can }: Props) {
                     )}
                     actions={
                         <Button variant="outline" asChild>
-                            <Link href={index(team)}>
+                            <Link href={index(organization)}>
                                 <ArrowLeft
                                     aria-hidden="true"
                                     className="rtl:rotate-180"
@@ -98,20 +98,25 @@ export default function UsersEdit({ user, assignableRoles, can }: Props) {
 }
 
 UsersEdit.layout = (props: {
-    currentTeam?: { slug: string } | null;
+    currentOrganization?: { slug: string } | null;
     translations?: Translations;
-    user?: { id: number };
+    user?: { publicId: string };
 }) => ({
     breadcrumbs: [
         {
             title: translate(props.translations, 'Users'),
-            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+            href: props.currentOrganization
+                ? index(props.currentOrganization.slug)
+                : '/',
         },
         {
             title: translate(props.translations, 'Edit user'),
             href:
-                props.currentTeam && props.user
-                    ? edit([props.currentTeam.slug, props.user.id])
+                props.currentOrganization && props.user
+                    ? edit([
+                          props.currentOrganization.slug,
+                          props.user.publicId,
+                      ])
                     : '/',
         },
     ],

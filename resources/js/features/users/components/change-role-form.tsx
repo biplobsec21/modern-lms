@@ -4,7 +4,7 @@ import { SubmitButton } from '@/components/form/submit-button';
 import { RoleSelect } from '@/features/users/components/role-select';
 import { SectionCard } from '@/components/data/section-card';
 import type { AssignableRole, ManagedUser } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { update as updateRole } from '@/routes/users/role';
 
@@ -16,7 +16,7 @@ export type ChangeRoleFormProps = {
 /** Change a user's role (openspec: "Role assignment and change"). */
 export function ChangeRoleForm({ user, assignableRoles }: ChangeRoleFormProps) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
 
     // A role the administrator may not assign (e.g. owner) is not offered,
     // so the select starts empty rather than on a wrong value.
@@ -32,7 +32,7 @@ export function ChangeRoleForm({ user, assignableRoles }: ChangeRoleFormProps) {
             )}
         >
             <Form
-                {...updateRole.form([team, user.id])}
+                {...updateRole.form([organization, user.publicId])}
                 options={{ preserveScroll: true }}
                 className="grid gap-3 sm:max-w-64"
             >

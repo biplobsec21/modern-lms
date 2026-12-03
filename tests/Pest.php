@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Organization;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +46,17 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Run assertions or setup on organization-owned data inside one
+ * organization, the way a request would. Organization-owned models refuse to
+ * be read or written with no organization selected (TEN-04).
+ *
+ * @template T
+ *
+ * @param  Closure(): T  $callback
+ * @return T
+ */
+function withinOrganization(Organization $organization, Closure $callback): mixed
 {
-    // ..
+    return app(CurrentOrganization::class)->runAs($organization, $callback);
 }

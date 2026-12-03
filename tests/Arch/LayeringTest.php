@@ -23,16 +23,7 @@ declare(strict_types=1);
  * New controllers must delegate multi-record writes to an Action (spec 9.2).
  */
 const KIT_CONTROLLERS_USING_DB = [
-    'App\Http\Controllers\Teams\TeamController',
-    'App\Http\Controllers\Teams\TeamInvitationController',
-];
-
-/**
- * Starter-kit actions written before the strict-types rule existed.
- */
-const KIT_ACTIONS_WITHOUT_STRICT_TYPES = [
-    'App\Actions\Fortify',
-    'App\Actions\Teams\CreateTeam',
+    'App\Http\Controllers\Organizations\InvitationController',
 ];
 
 // --- Debugging and configuration hygiene -----------------------------------
@@ -57,8 +48,7 @@ arch('support code declares strict types')
 
 arch('actions declare strict types')
     ->expect('App\Actions')
-    ->toUseStrictTypes()
-    ->ignoring(KIT_ACTIONS_WITHOUT_STRICT_TYPES);
+    ->toUseStrictTypes();
 
 // --- Domain layer (spec 9.4) -----------------------------------------------
 

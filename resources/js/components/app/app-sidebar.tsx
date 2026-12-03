@@ -1,10 +1,10 @@
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { AppSidebarBrand } from '@/components/app/app-sidebar-brand';
 import { NavMain } from '@/components/app/nav-main';
 import { NavSearch } from '@/components/app/nav-search';
 import { NavUser } from '@/components/app/nav-user';
-import { TeamSwitcher } from '@/components/app/team-switcher';
-import type { CreateTeamDialog } from '@/components/app/team-switcher';
+import { OrganizationSwitcher } from '@/components/app/organization-switcher';
 import { useAppNavSections } from '@/components/app/use-app-nav-sections';
 import { useCloseMobileSidebarOnNavigate } from '@/components/app/use-close-mobile-sidebar-on-navigate';
 import {
@@ -17,13 +17,12 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 
-type AppSidebarProps = {
-    /** Enables "New team" in the team switcher. */
-    createTeamDialog?: CreateTeamDialog;
-};
-
-/** The app's sidebar: brand, team switcher, search, navigation, user menu. */
-export function AppSidebar({ createTeamDialog }: AppSidebarProps) {
+/**
+ * The app's sidebar: brand, organization switcher (when the user belongs to
+ * more than one), search, navigation, user menu.
+ */
+export function AppSidebar() {
+    const { organizations } = usePage().props;
     const { isMobile, state } = useSidebar();
     const [query, setQuery] = useState('');
     const sections = useAppNavSections();
@@ -38,11 +37,13 @@ export function AppSidebar({ createTeamDialog }: AppSidebarProps) {
         <Sidebar collapsible="icon" variant="sidebar">
             <SidebarHeader>
                 <AppSidebarBrand />
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <TeamSwitcher createTeamDialog={createTeamDialog} />
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                {organizations.length > 1 ? (
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <OrganizationSwitcher />
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                ) : null}
                 <NavSearch value={query} onChange={setQuery} />
             </SidebarHeader>
 

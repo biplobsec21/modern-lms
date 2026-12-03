@@ -2,36 +2,36 @@
 
 declare(strict_types=1);
 
-use App\Enums\TeamRole;
-use App\Models\Team;
+use App\Enums\OrganizationRole;
+use App\Models\Organization;
 use App\Models\User;
 
 /**
  * An organization with an owner, an administrator and a member.
  *
- * @return array{team: Team, owner: User, admin: User, member: User}
+ * @return array{organization: Organization, owner: User, admin: User, member: User}
  */
 function organizationWithStaff(string $name = 'Acme Training'): array
 {
-    $team = Team::factory()->create(['name' => $name]);
+    $organization = Organization::factory()->create(['name' => $name]);
 
     $people = [];
 
-    foreach (['owner' => TeamRole::Owner, 'admin' => TeamRole::Admin, 'member' => TeamRole::Member] as $key => $role) {
-        $people[$key] = organizationUser($team, $role);
+    foreach (['owner' => OrganizationRole::Owner, 'admin' => OrganizationRole::Admin, 'member' => OrganizationRole::Member] as $key => $role) {
+        $people[$key] = organizationUser($organization, $role);
     }
 
-    return ['team' => $team, ...$people];
+    return ['organization' => $organization, ...$people];
 }
 
 /**
  * @param  array<string, mixed>  $attributes
  */
-function organizationUser(Team $team, TeamRole $role, array $attributes = []): User
+function organizationUser(Organization $organization, OrganizationRole $role, array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
 
-    $team->members()->attach($user, ['role' => $role->value]);
+    $organization->addMember($user, $role);
 
     return $user;
 }

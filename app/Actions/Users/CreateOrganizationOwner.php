@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Actions\Users;
 
-use App\Actions\Teams\CreateTeam;
+use App\Actions\Organizations\CreateOrganization;
 use App\Domain\Identity\MobileNumber;
-use App\Domain\Teams\InvalidTeamName;
-use App\Domain\Teams\TeamNaming;
+use App\Domain\Organizations\InvalidOrganizationName;
+use App\Domain\Organizations\OrganizationNaming;
 use App\Domain\Users\MobileNumberTaken;
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use App\Events\Users\UserCreated;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +20,8 @@ class CreateOrganizationOwner
     use TranslatesUniqueViolations;
 
     public function __construct(
-        private readonly CreateTeam $createTeam,
-        private readonly TeamNaming $naming,
+        private readonly CreateOrganization $createOrganization,
+        private readonly OrganizationNaming $naming,
     ) {}
 
     /**
@@ -30,7 +30,7 @@ class CreateOrganizationOwner
      * Operator-only: there is no acting user. The owner must choose their own
      * password at first sign-in.
      *
-     * @throws InvalidTeamName
+     * @throws InvalidOrganizationName
      * @throws MobileNumberTaken
      */
     public function handle(
@@ -59,9 +59,9 @@ class CreateOrganizationOwner
                 'mobile_verified_at' => null,
             ])->save();
 
-            $team = $this->createTeam->handle($user, $organizationName);
+            $organization = $this->createOrganization->handle($user, $organizationName);
 
-            UserCreated::dispatch($user->id, $team->id, null, TeamRole::Owner->value);
+            UserCreated::dispatch($user->id, $organization->id, null, OrganizationRole::Owner->value);
 
             return $user;
         }));

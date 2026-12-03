@@ -5,7 +5,7 @@ namespace App\Http\Requests\Users;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rules\Password;
 
-class ResetUserPasswordRequest extends TeamUserRequest
+class ResetUserPasswordRequest extends OrganizationUserRequest
 {
     protected function ability(): string
     {

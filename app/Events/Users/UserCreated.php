@@ -16,7 +16,7 @@ class UserCreated implements ShouldDispatchAfterCommit
 
     public function __construct(
         public readonly int $userId,
-        public readonly int $teamId,
+        public readonly int $organizationId,
         public readonly ?int $actorId,
         public readonly string $role,
     ) {}

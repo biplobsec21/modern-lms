@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\TeamRole;
-use App\Models\Team;
-use App\Models\TeamInvitation;
+use App\Enums\OrganizationRole;
+use App\Models\Invitation;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -25,14 +25,14 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_login_screen_includes_team_invitation_context()
+    public function test_login_screen_includes_organization_invitation_context()
     {
-        $owner = User::factory()->create();
-        $team = Team::factory()->create(['name' => 'Laravel Team']);
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $owner = User::factory()->inOrganization()->create();
+        $organization = Organization::factory()->create(['name' => 'Laravel Organization']);
+        $organization->addMember($owner, OrganizationRole::Owner);
 
-        $invitation = TeamInvitation::factory()->create([
-            'team_id' => $team->id,
+        $invitation = Invitation::factory()->create([
+            'organization_id' => $organization->id,
             'email' => 'invited@example.com',
             'invited_by' => $owner->id,
         ]);
@@ -42,14 +42,14 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('auth/login')
-            ->where('teamInvitation.code', $invitation->code)
-            ->where('teamInvitation.teamName', 'Laravel Team'),
+            ->where('invitation.code', $invitation->code)
+            ->where('invitation.organizationName', 'Laravel Organization'),
         );
     }
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this->post(route('login.store'), [
             'mobile' => $user->mobile,
@@ -60,9 +60,9 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard'));
     }
 
-    public function test_passkey_login_response_redirects_to_the_current_team_dashboard(): void
+    public function test_passkey_login_response_redirects_to_the_organization_dashboard(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $request = Request::create(route('login', absolute: false), 'GET', server: [
             'HTTP_ACCEPT' => 'application/json',
@@ -73,7 +73,7 @@ class AuthenticationTest extends TestCase
         $jsonResponse = app(PasskeyLoginResponse::class)->toResponse($request);
 
         $this->assertSame(
-            route('dashboard', ['current_team' => $user->personalTeam()->slug]),
+            route('dashboard', ['organization' => $user->currentOrganization->slug]),
             $jsonResponse->getData()->redirect,
         );
     }
@@ -89,7 +89,7 @@ class AuthenticationTest extends TestCase
             'confirmPassword' => true,
         ]);
 
-        $user = User::factory()->withTwoFactor()->create();
+        $user = User::factory()->inOrganization()->withTwoFactor()->create();
 
         $response = $this->post(route('login'), [
             'mobile' => $user->mobile,
@@ -103,7 +103,7 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_not_authenticate_with_invalid_password()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $this->post(route('login.store'), [
             'mobile' => $user->mobile,
@@ -115,7 +115,7 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_logout()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this->actingAs($user)->post(route('logout'));
 
@@ -125,7 +125,7 @@ class AuthenticationTest extends TestCase
 
     public function test_users_are_rate_limited()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         RateLimiter::increment(md5('login'.implode('|', [$user->mobile, '127.0.0.1'])), amount: 5);
 

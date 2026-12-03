@@ -13,7 +13,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_page_is_displayed()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)
@@ -24,7 +24,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_information_can_be_updated()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)
@@ -46,7 +46,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_email_is_stored_in_lowercase()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $this
             ->actingAs($user)
@@ -61,7 +61,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_can_be_updated_without_an_email()
     {
-        $user = User::factory()->withoutEmail()->create();
+        $user = User::factory()->inOrganization()->withoutEmail()->create();
 
         $this
             ->actingAs($user)
@@ -77,7 +77,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_an_empty_email_removes_the_email_address()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $this
             ->actingAs($user)
@@ -89,7 +89,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_an_absent_email_leaves_the_email_address_unchanged()
     {
-        $user = User::factory()->create(['email' => 'kept@example.com']);
+        $user = User::factory()->inOrganization()->create(['email' => 'kept@example.com']);
 
         $this
             ->actingAs($user)
@@ -101,8 +101,8 @@ class ProfileUpdateTest extends TestCase
 
     public function test_two_users_may_both_have_no_email()
     {
-        User::factory()->withoutEmail()->create();
-        $user = User::factory()->create();
+        User::factory()->inOrganization()->withoutEmail()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $this
             ->actingAs($user)
@@ -114,7 +114,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_mobile_number_cannot_be_changed_from_the_profile()
     {
-        $user = User::factory()->create(['mobile' => '+8801712345678']);
+        $user = User::factory()->inOrganization()->create(['mobile' => '+8801712345678']);
 
         $this
             ->actingAs($user)
@@ -137,7 +137,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_page_shares_the_mobile_number_and_no_secrets()
     {
-        $user = User::factory()->withTwoFactor()->create(['mobile' => '+8801712345678']);
+        $user = User::factory()->inOrganization()->withTwoFactor()->create(['mobile' => '+8801712345678']);
 
         $this
             ->actingAs($user)
@@ -147,7 +147,7 @@ class ProfileUpdateTest extends TestCase
                 ->component('settings/profile')
                 ->where('mustVerifyEmail', false)
                 ->where('auth.user', fn ($shared) => array_keys(collect($shared)->all()) === [
-                    'id', 'name', 'mobile', 'email', 'email_verified_at', 'mobile_verified_at',
+                    'publicId', 'name', 'mobile', 'email', 'email_verified_at', 'mobile_verified_at',
                     'must_change_password', 'two_factor_enabled', 'created_at', 'updated_at',
                 ])
                 ->where('auth.user.mobile', '+8801712345678')
@@ -159,9 +159,9 @@ class ProfileUpdateTest extends TestCase
 
     public function test_email_must_be_unique_regardless_of_case()
     {
-        User::factory()->create(['email' => 'taken@example.com']);
+        User::factory()->inOrganization()->create(['email' => 'taken@example.com']);
 
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)
@@ -178,7 +178,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)
@@ -196,7 +196,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_user_can_delete_their_account()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)
@@ -214,7 +214,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_correct_password_must_be_provided_to_delete_account()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->inOrganization()->create();
 
         $response = $this
             ->actingAs($user)

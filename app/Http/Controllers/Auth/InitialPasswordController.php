@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Auth\SetInitialPassword;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SetInitialPasswordRequest;
-use App\Http\Responses\Concerns\RedirectsToCurrentTeam;
+use App\Http\Responses\Concerns\RedirectsToCurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -15,7 +15,7 @@ use Laravel\Fortify\Fortify;
 
 class InitialPasswordController extends Controller
 {
-    use RedirectsToCurrentTeam;
+    use RedirectsToCurrentOrganization;
 
     /**
      * Show the page where a user replaces their temporary password.
@@ -51,6 +51,6 @@ class InitialPasswordController extends Controller
 
     private function toDashboard(Request $request): RedirectResponse
     {
-        return redirect()->to($this->redirectPathForCurrentTeam($request, Fortify::redirects('login')));
+        return redirect()->to($this->redirectPathForCurrentOrganization($request, Fortify::redirects('login')));
     }
 }

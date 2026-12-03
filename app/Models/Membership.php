@@ -2,52 +2,45 @@
 
 namespace App\Models;
 
-use App\Enums\TeamRole;
+use App\Enums\MembershipStatus;
+use App\Enums\OrganizationRole;
+use App\Support\Tenancy\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $team_id
+ * @property int $organization_id
  * @property int $user_id
- * @property TeamRole $role
+ * @property OrganizationRole $role
+ * @property MembershipStatus $status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Team $team
  * @property-read User $user
  */
-#[Fillable(['team_id', 'user_id', 'role'])]
+#[Fillable(['organization_id', 'user_id', 'role', 'status'])]
 class Membership extends Pivot
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'team_members';
+    use BelongsToOrganization;
 
     /**
-     * Indicates if the IDs are auto-incrementing.
-     *
+     * @var string
+     */
+    protected $table = 'organization_memberships';
+
+    /**
      * @var bool
      */
     public $incrementing = true;
 
-    /**
-     * Get the team that the membership belongs to.
-     *
-     * @return BelongsTo<Team, $this>
-     */
-    public function team(): BelongsTo
-    {
-        return $this->belongsTo(Team::class);
-    }
+    protected $attributes = [
+        'status' => 'active',
+    ];
 
     /**
-     * Get the user that belongs to this membership.
-     *
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
@@ -55,15 +48,27 @@ class Membership extends Pivot
         return $this->belongsTo(User::class);
     }
 
+    public function isActive(): bool
+    {
+        return $this->status === MembershipStatus::Active;
+    }
+
     /**
-     * Get the attributes that should be cast.
-     *
+     * @param  Builder<Membership>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('status'), MembershipStatus::Active->value);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
-            'role' => TeamRole::class,
+            'role' => OrganizationRole::class,
+            'status' => MembershipStatus::class,
         ];
     }
 }

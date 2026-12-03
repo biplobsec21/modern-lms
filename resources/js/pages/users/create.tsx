@@ -44,17 +44,21 @@ export default function UsersCreate({ assignableRoles }: Props) {
 }
 
 UsersCreate.layout = (props: {
-    currentTeam?: { slug: string } | null;
+    currentOrganization?: { slug: string } | null;
     translations?: Translations;
 }) => ({
     breadcrumbs: [
         {
             title: translate(props.translations, 'Users'),
-            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+            href: props.currentOrganization
+                ? index(props.currentOrganization.slug)
+                : '/',
         },
         {
             title: translate(props.translations, 'Add user'),
-            href: props.currentTeam ? create(props.currentTeam.slug) : '/',
+            href: props.currentOrganization
+                ? create(props.currentOrganization.slug)
+                : '/',
         },
     ],
 });

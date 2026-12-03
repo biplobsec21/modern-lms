@@ -14,4 +14,16 @@ return [
 
     'phone_region' => env('APP_PHONE_REGION', 'BD'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Default organization time zone
+    |--------------------------------------------------------------------------
+    |
+    | IANA time zone given to a new organization when none is chosen. Times
+    | are stored in UTC and displayed in the organization's zone.
+    |
+    */
+
+    'default_timezone' => env('LMS_DEFAULT_TIMEZONE', 'Asia/Dhaka'),
+
 ];

@@ -16,7 +16,7 @@ import { UserMenuContent } from '@/components/app/user-menu-content';
 import { useTranslation } from '@/hooks/use-translation';
 
 export function NavUser() {
-    const { auth, currentTeam } = usePage().props;
+    const { auth, currentOrganization } = usePage().props;
     const { state, isMobile } = useSidebar();
     const { t } = useTranslation();
 
@@ -31,7 +31,10 @@ export function NavUser() {
                             data-test="sidebar-menu-button"
                         >
                             <span className="sr-only">{t('User menu')}</span>
-                            <UserInfo user={auth.user} team={currentTeam} />
+                            <UserInfo
+                                user={auth.user}
+                                organization={currentOrganization}
+                            />
                             <ChevronsUpDown
                                 aria-hidden="true"
                                 className="ms-auto size-4 text-muted-foreground"

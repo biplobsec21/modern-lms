@@ -6,12 +6,12 @@ use App\Actions\Users\CreateUser;
 use App\Domain\Users\EmailAddressTaken;
 use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\RoleAssignment;
-use App\Enums\TeamPermission;
-use App\Enums\TeamRole;
+use App\Enums\OrganizationPermission;
+use App\Enums\OrganizationRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Models\Membership;
-use App\Models\Team;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -30,14 +30,14 @@ class UserController extends Controller
     /**
      * List the users of the organization.
      */
-    public function index(Request $request, Team $currentTeam): Response
+    public function index(Request $request, Organization $organization): Response
     {
-        Gate::authorize('viewAny', [User::class, $currentTeam]);
+        Gate::authorize('viewAny', [User::class, $organization]);
 
         $actor = $this->actor($request);
         $search = trim($request->string('search')->toString());
 
-        $page = $currentTeam->members()
+        $page = $organization->members()
             ->when($search !== '', fn (Builder $query) => $this->search($query, $search))
             ->orderBy('users.name')
             ->orderBy('users.id')
@@ -59,33 +59,33 @@ class UserController extends Controller
                 ],
             ],
             'filters' => ['search' => $search],
-            'assignableRoles' => $this->assignableRoles($actor, $currentTeam),
-            'can' => $this->abilities($actor, $currentTeam),
+            'assignableRoles' => $this->assignableRoles($actor, $organization),
+            'can' => $this->abilities($actor, $organization),
         ]);
     }
 
     /**
      * Show the form for creating a user.
      */
-    public function create(Request $request, Team $currentTeam): Response
+    public function create(Request $request, Organization $organization): Response
     {
-        Gate::authorize('create', [User::class, $currentTeam]);
+        Gate::authorize('create', [User::class, $organization]);
 
         $actor = $this->actor($request);
 
         return Inertia::render('users/create', [
-            'assignableRoles' => $this->assignableRoles($actor, $currentTeam),
-            'can' => $this->abilities($actor, $currentTeam),
+            'assignableRoles' => $this->assignableRoles($actor, $organization),
+            'can' => $this->abilities($actor, $organization),
         ]);
     }
 
     /**
      * Create a user in the organization.
      */
-    public function store(StoreUserRequest $request, Team $currentTeam, CreateUser $createUser): RedirectResponse
+    public function store(StoreUserRequest $request, Organization $organization, CreateUser $createUser): RedirectResponse
     {
         try {
-            $createUser->handle($request->actor(), $currentTeam, $request->toData());
+            $createUser->handle($request->actor(), $organization, $request->toData());
         } catch (MobileNumberTaken $exception) {
             throw ValidationException::withMessages(['mobile' => __($exception->getMessage())]);
         } catch (EmailAddressTaken $exception) {
@@ -94,38 +94,38 @@ class UserController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User created.')]);
 
-        return to_route('users.index', ['current_team' => $currentTeam->slug]);
+        return to_route('users.index', ['organization' => $organization->slug]);
     }
 
     /**
      * Show the page for managing one user of the organization.
      */
-    public function edit(Request $request, Team $currentTeam, string $user): Response
+    public function edit(Request $request, Organization $organization, string $user): Response
     {
-        // Authorize before the lookup, so only administrators of this team
+        // Authorize before the lookup, so only administrators of this organization
         // can tell an unknown id from a known one.
-        Gate::authorize('viewAny', [User::class, $currentTeam]);
+        Gate::authorize('viewAny', [User::class, $organization]);
 
-        $member = $currentTeam->members()->whereKey($user)->first();
+        $member = $organization->members()->where('users.public_id', $user)->first();
 
         abort_if($member === null, 404);
 
-        Gate::authorize('view', [$member, $currentTeam]);
+        Gate::authorize('view', [$member, $organization]);
 
         $actor = $this->actor($request);
-        $actorRole = $actor->teamRole($currentTeam);
+        $actorRole = $actor->organizationRole($organization);
         $role = $this->membership($member)->role;
-        $can = $this->abilities($actor, $currentTeam);
+        $can = $this->abilities($actor, $organization);
 
         $isSelf = $actor->is($member);
         $outranked = $actorRole === null || $this->roles->outranks($role, $actorRole);
 
         return Inertia::render('users/edit', [
             'user' => $this->present($member, $actor),
-            'assignableRoles' => $this->assignableRoles($actor, $currentTeam),
+            'assignableRoles' => $this->assignableRoles($actor, $organization),
             'can' => [
                 ...$can,
-                'updateRole' => $can['updateRole'] && ! $isSelf && ! $outranked && $role !== TeamRole::Owner,
+                'updateRole' => $can['updateRole'] && ! $isSelf && ! $outranked && $role !== OrganizationRole::Owner,
                 'resetPassword' => $can['resetPassword'] && ! $isSelf && ! $outranked,
                 'updateMobile' => $can['updateMobile'] && ! $outranked && $member->first_signed_in_at === null,
             ],
@@ -172,7 +172,7 @@ class UserController extends Controller
      * The explicit, safe set of fields a user row exposes to the page.
      *
      * @return array{
-     *     id: int,
+     *     publicId: string,
      *     name: string,
      *     mobile: string,
      *     email: string|null,
@@ -189,7 +189,7 @@ class UserController extends Controller
         $role = $this->membership($user)->role;
 
         return [
-            'id' => $user->id,
+            'publicId' => $user->public_id,
             'name' => $user->name,
             'mobile' => $user->mobile,
             'email' => $user->email,
@@ -213,12 +213,12 @@ class UserController extends Controller
     /**
      * @return list<array{value: string, label: string}>
      */
-    private function assignableRoles(User $actor, Team $team): array
+    private function assignableRoles(User $actor, Organization $organization): array
     {
-        $role = $actor->teamRole($team);
+        $role = $actor->organizationRole($organization);
 
         return array_map(
-            fn (TeamRole $role): array => ['value' => $role->value, 'label' => $role->label()],
+            fn (OrganizationRole $role): array => ['value' => $role->value, 'label' => $role->label()],
             $role === null ? [] : $this->roles->assignableBy($role),
         );
     }
@@ -228,16 +228,16 @@ class UserController extends Controller
      *
      * @return array{view: bool, create: bool, updateRole: bool, resetPassword: bool, updateMobile: bool}
      */
-    private function abilities(User $actor, Team $team): array
+    private function abilities(User $actor, Organization $organization): array
     {
-        $role = $actor->teamRole($team);
+        $role = $actor->organizationRole($organization);
 
         return [
-            'view' => $role?->hasPermission(TeamPermission::ViewUsers) ?? false,
-            'create' => $role?->hasPermission(TeamPermission::CreateUser) ?? false,
-            'updateRole' => $role?->hasPermission(TeamPermission::UpdateUserRole) ?? false,
-            'resetPassword' => $role?->hasPermission(TeamPermission::ResetUserPassword) ?? false,
-            'updateMobile' => $role?->hasPermission(TeamPermission::UpdateUserMobile) ?? false,
+            'view' => $role?->hasPermission(OrganizationPermission::ViewUsers) ?? false,
+            'create' => $role?->hasPermission(OrganizationPermission::CreateUser) ?? false,
+            'updateRole' => $role?->hasPermission(OrganizationPermission::UpdateUserRole) ?? false,
+            'resetPassword' => $role?->hasPermission(OrganizationPermission::ResetUserPassword) ?? false,
+            'updateMobile' => $role?->hasPermission(OrganizationPermission::UpdateUserMobile) ?? false,
         ];
     }
 }

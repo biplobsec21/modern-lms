@@ -3,10 +3,14 @@
 namespace Database\Seeders;
 
 use App\Domain\Identity\MobileNumber;
-use App\Enums\TeamRole;
-use App\Models\Team;
+use App\Enums\MembershipStatus;
+use App\Enums\OrganizationRole;
+use App\Enums\OrganizationStatus;
+use App\Models\Membership;
+use App\Models\Organization;
 use App\Models\User;
 use App\Support\Demo\DemoMode;
+use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -32,18 +36,21 @@ class DemoUserSeeder extends Seeder
             throw new RuntimeException('Set DEMO_USER_PASSWORD before seeding demo users.');
         }
 
-        /** @var array<string, array{name: string, mobile: string, role: string}> $personas */
+        /** @var array<string, array{name: string, mobile: string, role: string, also_member_of?: array<string, string>}> $personas */
         $personas = config('demo.personas');
         $region = (string) config('lms.phone_region');
 
-        DB::transaction(function () use ($personas, $region, $password): void {
-            $team = Team::withTrashed()->firstOrNew(['slug' => config('demo.organization.slug')]);
-            $team->forceFill([
-                'name' => config('demo.organization.name'),
-                'slug' => config('demo.organization.slug'),
-                'is_personal' => false,
-                'deleted_at' => null,
-            ])->saveQuietly();
+        /** @var list<array{name: string, slug: string}> $definitions */
+        $definitions = [config('demo.organization'), ...config('demo.other_organizations', [])];
+
+        // Seeding provisions several organizations at once: the one approved
+        // cross-organization path is used for it.
+        Tenancy::acrossOrganizations(fn () => DB::transaction(function () use ($personas, $region, $password, $definitions): void {
+            $organizations = collect($definitions)->mapWithKeys(fn (array $definition): array => [
+                $definition['slug'] => $this->organization($definition['name'], $definition['slug']),
+            ]);
+
+            $home = $organizations->first();
 
             foreach ($personas as $persona) {
                 $mobile = MobileNumber::parse($persona['mobile'], $region)->e164();
@@ -55,14 +62,40 @@ class DemoUserSeeder extends Seeder
                     'password' => $password,
                     'mobile_verified_at' => $user->mobile_verified_at ?? now(),
                     'must_change_password' => false,
-                    'current_team_id' => $team->id,
+                    'current_organization_id' => $home->id,
                 ])->save();
 
-                $team->memberships()->updateOrCreate(
-                    ['user_id' => $user->id],
-                    ['role' => TeamRole::from($persona['role'])],
-                );
+                $this->membership($home, $user, $persona['role']);
+
+                foreach ($persona['also_member_of'] ?? [] as $slug => $role) {
+                    $this->membership($organizations->get($slug), $user, $role);
+                }
             }
-        });
+        }));
+    }
+
+    private function organization(string $name, string $slug): Organization
+    {
+        $organization = Organization::withTrashed()->firstOrNew(['slug' => $slug]);
+
+        $organization->forceFill([
+            'name' => $name,
+            'status' => OrganizationStatus::Active,
+            'deleted_at' => null,
+        ])->save();
+
+        return $organization;
+    }
+
+    private function membership(?Organization $organization, User $user, string $role): void
+    {
+        if ($organization === null) {
+            throw new RuntimeException('A demo persona names an organization that config/demo.php does not define.');
+        }
+
+        Membership::query()->updateOrCreate(
+            ['organization_id' => $organization->id, 'user_id' => $user->id],
+            ['role' => OrganizationRole::from($role), 'status' => MembershipStatus::Active],
+        );
     }
 }

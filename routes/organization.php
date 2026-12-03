@@ -1,0 +1,54 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Organization routes (TEN-02)
+|--------------------------------------------------------------------------
+|
+| Every page that shows or changes an organization's data lives here, under
+| /{organization}/. ResolveOrganization selects the organization before
+| route-model binding, so child models resolve only inside it, and answers
+| "not found" to anyone who is not an active member.
+|
+| Every route added here must get a fixture in the isolation suite
+| (tests/Feature/Tenancy/RouteIsolationTest.php); the suite fails otherwise.
+|
+*/
+
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Organizations\InvitationController;
+use App\Http\Controllers\Organizations\OrganizationController;
+use App\Http\Controllers\Organizations\OrganizationMemberController;
+use App\Http\Controllers\Users\UserController;
+use App\Http\Controllers\Users\UserMobileController;
+use App\Http\Controllers\Users\UserPasswordController;
+use App\Http\Controllers\Users\UserRoleController;
+use App\Http\Middleware\ResolveOrganization;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('{organization}')
+    ->middleware(['auth', ResolveOrganization::class])
+    ->group(function () {
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+        // Organization settings (rename, members, invitations).
+        Route::get('settings/organization', [OrganizationController::class, 'edit'])->name('organization.settings.edit');
+        Route::patch('settings/organization', [OrganizationController::class, 'update'])->name('organization.settings.update');
+        Route::patch('settings/organization/members/{user}', [OrganizationMemberController::class, 'update'])->name('organization.members.update');
+        Route::delete('settings/organization/members/{user}', [OrganizationMemberController::class, 'destroy'])->name('organization.members.destroy');
+        Route::post('settings/organization/invitations', [InvitationController::class, 'store'])->name('organization.invitations.store');
+        Route::delete('settings/organization/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('organization.invitations.destroy');
+
+        // User administration. Accounts are identified by mobile number and
+        // email is optional, so these pages carry no email-verification
+        // middleware. Users are addressed by public identifier (TEN-11).
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::get('users/create', [UserController::class, 'create'])->name('users.create');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+        Route::patch('users/{user}/role', [UserRoleController::class, 'update'])->name('users.role.update');
+        Route::put('users/{user}/password', [UserPasswordController::class, 'update'])
+            ->middleware('throttle:12,1')
+            ->name('users.password.update');
+        Route::patch('users/{user}/mobile', [UserMobileController::class, 'update'])->name('users.mobile.update');
+    });

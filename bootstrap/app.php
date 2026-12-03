@@ -5,13 +5,16 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
-use App\Http\Middleware\SetTeamUrlDefaults;
+use App\Http\Middleware\ResolveOrganization;
+use App\Http\Middleware\SetOrganizationUrlDefaults;
 use App\Http\Responses\DomainExceptionResponse;
+use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,11 +31,27 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
-            SetTeamUrlDefaults::class,
+            SetOrganizationUrlDefaults::class,
             // Every web route, present and future, is closed to a user who still
             // has a temporary password, except set-password and logout.
             EnsurePasswordChanged::class,
         ]);
+
+        // Select the organization before route-model binding, so child models
+        // in the address resolve only inside it (TEN-05).
+        $middleware->prependToPriorityList(SubstituteBindings::class, ResolveOrganization::class);
+
+        // A signed-in visitor on a guest page (login, forgot password) goes to
+        // the organization they would land in after signing in.
+        $middleware->redirectUsersTo(function (Request $request): string {
+            $organization = $request->user()
+                ? app(UserOrganizations::class)->landingFor($request->user())
+                : null;
+
+            return $organization
+                ? route('dashboard', ['organization' => $organization->slug])
+                : route('no-organization');
+        });
 
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,

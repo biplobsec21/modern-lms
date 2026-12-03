@@ -1,5 +1,5 @@
 type HeadingProps = {
-    /** Already translated (or organization content such as a team name). */
+    /** Already translated (or content such as an organization's name). */
     title: string;
     description?: string;
     variant?: 'default' | 'small';

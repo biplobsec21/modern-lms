@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Enums\TeamRole;
-use App\Models\Team;
+use App\Enums\OrganizationRole;
+use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 it('creates nothing when demo mode is off', function () {
@@ -15,7 +16,7 @@ it('creates nothing when demo mode is off', function () {
     $this->seed(DatabaseSeeder::class);
 
     expect(User::query()->count())->toBe(0)
-        ->and(Team::query()->count())->toBe(0);
+        ->and(Organization::query()->count())->toBe(0);
 });
 
 it('creates nothing in production even when demo mode is configured', function () {
@@ -32,7 +33,7 @@ it('creates one verified user per persona in the demo organization', function ()
 
     $this->seed(DatabaseSeeder::class);
 
-    $team = Team::query()->where('slug', 'demo-training-center')->sole();
+    $organization = Organization::query()->where('slug', 'demo-training-center')->sole();
     $personas = config('demo.personas');
 
     expect(array_keys($personas))->toBe([
@@ -40,8 +41,8 @@ it('creates one verified user per persona in the demo organization', function ()
         'teacher', 'assessor', 'learner', 'guardian',
     ])
         ->and(User::query()->count())->toBe(8)
-        ->and($team->memberships()->count())->toBe(8)
-        ->and($team->memberships()->where('role', TeamRole::Owner->value)->count())->toBe(1);
+        ->and(withinOrganization($organization, fn () => $organization->memberships()->count()))->toBe(8)
+        ->and(withinOrganization($organization, fn () => $organization->memberships()->where('role', OrganizationRole::Owner->value)->count()))->toBe(1);
 
     foreach ($personas as $persona) {
         $user = User::findByMobile($persona['mobile']);
@@ -50,10 +51,29 @@ it('creates one verified user per persona in the demo organization', function ()
             ->and($user->name)->toBe($persona['name'])
             ->and($user->mobile_verified_at)->not->toBeNull()
             ->and($user->must_change_password)->toBeFalse()
-            ->and($user->current_team_id)->toBe($team->id)
+            ->and($user->current_organization_id)->toBe($organization->id)
             ->and(Hash::check('demo-password-1', $user->password))->toBeTrue()
-            ->and($team->memberships()->where('user_id', $user->id)->sole()->role)->toBe(TeamRole::from($persona['role']));
+            ->and(withinOrganization($organization, fn () => $organization->memberships()->where('user_id', $user->id)->sole()->role))
+            ->toBe(OrganizationRole::from($persona['role']));
     }
+});
+
+it('makes the training manager a member of a second organization, to show switching and isolation', function () {
+    config(['demo.enabled' => true, 'demo.password' => 'demo-password-1']);
+
+    $this->seed(DatabaseSeeder::class);
+
+    $second = Organization::query()->where('slug', 'demo-skills-institute')->sole();
+    $manager = User::findByMobile(config('demo.personas.training_manager.mobile'));
+
+    expect(withinOrganization($second, fn () => $second->memberships()->pluck('user_id')->all()))->toBe([$manager->id])
+        ->and($manager->organizationRole($second))->toBe(OrganizationRole::Member)
+        ->and($manager->current_organization_id)->not->toBe($second->id);
+
+    $this->post(route('login.store'), ['mobile' => $manager->mobile, 'password' => 'demo-password-1']);
+
+    $this->withoutVite()->get(route('dashboard', $second))->assertOk();
+    $this->withoutVite()->get(route('dashboard', 'demo-training-center'))->assertOk();
 });
 
 it('is idempotent and resets the shared password', function () {
@@ -66,8 +86,8 @@ it('is idempotent and resets the shared password', function () {
     $this->seed(DemoUserSeeder::class);
 
     expect(User::query()->count())->toBe(8)
-        ->and(Team::withTrashed()->count())->toBe(1)
-        ->and(DB::table('team_members')->count())->toBe(8)
+        ->and(Organization::withTrashed()->count())->toBe(2)
+        ->and(DB::table('organization_memberships')->count())->toBe(9)
         ->and(Hash::check('demo-password-2', User::findByMobile('01300000007')->password))->toBeTrue()
         ->and(User::findByMobile('01300000007')->must_change_password)->toBeFalse();
 });
@@ -80,7 +100,7 @@ it('lets a demo user sign in and reach the dashboard without a verification step
         ->assertRedirect();
 
     $this->assertAuthenticated();
-    $this->withoutVite()->get(route('dashboard', ['current_team' => 'demo-training-center']))->assertOk();
+    $this->withoutVite()->get(route('dashboard', ['organization' => 'demo-training-center']))->assertOk();
 });
 
 it('refuses to seed without a shared password', function () {

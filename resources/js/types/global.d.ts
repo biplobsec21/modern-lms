@@ -1,6 +1,6 @@
 import type { TextDirection, Translations } from '@/lib/i18n';
 import type { Auth } from '@/types/auth';
-import type { Team } from '@/types/teams';
+import type { UserOrganization } from '@/types/organizations';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -14,8 +14,8 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
-            currentTeam: Team | null;
-            teams: Team[];
+            currentOrganization: UserOrganization | null;
+            organizations: UserOrganization[];
             locale: string;
             direction: TextDirection;
             translations: Translations;

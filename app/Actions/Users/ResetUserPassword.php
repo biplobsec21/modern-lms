@@ -8,7 +8,7 @@ use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Events\Users\UserPasswordReset;
-use App\Models\Team;
+use App\Models\Organization;
 use App\Models\User;
 use App\Support\Auth\UserSessions;
 use Illuminate\Support\Facades\DB;
@@ -31,20 +31,20 @@ class ResetUserPassword
      * @throws NotAMemberOfOrganization
      * @throws CannotResetPassword
      */
-    public function handle(User $actor, Team $team, User $target, #[SensitiveParameter] string $temporaryPassword): User
+    public function handle(User $actor, Organization $organization, User $target, #[SensitiveParameter] string $temporaryPassword): User
     {
         if ($actor->is($target)) {
             throw CannotResetPassword::ownPassword();
         }
 
-        $actorRole = $actor->teamRole($team) ?? throw NotAMemberOfOrganization::actor();
-        $targetRole = $target->teamRole($team) ?? throw NotAMemberOfOrganization::user();
+        $actorRole = $actor->organizationRole($organization) ?? throw NotAMemberOfOrganization::actor();
+        $targetRole = $target->organizationRole($organization) ?? throw NotAMemberOfOrganization::user();
 
         if ($this->roles->outranks($targetRole, $actorRole)) {
             throw CannotResetPassword::userOutranksYou();
         }
 
-        return DB::transaction(function () use ($actor, $team, $target, $temporaryPassword): User {
+        return DB::transaction(function () use ($actor, $organization, $target, $temporaryPassword): User {
             $user = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
 
             $user->forceFill([
@@ -55,7 +55,7 @@ class ResetUserPassword
 
             $this->sessions->end($user->id);
 
-            UserPasswordReset::dispatch($team->id, $user->id, $actor->id);
+            UserPasswordReset::dispatch($organization->id, $user->id, $actor->id);
 
             return $user;
         });

@@ -8,7 +8,7 @@ use App\Rules\Mobile;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
-class UpdateUserMobileRequest extends TeamUserRequest
+class UpdateUserMobileRequest extends OrganizationUserRequest
 {
     protected function ability(): string
     {

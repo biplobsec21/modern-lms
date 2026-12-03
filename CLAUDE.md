@@ -15,14 +15,15 @@ Laravel 13, PHP 8.4, Inertia 3 + React 19 + TypeScript, Tailwind 4, shadcn/ui, P
 
 ## Demo accounts
 
-- `DEMO_MODE=true` in `.env` plus `herd php artisan db:seed` gives one user per user type: mobiles `01300000001` (platform administrator) to `01300000008` (guardian), listed in `README.md` and `config/demo.php`.
+- `DEMO_MODE=true` in `.env` plus `herd php artisan db:seed` (or `migrate:fresh --seed`) gives one user per user type in `/demo-training-center/`: mobiles `01300000001` (platform administrator) to `01300000008` (guardian), listed in `README.md` and `config/demo.php`. The training manager `01300000004` also belongs to `/demo-skills-institute/`, for checking switching and isolation.
 - Password is `DEMO_USER_PASSWORD`, the passcode accepted everywhere is `DEMO_OTP` (both in `.env`). Never put demo values in `.env.testing`; tests turn demo mode on with `config()`.
-- First owner of a real organization: `herd php artisan lms:create-admin`.
+- First owner of a real organization: `herd php artisan lms:create-admin`. Users cannot create organizations.
 
 ## Commands
 
 - `herd composer dev` — run the app, queue and Vite together
 - `herd php artisan test` — test suite (uses `test_lms`)
+- `herd php artisan test --group=isolation` — tenant isolation suite (a CI release gate)
 - `herd composer ci:check` — everything CI runs
 - `npm run check` / `npm run types:check` / `npm run build`
 
@@ -32,6 +33,7 @@ Laravel 13, PHP 8.4, Inertia 3 + React 19 + TypeScript, Tailwind 4, shadcn/ui, P
 - Business rules live in Actions and Domain classes, never in controllers.
 - Every feature references its requirement IDs from the spec and ships with tests, including authorization-denied cases.
 - Never trust tenant IDs, roles or ownership sent by the browser.
+- Organization pages go in `routes/organization.php` under `/{organization}/`; organization-owned models use `BelongsToOrganization`; URLs and props use `public_id`/`slug`, never numeric ids. See "Organizations and tenant isolation" in `docs/architecture.md`.
 
 ## Working rules (set by the owner)
 

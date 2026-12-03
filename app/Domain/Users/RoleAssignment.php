@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Users;
 
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 
 /**
  * Business rules for who may give which role to whom inside an organization.
@@ -18,29 +18,29 @@ class RoleAssignment
     /**
      * The roles an actor holding the given role may assign, highest first.
      *
-     * @return list<TeamRole>
+     * @return list<OrganizationRole>
      */
-    public function assignableBy(TeamRole $actorRole): array
+    public function assignableBy(OrganizationRole $actorRole): array
     {
         $roles = array_values(array_filter(
-            TeamRole::cases(),
-            fn (TeamRole $role): bool => $this->canAssign($actorRole, $role),
+            OrganizationRole::cases(),
+            fn (OrganizationRole $role): bool => $this->canAssign($actorRole, $role),
         ));
 
-        usort($roles, fn (TeamRole $a, TeamRole $b): int => $b->level() <=> $a->level());
+        usort($roles, fn (OrganizationRole $a, OrganizationRole $b): int => $b->level() <=> $a->level());
 
         return $roles;
     }
 
-    public function canAssign(TeamRole $actorRole, TeamRole $role): bool
+    public function canAssign(OrganizationRole $actorRole, OrganizationRole $role): bool
     {
-        return $role !== TeamRole::Owner && $actorRole->isAtLeast($role);
+        return $role !== OrganizationRole::Owner && $actorRole->isAtLeast($role);
     }
 
     /**
      * Whether the actor's role is high enough to manage a user holding the given role.
      */
-    public function outranks(TeamRole $targetRole, TeamRole $actorRole): bool
+    public function outranks(OrganizationRole $targetRole, OrganizationRole $actorRole): bool
     {
         return ! $actorRole->isAtLeast($targetRole);
     }
@@ -48,9 +48,9 @@ class RoleAssignment
     /**
      * @throws RoleNotAssignable
      */
-    public function assertCanAssign(TeamRole $actorRole, TeamRole $role): void
+    public function assertCanAssign(OrganizationRole $actorRole, OrganizationRole $role): void
     {
-        if ($role === TeamRole::Owner) {
+        if ($role === OrganizationRole::Owner) {
             throw RoleNotAssignable::ownerRole();
         }
 
@@ -65,16 +65,16 @@ class RoleAssignment
      */
     public function assertCanChange(
         int $actorId,
-        TeamRole $actorRole,
+        OrganizationRole $actorRole,
         int $targetId,
-        TeamRole $currentRole,
-        TeamRole $newRole,
+        OrganizationRole $currentRole,
+        OrganizationRole $newRole,
     ): void {
         if ($actorId === $targetId) {
             throw CannotChangeRole::ownRole();
         }
 
-        if ($currentRole === TeamRole::Owner) {
+        if ($currentRole === OrganizationRole::Owner) {
             throw CannotChangeRole::ownerOfOrganization();
         }
 

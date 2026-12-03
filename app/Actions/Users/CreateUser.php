@@ -10,7 +10,7 @@ use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Domain\Users\RoleNotAssignable;
 use App\Events\Users\UserCreated;
-use App\Models\Team;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -32,15 +32,15 @@ class CreateUser
      * @throws MobileNumberTaken
      * @throws EmailAddressTaken
      */
-    public function handle(User $actor, Team $team, CreateUserData $data): User
+    public function handle(User $actor, Organization $organization, CreateUserData $data): User
     {
-        $actorRole = $actor->teamRole($team) ?? throw NotAMemberOfOrganization::actor();
+        $actorRole = $actor->organizationRole($organization) ?? throw NotAMemberOfOrganization::actor();
 
         $this->roles->assertCanAssign($actorRole, $data->role);
 
         $email = $data->email === null || trim($data->email) === '' ? null : trim($data->email);
 
-        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $team, $data, $email): User {
+        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $organization, $data, $email): User {
             if (User::query()->where('mobile', $data->mobile->e164())->exists()) {
                 throw MobileNumberTaken::byAnotherAccount();
             }
@@ -54,7 +54,7 @@ class CreateUser
                 'mobile' => $data->mobile->e164(),
                 'email' => $email,
                 'password' => $data->temporaryPassword,
-                'current_team_id' => $team->id,
+                'current_organization_id' => $organization->id,
             ]);
 
             $user->forceFill([
@@ -62,12 +62,12 @@ class CreateUser
                 'mobile_verified_at' => null,
             ])->save();
 
-            $team->memberships()->create([
+            $organization->memberships()->create([
                 'user_id' => $user->id,
                 'role' => $data->role,
             ]);
 
-            UserCreated::dispatch($user->id, $team->id, $actor->id, $data->role->value);
+            UserCreated::dispatch($user->id, $organization->id, $actor->id, $data->role->value);
 
             return $user;
         }));

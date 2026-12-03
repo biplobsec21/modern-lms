@@ -10,7 +10,7 @@ import {
     sampleSessions,
     sampleStats,
 } from '@/features/dashboard/lib/sample-data';
-import { PendingInvitationsModal } from '@/features/teams/components/pending-invitations-modal';
+import { PendingInvitationsModal } from '@/features/organizations/components/pending-invitations-modal';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
@@ -69,13 +69,15 @@ export default function Dashboard({ pendingInvitations = [] }: Props) {
 // Layout props are resolved outside React, so use the pure `translate()`
 // helper with the shared `translations` prop instead of the hook.
 Dashboard.layout = (props: {
-    currentTeam?: { slug: string } | null;
+    currentOrganization?: { slug: string } | null;
     translations?: Translations;
 }) => ({
     breadcrumbs: [
         {
             title: translate(props.translations, 'Dashboard'),
-            href: props.currentTeam ? dashboard(props.currentTeam.slug) : '/',
+            href: props.currentOrganization
+                ? dashboard(props.currentOrganization.slug)
+                : '/',
         },
     ],
 });

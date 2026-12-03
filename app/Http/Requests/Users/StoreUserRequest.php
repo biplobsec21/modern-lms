@@ -4,7 +4,7 @@ namespace App\Http\Requests\Users;
 
 use App\Actions\Users\CreateUserData;
 use App\Domain\Identity\MobileNumber;
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use App\Models\User;
 use App\Rules\Mobile;
 use Closure;
@@ -12,7 +12,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
-class StoreUserRequest extends TeamUserRequest
+class StoreUserRequest extends OrganizationUserRequest
 {
     protected function ability(): string
     {
@@ -30,7 +30,7 @@ class StoreUserRequest extends TeamUserRequest
             'name' => ['required', 'string', 'max:255'],
             'mobile' => ['bail', 'required', 'string', 'max:30', new Mobile, $this->unusedMobile()],
             'email' => ['nullable', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class, 'email')],
-            'role' => ['bail', 'required', 'string', Rule::enum(TeamRole::class)->only($this->assignableRoles())],
+            'role' => ['bail', 'required', 'string', Rule::enum(OrganizationRole::class)->only($this->assignableRoles())],
             'password' => ['required', 'string', Password::defaults()],
         ];
     }
@@ -53,7 +53,7 @@ class StoreUserRequest extends TeamUserRequest
         return new CreateUserData(
             name: $this->string('name')->squish()->toString(),
             mobile: MobileNumber::parse($this->string('mobile')->toString(), config()->string('lms.phone_region')),
-            role: TeamRole::from($this->string('role')->toString()),
+            role: OrganizationRole::from($this->string('role')->toString()),
             temporaryPassword: $this->string('password')->toString(),
             email: $this->filled('email') ? $this->string('email')->toString() : null,
         );

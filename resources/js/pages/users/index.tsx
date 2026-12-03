@@ -12,7 +12,7 @@ import type {
     UserAbilities,
     UserFilters,
 } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
@@ -32,7 +32,7 @@ type Props = {
 
 export default function UsersIndex({ users, filters, can }: Props) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
     const empty = usersEmptyState(t, filters.search !== '', can.create);
 
     return (
@@ -47,7 +47,7 @@ export default function UsersIndex({ users, filters, can }: Props) {
                     actions={
                         can.create ? (
                             <Button asChild>
-                                <Link href={create(team)}>
+                                <Link href={create(organization)}>
                                     <UserPlus aria-hidden="true" />
                                     {t('Add user')}
                                 </Link>
@@ -70,13 +70,15 @@ export default function UsersIndex({ users, filters, can }: Props) {
 }
 
 UsersIndex.layout = (props: {
-    currentTeam?: { slug: string } | null;
+    currentOrganization?: { slug: string } | null;
     translations?: Translations;
 }) => ({
     breadcrumbs: [
         {
             title: translate(props.translations, 'Users'),
-            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+            href: props.currentOrganization
+                ? index(props.currentOrganization.slug)
+                : '/',
         },
     ],
 });

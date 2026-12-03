@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
-use App\Enums\TeamRole;
-use App\Models\Team;
+use App\Enums\OrganizationRole;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -41,20 +42,21 @@ class UserFactory extends Factory
     }
 
     /**
-     * Configure the model factory.
+     * Give the user an active membership of an organization (a new one when
+     * none is given) and make it the organization they used last. Users have
+     * no organization unless a test asks for one.
      */
-    public function configure(): static
+    public function inOrganization(?Organization $organization = null, OrganizationRole $role = OrganizationRole::Owner): static
     {
-        return $this->afterCreating(function ($user) {
-            $team = Team::factory()->personal()->create([
-                'name' => $user->name."'s Team",
-            ]);
+        return $this->afterCreating(function (User $user) use ($organization, $role): void {
+            $organization ??= Organization::factory()->create();
 
-            $team->members()->attach($user, [
-                'role' => TeamRole::Owner->value,
-            ]);
+            $organization->addMember($user, $role);
+            $user->rememberOrganization($organization);
 
-            $user->switchTeam($team);
+            // Lets tests write route('dashboard') for the user's organization,
+            // as a request inside /{organization}/ would.
+            URL::defaults(['organization' => $organization->slug]);
         });
     }
 

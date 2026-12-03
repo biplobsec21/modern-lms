@@ -13,10 +13,12 @@ import { dashboard } from '@/routes';
 
 /** Sidebar top row: home link with the logo, and a close button in the drawer. */
 export function AppSidebarBrand() {
-    const { currentTeam } = usePage().props;
+    const { currentOrganization } = usePage().props;
     const { t } = useTranslation();
     const { isMobile, setOpenMobile } = useSidebar();
-    const dashboardUrl = currentTeam ? dashboard(currentTeam.slug) : '/';
+    const dashboardUrl = currentOrganization
+        ? dashboard(currentOrganization.slug)
+        : '/';
 
     return (
         <div className="flex items-center gap-1">

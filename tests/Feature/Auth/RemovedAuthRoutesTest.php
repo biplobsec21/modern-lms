@@ -42,7 +42,7 @@ test('registration and email verification routes are not registered', function (
 ]);
 
 test('the old email verification paths are not found', function () {
-    $user = User::factory()->unverified()->create();
+    $user = User::factory()->inOrganization()->unverified()->create();
 
     $this->actingAs($user)->get('/email/verify')->assertNotFound();
     $this->actingAs($user)->post('/email/verification-notification')->assertNotFound();
@@ -66,7 +66,7 @@ test('the emailed password reset link flow no longer exists', function () {
 
     expect($served)->toBe([]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->inOrganization()->create();
 
     $response = $this->post('/forgot-password', ['email' => $user->email]);
 
@@ -88,12 +88,12 @@ test('no route requires a verified email address', function () {
 });
 
 test('a user with an unverified or absent email reaches the app without a verification redirect', function (string $state) {
-    $user = User::factory()->{$state}()->create();
+    $user = User::factory()->inOrganization()->{$state}()->create();
 
     $this->actingAs($user)->get(route('dashboard'))->assertOk();
     $this->actingAs($user)->get(route('profile.edit'))->assertOk();
     $this->actingAs($user)->get(route('appearance.edit'))->assertOk();
-    $this->actingAs($user)->get(route('teams.index'))->assertOk();
+    $this->actingAs($user)->get(route('organization.settings.edit'))->assertOk();
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('security.edit'))

@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\Users;
 
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
-class UpdateUserRoleRequest extends TeamUserRequest
+class UpdateUserRoleRequest extends OrganizationUserRequest
 {
     protected function ability(): string
     {
@@ -21,7 +21,7 @@ class UpdateUserRoleRequest extends TeamUserRequest
     public function rules(): array
     {
         return [
-            'role' => ['bail', 'required', 'string', Rule::enum(TeamRole::class)->only($this->assignableRoles())],
+            'role' => ['bail', 'required', 'string', Rule::enum(OrganizationRole::class)->only($this->assignableRoles())],
         ];
     }
 
@@ -37,8 +37,8 @@ class UpdateUserRoleRequest extends TeamUserRequest
         ];
     }
 
-    public function role(): TeamRole
+    public function role(): OrganizationRole
     {
-        return TeamRole::from($this->string('role')->toString());
+        return OrganizationRole::from($this->string('role')->toString());
     }
 }

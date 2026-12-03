@@ -5,29 +5,25 @@ import { AppHeaderNav } from '@/components/app/app-header-nav';
 import { AppHeaderUserMenu } from '@/components/app/app-header-user-menu';
 import { AppLogo } from '@/components/app/app-logo';
 import { Breadcrumbs } from '@/components/app/breadcrumbs';
-import { TeamSwitcher } from '@/components/app/team-switcher';
-import type { CreateTeamDialog } from '@/components/app/team-switcher';
+import { OrganizationSwitcher } from '@/components/app/organization-switcher';
 import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 type AppHeaderProps = {
     breadcrumbs?: BreadcrumbItem[];
-    /** Enables "New team" in the team switcher. */
-    createTeamDialog?: CreateTeamDialog;
 };
 
 /**
  * Top-navigation variant of the shell (the sidebar layout is the default).
  * Same tokens and density as the sidebar shell.
  */
-export function AppHeader({
-    breadcrumbs = [],
-    createTeamDialog,
-}: AppHeaderProps) {
-    const { currentTeam } = usePage().props;
+export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
+    const { currentOrganization } = usePage().props;
     const { t } = useTranslation();
-    const dashboardUrl = currentTeam ? dashboard(currentTeam.slug) : '/';
+    const dashboardUrl = currentOrganization
+        ? dashboard(currentOrganization.slug)
+        : '/';
 
     const mainNavItems: NavItem[] = [
         {
@@ -54,10 +50,7 @@ export function AppHeader({
                     <AppHeaderNav items={mainNavItems} />
 
                     <div className="ms-auto flex items-center gap-2">
-                        <TeamSwitcher
-                            inHeader
-                            createTeamDialog={createTeamDialog}
-                        />
+                        <OrganizationSwitcher inHeader />
                         <AppHeaderUserMenu />
                     </div>
                 </div>

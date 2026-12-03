@@ -1,26 +1,35 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { Heading } from '@/components/common/heading';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editOrganization } from '@/routes/organization/settings';
 import { verify as verifyMobile } from '@/routes/mobile/change';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
-import { index as teams } from '@/routes/teams';
 import type { NavItem } from '@/types';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { t } = useTranslation();
+    const { currentOrganization } = usePage().props;
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 
     // `alsoFor`: sub-pages that belong to an item (verifying a new mobile
-    // number is part of the profile settings).
+    // number is part of the profile settings). The organization entry needs
+    // an organization to point at.
     const sidebarNavItems: (NavItem & { alsoFor?: NavItem['href'][] })[] = [
         { title: t('Profile'), href: edit(), alsoFor: [verifyMobile()] },
         { title: t('Security'), href: editSecurity() },
-        { title: t('Teams'), href: teams() },
+        ...(currentOrganization
+            ? [
+                  {
+                      title: t('Organization'),
+                      href: editOrganization(currentOrganization.slug),
+                  },
+              ]
+            : []),
         { title: t('Appearance'), href: editAppearance() },
     ];
 

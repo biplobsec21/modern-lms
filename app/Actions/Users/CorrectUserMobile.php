@@ -10,7 +10,7 @@ use App\Domain\Users\MobileNumberTaken;
 use App\Domain\Users\NotAMemberOfOrganization;
 use App\Domain\Users\RoleAssignment;
 use App\Events\Users\UserMobileCorrected;
-use App\Models\Team;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -29,16 +29,16 @@ class CorrectUserMobile
      * @throws CannotCorrectMobile
      * @throws MobileNumberTaken
      */
-    public function handle(User $actor, Team $team, User $target, MobileNumber $mobile): User
+    public function handle(User $actor, Organization $organization, User $target, MobileNumber $mobile): User
     {
-        $actorRole = $actor->teamRole($team) ?? throw NotAMemberOfOrganization::actor();
-        $targetRole = $target->teamRole($team) ?? throw NotAMemberOfOrganization::user();
+        $actorRole = $actor->organizationRole($organization) ?? throw NotAMemberOfOrganization::actor();
+        $targetRole = $target->organizationRole($organization) ?? throw NotAMemberOfOrganization::user();
 
         if (! $actor->is($target) && $this->roles->outranks($targetRole, $actorRole)) {
             throw CannotCorrectMobile::userOutranksYou();
         }
 
-        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $team, $target, $mobile): User {
+        return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $organization, $target, $mobile): User {
             $user = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
 
             if ($user->first_signed_in_at !== null) {
@@ -58,7 +58,7 @@ class CorrectUserMobile
                 'mobile_verified_at' => null,
             ])->save();
 
-            UserMobileCorrected::dispatch($team->id, $user->id, $actor->id);
+            UserMobileCorrected::dispatch($organization->id, $user->id, $actor->id);
 
             return $user;
         }));

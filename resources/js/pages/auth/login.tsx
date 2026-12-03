@@ -8,37 +8,30 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { PasskeyVerify } from '@/features/auth/components/passkey-verify';
 import { StatusMessage } from '@/features/auth/components/status-message';
-import { TeamInvitationAlert } from '@/features/teams/components/team-invitation-alert';
+import { OrganizationInvitationAlert } from '@/features/organizations/components/organization-invitation-alert';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
 import type { Translations } from '@/lib/i18n';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import type { TeamInvitationContext } from '@/types';
+import type { OrganizationInvitationContext } from '@/types';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
-    teamInvitation?: TeamInvitationContext | null;
+    invitation?: OrganizationInvitationContext | null;
 };
 
-export default function Login({
-    status,
-    canResetPassword,
-    teamInvitation,
-}: Props) {
+export default function Login({ status, canResetPassword, invitation }: Props) {
     const { t } = useTranslation();
 
     return (
         <>
             <Head title={t('Log in')} />
 
-            {teamInvitation && (
-                <TeamInvitationAlert
-                    invitation={teamInvitation}
-                    action="Log in"
-                />
-            )}
+            {invitation ? (
+                <OrganizationInvitationAlert invitation={invitation} />
+            ) : null}
 
             <StatusMessage message={status} />
 

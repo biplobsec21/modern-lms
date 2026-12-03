@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Actions\Users\ResetUserPassword;
 use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
-use App\Enums\TeamRole;
+use App\Enums\OrganizationRole;
 use App\Events\Users\UserPasswordReset;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +30,7 @@ function storedSessionFor(User $user, string $id): void
 it('sets the temporary password, forces a change and ends the user\'s sessions', function () {
     Event::fake([UserPasswordReset::class]);
 
-    ['team' => $team, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    ['organization' => $organization, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
 
     $previousToken = $member->remember_token;
 
@@ -38,7 +38,7 @@ it('sets the temporary password, forces a change and ends the user\'s sessions',
     storedSessionFor($member, 'member-laptop');
     storedSessionFor($admin, 'admin-laptop');
 
-    app(ResetUserPassword::class)->handle($admin, $team, $member, 'New-Temp-Pass-99');
+    app(ResetUserPassword::class)->handle($admin, $organization, $member, 'New-Temp-Pass-99');
 
     $member->refresh();
 
@@ -52,18 +52,18 @@ it('sets the temporary password, forces a change and ends the user\'s sessions',
         ->and(DB::table('sessions')->where('user_id', $admin->id)->count())->toBe(1);
 
     Event::assertDispatchedTimes(UserPasswordReset::class, 1);
-    Event::assertDispatched(fn (UserPasswordReset $event) => $event->teamId === $team->id
+    Event::assertDispatched(fn (UserPasswordReset $event) => $event->organizationId === $organization->id
         && $event->userId === $member->id
         && $event->actorId === $admin->id
         && ! str_contains(serialize($event), 'New-Temp-Pass-99'));
 });
 
 it('refuses resetting your own password this way', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
 
     storedSessionFor($admin, 'admin-laptop');
 
-    expect(fn () => app(ResetUserPassword::class)->handle($admin, $team, $admin, 'New-Temp-Pass-99'))
+    expect(fn () => app(ResetUserPassword::class)->handle($admin, $organization, $admin, 'New-Temp-Pass-99'))
         ->toThrow(CannotResetPassword::class, 'Change your own password from your security settings.');
 
     expect(Hash::check('password', $admin->refresh()->password))->toBeTrue()
@@ -72,9 +72,9 @@ it('refuses resetting your own password this way', function () {
 });
 
 it('refuses resetting the password of a user whose role is above the actor\'s own', function () {
-    ['team' => $team, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
 
-    expect(fn () => app(ResetUserPassword::class)->handle($admin, $team, $owner, 'New-Temp-Pass-99'))
+    expect(fn () => app(ResetUserPassword::class)->handle($admin, $organization, $owner, 'New-Temp-Pass-99'))
         ->toThrow(CannotResetPassword::class, 'You cannot reset the password of a user whose role is above your own.');
 
     expect(Hash::check('password', $owner->refresh()->password))->toBeTrue()
@@ -82,23 +82,23 @@ it('refuses resetting the password of a user whose role is above the actor\'s ow
 });
 
 it('lets an administrator reset another administrator and the owner reset anyone', function () {
-    ['team' => $team, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
-    $otherAdmin = organizationUser($team, TeamRole::Admin);
+    ['organization' => $organization, 'owner' => $owner, 'admin' => $admin] = organizationWithStaff();
+    $otherAdmin = organizationUser($organization, OrganizationRole::Admin);
 
-    app(ResetUserPassword::class)->handle($admin, $team, $otherAdmin, 'New-Temp-Pass-99');
-    app(ResetUserPassword::class)->handle($owner, $team, $admin, 'New-Temp-Pass-98');
+    app(ResetUserPassword::class)->handle($admin, $organization, $otherAdmin, 'New-Temp-Pass-99');
+    app(ResetUserPassword::class)->handle($owner, $organization, $admin, 'New-Temp-Pass-98');
 
     expect($otherAdmin->refresh()->must_change_password)->toBeTrue()
         ->and($admin->refresh()->must_change_password)->toBeTrue();
 });
 
 it('refuses a user of another organization', function () {
-    ['team' => $team, 'admin' => $admin] = organizationWithStaff();
+    ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
     ['member' => $otherMember] = organizationWithStaff('Other Org');
 
     storedSessionFor($otherMember, 'other-phone');
 
-    expect(fn () => app(ResetUserPassword::class)->handle($admin, $team, $otherMember, 'New-Temp-Pass-99'))
+    expect(fn () => app(ResetUserPassword::class)->handle($admin, $organization, $otherMember, 'New-Temp-Pass-99'))
         ->toThrow(NotAMemberOfOrganization::class);
 
     expect(Hash::check('password', $otherMember->refresh()->password))->toBeTrue()

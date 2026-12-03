@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/users';
 
@@ -21,7 +21,7 @@ export type UsersSearchProps = {
  */
 export function UsersSearch({ search: appliedSearch }: UsersSearchProps) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
     const [search, setSearch] = useState(appliedSearch);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -43,12 +43,16 @@ export function UsersSearch({ search: appliedSearch }: UsersSearchProps) {
             return;
         }
 
-        router.get(index.url(team), term === '' ? {} : { search: term }, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            only: ['users', 'filters'],
-        });
+        router.get(
+            index.url(organization),
+            term === '' ? {} : { search: term },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: ['users', 'filters'],
+            },
+        );
     };
 
     const changeSearch = (value: string) => {

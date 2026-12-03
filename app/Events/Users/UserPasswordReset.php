@@ -15,7 +15,7 @@ class UserPasswordReset implements ShouldDispatchAfterCommit
     use Dispatchable;
 
     public function __construct(
-        public readonly int $teamId,
+        public readonly int $organizationId,
         public readonly int $userId,
         public readonly int $actorId,
     ) {}

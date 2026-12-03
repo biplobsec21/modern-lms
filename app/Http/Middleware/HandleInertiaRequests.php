@@ -2,7 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Data\UserOrganization;
+use App\Models\Organization;
 use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -54,8 +58,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user ? $this->authUser($user) : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'currentTeam' => fn () => $user?->currentTeam ? $user->toUserTeam($user->currentTeam) : null,
-            'teams' => fn () => $user?->toUserTeams(includeCurrent: true) ?? [],
+            'currentOrganization' => fn () => $user ? $this->currentOrganization($request, $user) : null,
+            'organizations' => fn () => $user
+                ? app(UserOrganizations::class)->activeFor($user)->map(fn (Organization $organization) => $user->toUserOrganization($organization))->values()
+                : [],
             'locale' => $locale,
             'direction' => $this->direction($locale),
             // Interface strings for the active locale only. A "once" prop is sent on the
@@ -71,7 +77,7 @@ class HandleInertiaRequests extends Middleware
      * never the whole model, and never a secret.
      *
      * @return array{
-     *     id: int,
+     *     publicId: string,
      *     name: string,
      *     mobile: string,
      *     email: string|null,
@@ -86,7 +92,7 @@ class HandleInertiaRequests extends Middleware
     private function authUser(User $user): array
     {
         return [
-            'id' => $user->id,
+            'publicId' => $user->public_id,
             'name' => $user->name,
             'mobile' => $user->mobile,
             'email' => $user->email,
@@ -97,6 +103,20 @@ class HandleInertiaRequests extends Middleware
             'created_at' => $user->created_at?->toJSON(),
             'updated_at' => $user->updated_at?->toJSON(),
         ];
+    }
+
+    /**
+     * The organization the shared navigation shows. Inside /{organization}/
+     * it is the one ResolveOrganization selected; elsewhere (account
+     * settings) it is the session's organization, but only after the
+     * membership is checked again (TEN-09).
+     */
+    private function currentOrganization(Request $request, User $user): ?UserOrganization
+    {
+        $organization = app(CurrentOrganization::class)->getOrNull()
+            ?? app(UserOrganizations::class)->fromSession($user, $request->session()->get(ResolveOrganization::SESSION_KEY));
+
+        return $organization ? $user->toUserOrganization($organization) : null;
     }
 
     /**

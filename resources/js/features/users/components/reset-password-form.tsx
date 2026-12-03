@@ -5,7 +5,7 @@ import { SubmitButton } from '@/components/form/submit-button';
 import { TemporaryPasswordField } from '@/features/users/components/temporary-password-field';
 import { SectionCard } from '@/components/data/section-card';
 import type { ManagedUser } from '@/features/users/types';
-import { useTeamSlug } from '@/hooks/use-team-slug';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { update as updatePassword } from '@/routes/users/password';
 
@@ -19,7 +19,7 @@ export type ResetPasswordFormProps = {
  */
 export function ResetPasswordForm({ user }: ResetPasswordFormProps) {
     const { t } = useTranslation();
-    const team = useTeamSlug();
+    const organization = useOrganizationSlug();
     const [password, setPassword] = useState('');
 
     return (
@@ -30,7 +30,7 @@ export function ResetPasswordForm({ user }: ResetPasswordFormProps) {
             )}
         >
             <Form
-                {...updatePassword.form([team, user.id])}
+                {...updatePassword.form([organization, user.publicId])}
                 options={{ preserveScroll: true }}
                 onSuccess={() => setPassword('')}
                 className="grid max-w-2xl gap-3"
