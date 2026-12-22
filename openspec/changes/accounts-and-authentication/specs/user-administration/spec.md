@@ -7,7 +7,7 @@ The system SHALL let a person holding the matching permission set a new temporar
 
 #### Scenario: Temporary password reset
 - **WHEN** an administrator sets a new temporary password for a user who belongs only to their organization
-- **THEN** the user must choose a new password at their next sign-in, existing sessions for that user end, and the user is told by message
+- **THEN** at their next sign-in the user must enter a passcode sent to their number and choose a new password, existing sessions for that user end, and the user is told by message
 
 #### Scenario: Account shared with another organization
 - **WHEN** an administrator tries to reset the password of a user who also belongs to, or is invited to, another organization

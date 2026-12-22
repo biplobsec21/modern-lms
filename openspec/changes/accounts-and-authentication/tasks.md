@@ -30,6 +30,7 @@ Each group leaves the application releasable and ships its own tests, en and bn 
 
 - [ ] 4.1 Add the `verify-mobile` passcode purpose, gate middleware and page before the password change; verify new, existing-unverified and skip-attempt scenarios and that factories and demo users are verified
 - [ ] 4.2 Allow number correction while unverified instead of before first sign-in; verify a signed-in unverified user can be corrected and a verified one cannot
+- [ ] 4.3 Require a passcode before a temporary password from an organization administrator is replaced (`users.password_needs_passcode`, proof kept in the session); verify that an account invited elsewhere after a reset cannot be joined with the temporary password alone, that the mark clears with the new password, and that a password without the mark asks for no passcode
 
 ## 5. Account administration (ACC-07)
 

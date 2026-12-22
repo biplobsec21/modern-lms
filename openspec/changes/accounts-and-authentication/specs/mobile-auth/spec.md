@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Mobile verification at sign-in
-The system SHALL require a signed-in person whose mobile number is not verified to enter a passcode sent to it before reaching any other page. This SHALL come before the first-sign-in password change (ACC-01, ACC-03).
+The system SHALL require a signed-in person whose mobile number is not verified to enter a passcode sent to it before reaching any other page. It SHALL also require a passcode, once per session, before a temporary password set by an organization administrator is replaced, even when the number is verified, because that administrator knows the password. Both SHALL come before the first-sign-in password change (ACC-01, ACC-03).
 
 #### Scenario: New account
 - **WHEN** a user created by an administrator signs in with the temporary password
@@ -20,6 +20,18 @@ The system SHALL require a signed-in person whose mobile number is not verified 
 #### Scenario: Wrong number
 - **WHEN** the passcode cannot arrive because the number is wrong and an administrator corrects it
 - **THEN** the next passcode goes to the corrected number
+
+#### Scenario: Temporary password on a verified account
+- **WHEN** a verified user signs in with a temporary password set by their organization's administrator
+- **THEN** a passcode is sent to their number, and a new password cannot be set until it is entered
+
+#### Scenario: Invited elsewhere after a reset
+- **WHEN** an account is invited to another organization after an administrator reset its password, and that administrator signs in with the temporary password
+- **THEN** without the passcode they can reach only verification and sign-out, so they cannot set a password or accept the invitation
+
+#### Scenario: Temporary password from platform support
+- **WHEN** a verified user signs in with a temporary password set by platform support
+- **THEN** no passcode is asked for and they set a new password
 
 ### Requirement: Organization sign-in with a learner number
 Each organization SHALL have a sign-in page in its own address accepting a mobile number or, where the organization has switched it on, a learner number, with the password. A learner number SHALL work only for an active membership of that organization (ACC-10).
@@ -66,10 +78,10 @@ The system SHALL require a unique mobile number for every account that can sign 
 - **THEN** it holds no mobile number and no one can sign in to it
 
 ### Requirement: First sign-in password change
-The system SHALL require a user whose password was set by an administrator to choose a new password before reaching any other application page, once their mobile number is verified.
+The system SHALL require a user whose password was set by an administrator to choose a new password before reaching any other application page, after any passcode owed above has been entered.
 
 #### Scenario: Forced change
-- **WHEN** a user with a verified number signs in with a temporary password
+- **WHEN** a user with a temporary password has signed in and entered any passcode owed
 - **THEN** they are sent to a set-password page and cannot open other pages until they set a new password
 
 #### Scenario: Temporary password cannot be kept
