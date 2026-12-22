@@ -62,8 +62,9 @@ it('shows the list and the matrix, read only, to an administrator', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->component('organizations/roles/matrix', false)
             ->has('roles', count(SystemRole::cases()) + 1)
-            ->has('catalogue', 5)
-            ->where('catalogue.4.permissions.0.key', 'audit:view'));
+            ->has('catalogue', 6)
+            ->where('catalogue.4.key', 'curriculum')
+            ->where('catalogue.5.permissions.0.key', 'audit:view'));
 
     $this->actingAs($this->admin)->get(route('organization.roles.create', ['organization' => $this->organization]))->assertForbidden();
     $this->actingAs($this->admin)->get(route('organization.roles.edit', ['organization' => $this->organization, 'role' => $this->auditor]))->assertForbidden();
@@ -88,7 +89,7 @@ it('creates a custom role, optionally starting from another role', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organizations/roles/create', false)
-            ->where('from.permissions', ['period:manage', 'user:view', 'access:view-matrix'])
+            ->where('from.permissions', ['period:manage', 'user:view', 'access:view-matrix', 'course:view', 'course:author', 'course:manage', 'program:manage'])
             ->where('catalogue.3.permissions.1.key', 'role:manage')
             ->where('catalogue.3.permissions.1.separate', true)
             ->where('catalogue.3.permissions.1.held', true));

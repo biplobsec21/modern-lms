@@ -193,6 +193,33 @@ final class MemberRoles
     }
 
     /**
+     * Active members who hold at least one of the given permissions through
+     * any role, template or custom, ordered by name. Used to decide who may
+     * be named for a responsibility (a course owner, an instructor) and to
+     * fill the pickers for it.
+     *
+     * @return Collection<int, User>
+     */
+    public function activeMembersHolding(Organization $organization, Permission ...$permissions): Collection
+    {
+        $ids = DB::table('model_has_roles')
+            ->join('organization_memberships', function (JoinClause $join): void {
+                $join->on('organization_memberships.user_id', '=', 'model_has_roles.model_id')
+                    ->on('organization_memberships.organization_id', '=', 'model_has_roles.organization_id');
+            })
+            ->join('role_has_permissions', 'role_has_permissions.role_id', '=', 'model_has_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_has_permissions.permission_id')
+            ->where('model_has_roles.organization_id', $organization->id)
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->where('organization_memberships.status', MembershipStatus::Active->value)
+            ->whereIn('permissions.name', array_map(fn (Permission $permission): string => $permission->value, $permissions))
+            ->distinct()
+            ->pluck('model_has_roles.model_id');
+
+        return User::query()->whereIn('id', $ids)->orderBy('name')->orderBy('id')->get();
+    }
+
+    /**
      * Whether the person holds the owner role, whatever their membership
      * status.
      */

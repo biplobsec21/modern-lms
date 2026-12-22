@@ -7,12 +7,17 @@ use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
 use App\Models\Branch;
+use App\Models\Course;
+use App\Models\CourseCategory;
 use App\Models\Invitation;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\OrganizationFeatureFlag;
+use App\Models\Program;
+use App\Models\ProgramCourse;
 use App\Models\SupportGrant;
 use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -62,8 +67,30 @@ function twoOrganizations(): array
         ]);
         $organization->forceFill(['logo_media_file_id' => $file->id])->save();
 
+        // A course in a category, and a program that contains it (CRS-01 to CRS-03).
+        $category = CourseCategory::factory()->create(['organization_id' => $organization->id, 'name' => "{$label} Category {$marker}"]);
+        $course = Course::factory()->create([
+            'organization_id' => $organization->id,
+            'title' => "{$label} Course {$marker}",
+            'code' => "C-{$marker}",
+            'course_category_id' => $category->id,
+            'owner_id' => $people['owner']->id,
+        ]);
+        $program = Program::factory()->create([
+            'organization_id' => $organization->id,
+            'title' => "{$label} Program {$marker}",
+            'code' => "P-{$marker}",
+            'owner_id' => $people['owner']->id,
+        ]);
+        app(CurrentOrganization::class)->runAs($organization, fn () => ProgramCourse::query()->create([
+            'program_id' => $program->id, 'course_id' => $course->id, 'position' => 1, 'required' => true,
+        ]));
+
         return [
             'organization' => $organization,
+            'category' => $category,
+            'course' => $course,
+            'program' => $program,
             'file' => $file,
             ...$people,
             'role' => $role,
@@ -120,6 +147,9 @@ function routeParameterFixtures(): array
         'period' => fn (array $side): string => $side['period']->public_id,
         'file' => fn (array $side): string => $side['file']->public_id,
         'supportGrant' => fn (array $side): string => $side['supportGrant']->public_id,
+        'course' => fn (array $side): string => $side['course']->public_id,
+        'category' => fn (array $side): string => $side['category']->public_id,
+        'program' => fn (array $side): string => $side['program']->public_id,
         // A catalogue key: the same value on both sides.
         'feature' => fn (array $side): string => Feature::DirectMessaging->value,
     ];

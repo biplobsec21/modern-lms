@@ -383,7 +383,7 @@ Requirements AUD-01 to AUD-09 and SEC-12; spec `openspec/specs/audit-log/spec.md
 
 | Store | Table | Holds | Read by |
 | --- | --- | --- | --- |
-| Organization history | `audit_logs` (organization-owned, `AuditEntry`) | Organization, membership, invitation and user administration actions, feature choices, exports | Owners and admins on `{organization}/settings/audit` |
+| Organization history | `audit_logs` (organization-owned, `AuditEntry`) | Organization, membership, invitation and user administration actions, feature choices, curriculum changes, exports | Owners and admins on `{organization}/settings/audit` |
 | Platform history | `platform_audit_logs` (`PlatformAuditEntry`) | Sign-in, sign-out, failed and blocked sign-ins, password, mobile, two-factor, passkey and account events, retention runs, platform staff and platform feature settings | Operators (console and database) |
 
 A person's sign-in belongs to them, not to one of their organizations, so it is never
@@ -634,6 +634,67 @@ Code that reaches the module without a route (a job, a scheduled command, an Act
 ### Deferred
 
 Course-level flags and organization locks over courses (ORG-11 in part) come with courses. Switching a module on for one organization only is an entitlement and belongs to plan billing (ORG-10).
+
+## Curriculum
+
+Courses and programs (CRS-01 to CRS-03). Requirements: `openspec/specs/courses/spec.md` and `openspec/specs/programs/spec.md`.
+
+### Tables
+
+All organization-owned, linked by composite foreign keys (`foreignForOrganization`), so the database refuses a link into another organization.
+
+| Table | Holds |
+| --- | --- |
+| `courses` | title, code (unique in the organization), description, level, language, duration in minutes, status, category, owner |
+| `course_outcomes` | ordered outcome statements, each with a public identifier that survives rewording and reordering |
+| `course_categories` | the organization's flat list of categories |
+| `tags`, `course_tags` | labels shared across the organization, and their links to courses |
+| `course_prerequisites` | "this course requires that course" |
+| `course_instructors` | people named as instructors |
+| `programs` | title, code (its own list, apart from course codes), description, status, sequencing, electives required, owner |
+| `program_outcomes` | ordered outcome statements |
+| `program_courses` | a program's courses in order, each required or elective |
+
+Every course and program is a draft: `CourseStatus` and `ProgramStatus` have one case until the lifecycle is built. Link tables have their own model (`CourseTag`, `CoursePrerequisite`, `CourseInstructor`, `ProgramCourse`), a `Pivot` with `BelongsToOrganization`, and are written through it. Composite foreign keys restrict on delete, so the delete Actions remove children first.
+
+### People
+
+`owner_id` and `course_instructors.user_id` point at `users`, like every other reference to a person. Two rules follow:
+
+- **When saving**, the Action checks eligibility with `MemberRoles::activeMembersHolding()`: a course owner is an active member holding `course:author` or `course:manage`, an instructor one holding `course:view`, a program owner one holding `program:manage`. The same method fills the pickers.
+- **When reading**, page data keeps only people who are active members now (`CourseRecords::activeMemberIds()`). A course whose owner has left or is suspended has no owner on its page, and a manager names a new one. Nothing is rewritten when a member is removed, and `Access` already refuses the former member everything.
+
+### Rules and where they live
+
+- `App\Domain\Courses\PrerequisiteGraph`: no course requires itself, directly or through others. `CourseRecords::syncPrerequisites()` reads the organization's links with a row lock before asking it.
+- `App\Domain\Courses\CourseRules`: the limits (30 outcomes, 10 tags, 20 prerequisites, 30 instructors).
+- `App\Domain\Programs\ProgramComposition`: one or more courses, each once, and no more electives required than the program has.
+- `App\Support\Courses\CourseRecords` and `App\Support\Programs\ProgramRecords` hold the checks and writes shared by the create and update Actions (free code, same-organization references, eligible people, syncing the lists). They sit in `App\Support` because they write without recording an entry themselves: the calling Action records it.
+- Prerequisites, sequencing and completion rules are **stored only**. Enrollment (Phase 3) and completion (Phase 5) will enforce them.
+
+### Who may do what
+
+Four permissions in the Curriculum group. `CoursePolicy` adds record rules on top of them:
+
+| Ability | Allowed when |
+| --- | --- |
+| view any course | `course:view` |
+| create | `course:author` or `course:manage` |
+| update details | `course:manage`; or `course:author` and the person owns or instructs the course |
+| change instructors, delete | `course:manage`; or `course:author` and the person owns the course |
+| change the owner, manage categories | `course:manage` |
+
+The controller checks `update` first and then, only when the submitted owner or instructors differ from the stored ones, `assignOwner` or `assignInstructors`. Someone who may not change the instructors sends the list as it stands and it is left alone (`CourseData::$instructors` is null). `ProgramPolicy` is simpler: `course:view` to see, `program:manage` for everything else.
+
+`DeleteCourse` refuses with `CourseInUse` while a program contains the course or another course requires it.
+
+### Audit entries
+
+Curriculum entries carry lists and long text, which `App\Support\Audit\ListChanges` handles: short values as from/to, lists (tags, instructors, prerequisites, program courses) as the names added and removed, and long text (description, outcomes, course order) only as the word "changed". Course and program codes are recorded under `course_code` and `program_code`, because a key named `code` is redacted as a secret (`AuditChanges::SAFE`).
+
+### Expected next
+
+Sub-task 2.2 hangs modules and lessons off `courses`. Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. The cover image of CRS-02 comes with images in 2.3.
 
 ## Tests
 

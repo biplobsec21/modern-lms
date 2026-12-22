@@ -167,6 +167,7 @@ Build pages from these before writing new markup:
 | `useDateFormat` | `hooks/use-date-format.ts` | The only way to show dates: `dateTime`, `date`, `time` in the organization's time zone, `day` for `YYYY-MM-DD` values |
 | `useFeature` | `hooks/use-feature.ts` | Whether an optional module is on in the current organization (`useFeature('ai-features')`), for showing its links and controls. The server refuses the module's routes on its own (ORG-11) |
 | `SubmitButton` | `components/form/submit-button.tsx` | Submit with spinner and double-submit guard |
+| `OutcomeListEditor` | `components/form/outcome-list-editor.tsx` | An ordered list of outcome statements with add, remove and move up/down buttons; keeps each row's `id`. Used by the course and program forms |
 | `Pagination` / `PaginationLink` | `components/data/` | Result range (live region) and previous/next links for a Laravel paginator (`PaginationMeta` in `types/pagination.ts`) |
 | `SectionCard` | `components/data/section-card.tsx` | A page section: card with an `<h2>`, description and content |
 | `DetailItem` | `components/data/detail-item.tsx` | One term/value pair inside a `<dl>` |

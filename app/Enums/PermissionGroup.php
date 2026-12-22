@@ -14,6 +14,7 @@ enum PermissionGroup: string
     case Membership = 'membership';
     case UserAdministration = 'user_administration';
     case Access = 'access';
+    case Curriculum = 'curriculum';
     case Audit = 'audit';
 
     /**
@@ -26,6 +27,7 @@ enum PermissionGroup: string
             self::Membership => 'Membership',
             self::UserAdministration => 'User administration',
             self::Access => 'Roles and access',
+            self::Curriculum => 'Curriculum',
             self::Audit => 'Audit log',
         };
     }

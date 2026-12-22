@@ -42,7 +42,8 @@ it('gives nothing without an active membership, whatever roles remain', function
 it('combines the permissions of every role held', function () {
     $organization = Organization::factory()->create();
     $user = User::factory()->create();
-    $organization->addMember($user, SystemRole::Teacher);
+    // A template that holds no permission of its own.
+    $organization->addMember($user, SystemRole::Learner);
 
     grantRole($user, $organization, customRole($organization, 'Auditor', [Permission::ViewAudit]));
     grantRole($user, $organization, customRole($organization, 'Registrar', [Permission::ViewUsers, Permission::CreateUser]));

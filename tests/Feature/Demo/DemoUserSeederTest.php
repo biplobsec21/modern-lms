@@ -188,3 +188,32 @@ it('gives each demo organization two sample periods and resets them on a re-run'
             ]);
     }
 });
+
+it('gives the demo organization sample courses and a program, once however often it runs', function () {
+    config(['demo.enabled' => true, 'demo.password' => 'demo-password-1']);
+
+    $this->seed(DemoUserSeeder::class);
+    $this->seed(DemoUserSeeder::class);
+
+    $organization = Organization::query()->where('slug', config('demo.organization.slug'))->firstOrFail();
+
+    $rows = fn (string $table) => DB::table($table)->where('organization_id', $organization->id);
+
+    expect($rows('courses')->orderBy('code')->pluck('title', 'code')->all())
+        ->toBe(['SAF-100' => 'Site Safety', 'WLD-101' => 'Welding Basics', 'WLD-201' => 'Advanced Welding'])
+        ->and($rows('course_categories')->count())->toBe(2)
+        ->and($rows('course_outcomes')->count())->toBe(7)
+        ->and($rows('course_prerequisites')->count())->toBe(1)
+        ->and($rows('programs')->pluck('code')->all())->toBe(['CW-1'])
+        ->and($rows('program_courses')->orderBy('position')->pluck('required')->map(fn ($required) => (bool) $required)->all())->toBe([true, true, false])
+        ->and($rows('program_outcomes')->count())->toBe(1);
+
+    // The demo teacher owns the welding courses and can open them.
+    $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();
+
+    expect($rows('courses')->where('owner_id', $teacher->id)->count())->toBe(2);
+
+    $this->withoutVite()->actingAs($teacher)
+        ->get(route('organization.courses.index', ['organization' => $organization->slug]))
+        ->assertOk();
+});
