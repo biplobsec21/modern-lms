@@ -28,6 +28,17 @@ enum AuditAction: string
     // Optional modules switched by an organization (ORG-11, AUD-06).
     case FeatureChanged = 'feature.changed';
 
+    // Courses, their categories and programs (CRS-01 to CRS-03, AUD-01).
+    case CourseCreated = 'course.created';
+    case CourseUpdated = 'course.updated';
+    case CourseDeleted = 'course.deleted';
+    case CourseCategoryCreated = 'course_category.created';
+    case CourseCategoryRenamed = 'course_category.renamed';
+    case CourseCategoryDeleted = 'course_category.deleted';
+    case ProgramCreated = 'program.created';
+    case ProgramUpdated = 'program.updated';
+    case ProgramDeleted = 'program.deleted';
+
     case FileInfected = 'file.infected';
     case FileRejected = 'file.rejected';
 
@@ -104,6 +115,9 @@ enum AuditAction: string
             self::OrganizationSuspended, self::OrganizationReactivated, self::OrganizationArchived => AuditActionGroup::Organization,
             self::PeriodCreated, self::PeriodUpdated, self::PeriodDeleted => AuditActionGroup::Periods,
             self::FeatureChanged => AuditActionGroup::Features,
+            self::CourseCreated, self::CourseUpdated, self::CourseDeleted,
+            self::CourseCategoryCreated, self::CourseCategoryRenamed, self::CourseCategoryDeleted,
+            self::ProgramCreated, self::ProgramUpdated, self::ProgramDeleted => AuditActionGroup::Curriculum,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
@@ -170,6 +184,15 @@ enum AuditAction: string
             self::PeriodUpdated => 'Period updated',
             self::PeriodDeleted => 'Period deleted',
             self::FeatureChanged => 'Feature switched on or off',
+            self::CourseCreated => 'Course created',
+            self::CourseUpdated => 'Course updated',
+            self::CourseDeleted => 'Course deleted',
+            self::CourseCategoryCreated => 'Course category created',
+            self::CourseCategoryRenamed => 'Course category renamed',
+            self::CourseCategoryDeleted => 'Course category deleted',
+            self::ProgramCreated => 'Program created',
+            self::ProgramUpdated => 'Program updated',
+            self::ProgramDeleted => 'Program deleted',
             self::FileInfected => 'Uploaded file found infected',
             self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',

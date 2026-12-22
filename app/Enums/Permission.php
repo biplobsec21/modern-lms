@@ -33,6 +33,11 @@ enum Permission: string
     case ManageRoles = 'role:manage';
     case ViewPermissionMatrix = 'access:view-matrix';
 
+    case ViewCourses = 'course:view';
+    case AuthorCourses = 'course:author';
+    case ManageCourses = 'course:manage';
+    case ManagePrograms = 'program:manage';
+
     case ViewAudit = 'audit:view';
     case ExportAudit = 'audit:export';
 
@@ -43,6 +48,7 @@ enum Permission: string
             self::ManageMembers, self::CreateInvitation, self::CancelInvitation => PermissionGroup::Membership,
             self::ViewUsers, self::CreateUser, self::ResetUserPassword, self::UpdateUserMobile => PermissionGroup::UserAdministration,
             self::ManageRoleAssignments, self::ManageRoles, self::ViewPermissionMatrix => PermissionGroup::Access,
+            self::ViewCourses, self::AuthorCourses, self::ManageCourses, self::ManagePrograms => PermissionGroup::Curriculum,
             self::ViewAudit, self::ExportAudit => PermissionGroup::Audit,
         };
     }
@@ -68,6 +74,10 @@ enum Permission: string
             self::ManageRoleAssignments,
             self::ViewPermissionMatrix,
             self::ViewAudit,
+            self::ViewCourses,
+            self::AuthorCourses,
+            self::ManageCourses,
+            self::ManagePrograms,
             self::ExportAudit => false,
         };
     }
@@ -81,6 +91,10 @@ enum Permission: string
     {
         return match ($this) {
             self::ManageRoles => [SystemRole::Owner],
+            self::ViewCourses => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher, SystemRole::Assessor],
+            self::AuthorCourses => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher],
+            self::ManageCourses,
+            self::ManagePrograms => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
             self::ViewUsers,
             self::ManageAcademicPeriods,
             self::ViewPermissionMatrix => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
@@ -120,6 +134,10 @@ enum Permission: string
             self::UpdateUserMobile,
             self::ManageRoleAssignments,
             self::ManageRoles,
+            self::ViewCourses,
+            self::AuthorCourses,
+            self::ManageCourses,
+            self::ManagePrograms,
             self::ExportAudit => false,
         };
     }
@@ -153,6 +171,10 @@ enum Permission: string
             self::ManageRoleAssignments => 'Manage role assignments',
             self::ManageRoles => 'Manage roles',
             self::ViewPermissionMatrix => 'View the permission matrix',
+            self::ViewCourses => 'View courses',
+            self::AuthorCourses => 'Author courses',
+            self::ManageCourses => 'Manage courses',
+            self::ManagePrograms => 'Manage programs',
             self::ViewAudit => 'View audit history',
             self::ExportAudit => 'Export audit history',
         };

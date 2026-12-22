@@ -48,6 +48,8 @@ final class AuditChanges
     private const array SAFE = [
         'country_code',
         'branch_code',
+        'course_code',
+        'program_code',
     ];
 
     /**

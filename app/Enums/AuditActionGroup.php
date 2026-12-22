@@ -12,6 +12,7 @@ enum AuditActionGroup: string
     case Organization = 'organization';
     case Periods = 'periods';
     case Features = 'features';
+    case Curriculum = 'curriculum';
     case Files = 'files';
     case Membership = 'membership';
     case Invitation = 'invitation';
@@ -33,6 +34,7 @@ enum AuditActionGroup: string
             self::Organization => 'Organization',
             self::Periods => 'Academic periods',
             self::Features => 'Features',
+            self::Curriculum => 'Curriculum',
             self::Files => 'Files',
             self::Membership => 'Membership',
             self::Invitation => 'Invitations',

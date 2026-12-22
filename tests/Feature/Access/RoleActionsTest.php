@@ -108,6 +108,7 @@ it('records nothing when an update changes nothing', function () {
 
 it('refuses editing or deleting a system template', function () {
     $teacher = roleTemplate(SystemRole::Teacher);
+    $before = $teacher->permissions->pluck('name')->all();
 
     expect(fn () => app(UpdateRole::class)->handle($this->owner, $this->organization, $teacher, 'Teacher', [Permission::ViewAudit]))
         ->toThrow(AccessDenied::class, 'System roles cannot be changed or deleted.');
@@ -115,7 +116,8 @@ it('refuses editing or deleting a system template', function () {
     expect(fn () => app(DeleteRole::class)->handle($this->owner, $this->organization, roleTemplate(SystemRole::Observer)))
         ->toThrow(AccessDenied::class, 'System roles cannot be changed or deleted.');
 
-    expect($teacher->fresh()->permissions)->toBeEmpty();
+    expect($teacher->fresh()->permissions->pluck('name')->all())->toBe($before)
+        ->and($before)->not->toContain(Permission::ViewAudit->value);
 });
 
 it('refuses acting on another organization\'s custom role', function () {

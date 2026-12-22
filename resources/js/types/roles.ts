@@ -20,7 +20,11 @@ export type PermissionKey =
     | 'role:manage'
     | 'access:view-matrix'
     | 'audit:view'
-    | 'audit:export';
+    | 'audit:export'
+    | 'course:view'
+    | 'course:author'
+    | 'course:manage'
+    | 'program:manage';
 
 /**
  * A role as `App\Data\RoleOption` sends it. Template names are already

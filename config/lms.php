@@ -103,4 +103,28 @@ return [
         'available' => [],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Course languages
+    |--------------------------------------------------------------------------
+    |
+    | Languages a course can be taught in (CRS-02), keyed by language code,
+    | each labelled in its own language. Separate from the interface
+    | languages above: a center may teach in a language the interface does
+    | not ship. A new course defaults to its organization's default language
+    | when that is listed here, else to the first entry.
+    |
+    */
+
+    'course_languages' => [
+        'en' => 'English',
+        'bn' => 'বাংলা',
+        'ar' => 'العربية',
+        'hi' => 'हिन्दी',
+        'ur' => 'اردو',
+        'ms' => 'Bahasa Melayu',
+        'ko' => '한국어',
+        'ja' => '日本語',
+    ],
+
 ];

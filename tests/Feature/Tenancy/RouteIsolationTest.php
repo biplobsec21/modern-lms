@@ -76,6 +76,10 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         $a['organization']->fresh()->logo_media_file_id,
         DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
         DB::table('organization_feature_flags')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'feature', 'enabled'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'owner_id', 'course_category_id'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_categories')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('programs')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'electives_required'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -85,6 +89,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30', 'grades_close_on' => '2027-07-15',
             'password' => 'Changed-Pass-123', 'password_confirmation' => 'Changed-Pass-123',
             'enabled' => false,
+            'title' => 'Taken over', 'code' => 'TAKEN', 'language' => 'en', 'sequencing' => 'in_order', 'electives_required' => 0,
+            'courses' => [['id' => $b['course']->public_id, 'required' => false]],
         ]);
     }
 
@@ -101,5 +107,9 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         $a['organization']->fresh()->logo_media_file_id,
         DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
         DB::table('organization_feature_flags')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'feature', 'enabled'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'owner_id', 'course_category_id'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_categories')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('programs')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'electives_required'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
 });

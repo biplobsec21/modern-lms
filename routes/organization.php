@@ -15,6 +15,8 @@
 |
 */
 
+use App\Http\Controllers\Courses\CourseCategoryController;
+use App\Http\Controllers\Courses\CourseController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Files\FileDownloadController;
 use App\Http\Controllers\Organizations\AuditLogController;
@@ -26,6 +28,7 @@ use App\Http\Controllers\Organizations\OrganizationMemberController;
 use App\Http\Controllers\Organizations\RoleController;
 use App\Http\Controllers\Organizations\SupportAccessController;
 use App\Http\Controllers\Periods\AcademicPeriodController;
+use App\Http\Controllers\Programs\ProgramController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Users\UserMobileController;
 use App\Http\Controllers\Users\UserPasswordController;
@@ -78,6 +81,30 @@ Route::prefix('{organization}')
         // record of the organization.
         Route::get('settings/features', [FeatureController::class, 'index'])->name('organization.features.index');
         Route::put('settings/features/{feature}', [FeatureController::class, 'update'])->name('organization.features.update');
+
+        // Courses (CRS-01, CRS-02). {course} and {category} bind by public
+        // identifier within this organization.
+        Route::get('courses', [CourseController::class, 'index'])->name('organization.courses.index');
+        Route::get('courses/create', [CourseController::class, 'create'])->name('organization.courses.create');
+        Route::post('courses', [CourseController::class, 'store'])->name('organization.courses.store');
+        Route::get('courses/{course}', [CourseController::class, 'show'])->name('organization.courses.show');
+        Route::get('courses/{course}/edit', [CourseController::class, 'edit'])->name('organization.courses.edit');
+        Route::put('courses/{course}', [CourseController::class, 'update'])->name('organization.courses.update');
+        Route::delete('courses/{course}', [CourseController::class, 'destroy'])->name('organization.courses.destroy');
+        Route::get('course-categories', [CourseCategoryController::class, 'index'])->name('organization.course-categories.index');
+        Route::post('course-categories', [CourseCategoryController::class, 'store'])->name('organization.course-categories.store');
+        Route::put('course-categories/{category}', [CourseCategoryController::class, 'update'])->name('organization.course-categories.update');
+        Route::delete('course-categories/{category}', [CourseCategoryController::class, 'destroy'])->name('organization.course-categories.destroy');
+
+        // Programs (CRS-03). {program} binds by public identifier within
+        // this organization.
+        Route::get('programs', [ProgramController::class, 'index'])->name('organization.programs.index');
+        Route::get('programs/create', [ProgramController::class, 'create'])->name('organization.programs.create');
+        Route::post('programs', [ProgramController::class, 'store'])->name('organization.programs.store');
+        Route::get('programs/{program}', [ProgramController::class, 'show'])->name('organization.programs.show');
+        Route::get('programs/{program}/edit', [ProgramController::class, 'edit'])->name('organization.programs.edit');
+        Route::put('programs/{program}', [ProgramController::class, 'update'])->name('organization.programs.update');
+        Route::delete('programs/{program}', [ProgramController::class, 'destroy'])->name('organization.programs.destroy');
 
         // Stored files (RES-07, SEC-08): signed, expiring links only. {file}
         // binds by public identifier within this organization, before the
