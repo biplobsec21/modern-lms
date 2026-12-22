@@ -42,6 +42,14 @@ class OrganizationPolicy
         return $this->access->allows($user, Permission::UpdateOrganization, $organization);
     }
 
+    /**
+     * Switch the organization's optional modules on or off (ORG-11).
+     */
+    public function manageFeatures(User $user, Organization $organization): bool
+    {
+        return $this->access->allows($user, Permission::ManageFeatures, $organization);
+    }
+
     public function removeMember(User $user, Organization $organization): bool
     {
         return $this->access->allows($user, Permission::ManageMembers, $organization);

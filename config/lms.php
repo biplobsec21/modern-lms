@@ -85,4 +85,22 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Optional modules
+    |--------------------------------------------------------------------------
+    |
+    | Feature flags (ORG-11) switch the optional modules of spec section 5.1.
+    | "available" lists the keys of App\Enums\Feature whose module this
+    | codebase contains; every other module is off for every organization,
+    | whatever is stored. The change that builds a module adds its key here.
+    | Deliberately not read from the environment: a deployment cannot switch
+    | on a module the code does not have.
+    |
+    */
+
+    'features' => [
+        'available' => [],
+    ],
+
 ];

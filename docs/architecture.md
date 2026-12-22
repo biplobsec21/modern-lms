@@ -382,8 +382,8 @@ Requirements AUD-01 to AUD-09 and SEC-12; spec `openspec/specs/audit-log/spec.md
 
 | Store | Table | Holds | Read by |
 | --- | --- | --- | --- |
-| Organization history | `audit_logs` (organization-owned, `AuditEntry`) | Organization, membership, invitation and user administration actions, exports | Owners and admins on `{organization}/settings/audit` |
-| Platform history | `platform_audit_logs` (`PlatformAuditEntry`) | Sign-in, sign-out, failed and blocked sign-ins, password, mobile, two-factor, passkey and account events, retention runs | Operators (console and database) |
+| Organization history | `audit_logs` (organization-owned, `AuditEntry`) | Organization, membership, invitation and user administration actions, feature choices, exports | Owners and admins on `{organization}/settings/audit` |
+| Platform history | `platform_audit_logs` (`PlatformAuditEntry`) | Sign-in, sign-out, failed and blocked sign-ins, password, mobile, two-factor, passkey and account events, retention runs, platform staff and platform feature settings | Operators (console and database) |
 
 A person's sign-in belongs to them, not to one of their organizations, so it is never
 shown in an organization's history. Actor and subject are snapshots (public id, name,
@@ -563,6 +563,61 @@ pending --approve--> active --ends_at passes--> expired
 
 It then sets the current organization without remembering it for the person, and `Access` gives them `Permission::supportViewSet()` (view users, the permission matrix and the audit history) and nothing else. Any request other than GET or HEAD is refused with 403 and recorded as `support.change_refused`, a security event. Every page opened is recorded as `support.page_viewed` with the method, route and path. Every entry written during the visit carries `support_grant_id`, and the audit history shows the grant and its reason. The shared `supportVisit` prop drives the banner above every page.
 
+## Feature flags
+
+Optional modules are switched by feature flag (ORG-11, spec section 5.1). Requirements: `openspec/specs/feature-flags/spec.md`.
+
+### The catalogue
+
+- `App\Enums\Feature` is the catalogue: one case per optional module, with a stable kebab-case key (`ai-features`), a label, a one-sentence summary, the requirement groups it controls and its default. Like `Permission`, every method is a `match` without a default. Never rename a key that has a stored row or an audit entry.
+- `plan-billing` is platform-only: organizations never see or switch it.
+- Passkeys have no flag. They are a sign-in factor of the account, used before any organization is known.
+- A flag is for a module of section 5.1 only. A per-organization setting that is not a module (a policy, a profile field) is stored with the organization, not here.
+
+### Stored state and the answer
+
+| Table | Kind | Holds |
+| --- | --- | --- |
+| `platform_feature_flags` | global (`config/tenancy.php`) | the platform default and lock of a flag |
+| `organization_feature_flags` | organization-owned | one organization's own choice |
+
+A row exists only once someone has set the flag. `App\Support\Features\Features` answers for an organization passed as an argument, in the order held by `App\Domain\Features\FeatureResolution`:
+
+1. off when the module is not **available** (see below);
+2. the platform's state when the platform **locked** the flag;
+3. the organization's own choice;
+4. the platform default;
+5. the catalogue default.
+
+`Features` is a scoped singleton, like `Access`: it reads each table once per request or job and caches nothing between requests, so a change applies on the next request. `SetPlatformFeature` and `SetOrganizationFeature` (in `app/Actions/Features`) are the only writers; each records an audit entry (`platform.feature_changed` in the platform history, `feature.changed` in the organization's) and flushes the service. Setting what is already in force changes and records nothing.
+
+### Who changes a flag
+
+- **Platform administrators**, on `/platform/features`: the default and the lock of every flag, built or not. The write needs a recently confirmed password. Platform support gets 404.
+- **Holders of `feature:manage`** (owner and administrator templates), on `{organization}/settings/features`: the available flags that are not platform-only. A locked flag is shown read-only and a change to it is refused as a domain conflict (`FeatureLocked`). The organization's earlier choice is kept under a lock and applies again when the lock is removed.
+
+### Switching a module on in a later change
+
+No optional module exists yet, so `lms.features.available` in `config/lms.php` is empty and every module is off. The change that builds a module does three things:
+
+1. Add the module's key to `lms.features.available`. The list is written in the config file and never read from the environment.
+2. Put the `feature` middleware on every route of the module, inside the `{organization}` group:
+
+   ```php
+   Route::get('forums', [ForumController::class, 'index'])
+       ->middleware('feature:discussion-forums')
+       ->name('organization.forums.index');
+   ```
+
+   `EnsureFeatureEnabled` answers 404 while the module is off for the organization in the address, whatever the person may do. It throws on a route without an organization.
+3. Show the module's links and controls only when it is on: `useFeature('discussion-forums')` on the frontend (the shared `features` prop lists the keys that are on for the current organization).
+
+Code that reaches the module without a route (a job, a scheduled command, an Action called from another module) asks `Features::enabled($feature, $organization)` itself. Switching a module off only refuses access; its data stays.
+
+### Deferred
+
+Course-level flags and organization locks over courses (ORG-11 in part) come with courses. Switching a module on for one organization only is an entitlement and belongs to plan billing (ORG-10).
+
 ## Tests
 
 - `tests/Unit/Domain/**` — domain rules on the plain PHPUnit test case (no app boot, no DB).
@@ -595,7 +650,10 @@ It then sets the current organization without remembering it for the person, and
 10. **Audit entry** — the Action calls `AuditLog::record()` (or `recordPlatform()`) inside
    its transaction; add the action to `AuditAction` with a label in both language files.
    See "Audit trail" above.
-11. **Queued work** — does the job or notification carry a passcode, a mobile number, a
+11. **Optional module** — is the feature part of a module in spec section 5.1? Then gate
+   its routes with `feature:<key>`, its links with `useFeature()`, and add the key to
+   `lms.features.available` (see "Feature flags").
+12. **Queued work** — does the job or notification carry a passcode, a mobile number, a
    name or free text? Then it implements `ShouldBeEncrypted`. Give it its queue, tries,
    backoff and timeout as attributes (see "Queues and scheduled tasks").
 12. Run `vendor/bin/pint`, `vendor/bin/phpstan analyse` and `php artisan test`.

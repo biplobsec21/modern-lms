@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\Access\Access;
 use App\Support\Access\SupportVisit;
+use App\Support\Features\Features;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
         // Scoped: each request and each queued job reads roles afresh (ROL-09).
         $this->app->scoped(Access::class);
         $this->app->scoped(SupportVisit::class);
+        // Scoped: each request and each queued job reads flags afresh (ORG-11).
+        $this->app->scoped(Features::class);
     }
 
     /**

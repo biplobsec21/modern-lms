@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Audit;
 
+use App\Enums\Feature;
 use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Invitation;
@@ -28,6 +29,15 @@ final readonly class AuditSubject
         public string $publicId,
         public ?string $label = null,
     ) {}
+
+    /**
+     * An optional module (ORG-11): its catalogue key and label. A flag is
+     * not a record, so it has no model.
+     */
+    public static function forFeature(Feature $feature): self
+    {
+        return new self('feature', $feature->value, $feature->label());
+    }
 
     public static function for(Model $model): self
     {

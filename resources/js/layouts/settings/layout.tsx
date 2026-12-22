@@ -7,6 +7,7 @@ import { usePermission } from '@/hooks/use-permission';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { index as featuresIndex } from '@/routes/organization/features';
 import { index as periodsIndex } from '@/routes/organization/periods';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { index as supportAccessIndex } from '@/routes/organization/support-access';
@@ -21,12 +22,13 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     // Hides the link only; the server authorizes the page again.
     const canManagePeriods = usePermission('period:manage');
+    const canManageFeatures = usePermission('feature:manage');
     const canViewSupportAccess = useCanViewSupportAccess();
 
     // `alsoFor`: sub-pages that belong to an item (verifying a new mobile
-    // number is part of the profile settings). The organization and periods
-    // entries need an organization to point at; a support visit sees no
-    // organization settings.
+    // number is part of the profile settings). The organization, periods and
+    // features entries need an organization to point at; a support visit sees
+    // no organization settings.
     const sidebarNavItems: (NavItem & { alsoFor?: NavItem['href'][] })[] = [
         { title: t('Profile'), href: edit(), alsoFor: [verifyMobile()] },
         { title: t('Security'), href: editSecurity() },
@@ -43,6 +45,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('Periods'),
                       href: periodsIndex(currentOrganization.slug),
+                  },
+              ]
+            : []),
+        ...(currentOrganization && canManageFeatures
+            ? [
+                  {
+                      title: t('Features'),
+                      href: featuresIndex(currentOrganization.slug),
                   },
               ]
             : []),
