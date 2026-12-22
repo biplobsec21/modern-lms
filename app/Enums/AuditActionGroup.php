@@ -11,6 +11,7 @@ enum AuditActionGroup: string
 {
     case Organization = 'organization';
     case Periods = 'periods';
+    case Features = 'features';
     case Files = 'files';
     case Membership = 'membership';
     case Invitation = 'invitation';
@@ -31,6 +32,7 @@ enum AuditActionGroup: string
         return match ($this) {
             self::Organization => 'Organization',
             self::Periods => 'Academic periods',
+            self::Features => 'Features',
             self::Files => 'Files',
             self::Membership => 'Membership',
             self::Invitation => 'Invitations',

@@ -18,6 +18,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Files\FileDownloadController;
 use App\Http\Controllers\Organizations\AuditLogController;
+use App\Http\Controllers\Organizations\FeatureController;
 use App\Http\Controllers\Organizations\InvitationController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\Organizations\OrganizationLogoController;
@@ -72,6 +73,11 @@ Route::prefix('{organization}')
         Route::post('settings/periods', [AcademicPeriodController::class, 'store'])->name('organization.periods.store');
         Route::put('settings/periods/{period}', [AcademicPeriodController::class, 'update'])->name('organization.periods.update');
         Route::delete('settings/periods/{period}', [AcademicPeriodController::class, 'destroy'])->name('organization.periods.destroy');
+
+        // Optional modules (ORG-11). {feature} is a catalogue key, not a
+        // record of the organization.
+        Route::get('settings/features', [FeatureController::class, 'index'])->name('organization.features.index');
+        Route::put('settings/features/{feature}', [FeatureController::class, 'update'])->name('organization.features.update');
 
         // Stored files (RES-07, SEC-08): signed, expiring links only. {file}
         // binds by public identifier within this organization, before the

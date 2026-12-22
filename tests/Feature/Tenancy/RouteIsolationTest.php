@@ -41,7 +41,7 @@ it('answers not found for another organization\'s records under one\'s own organ
     ['a' => $a, 'b' => $b] = twoOrganizations();
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['name' => $name, 'method' => $method, 'route' => $route]) {
-        if ($route->parameterNames() === ['organization']) {
+        if (array_diff($route->parameterNames(), ['organization', ...catalogueRouteParameters()]) === []) {
             continue;
         }
 
@@ -75,6 +75,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
         $a['organization']->fresh()->logo_media_file_id,
         DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('organization_feature_flags')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'feature', 'enabled'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -83,6 +84,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'mobile' => '01799999999',
             'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30', 'grades_close_on' => '2027-07-15',
             'password' => 'Changed-Pass-123', 'password_confirmation' => 'Changed-Pass-123',
+            'enabled' => false,
         ]);
     }
 
@@ -98,5 +100,6 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('media_files')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'scan_state', 'attached_at'])->map(fn ($row) => (array) $row)->all(),
         $a['organization']->fresh()->logo_media_file_id,
         DB::table('support_grants')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'ends_at'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('organization_feature_flags')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'feature', 'enabled'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
 });

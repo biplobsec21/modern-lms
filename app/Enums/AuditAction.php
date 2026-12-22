@@ -25,6 +25,9 @@ enum AuditAction: string
     case PeriodUpdated = 'period.updated';
     case PeriodDeleted = 'period.deleted';
 
+    // Optional modules switched by an organization (ORG-11, AUD-06).
+    case FeatureChanged = 'feature.changed';
+
     case FileInfected = 'file.infected';
     case FileRejected = 'file.rejected';
 
@@ -91,12 +94,16 @@ enum AuditAction: string
     case PlatformJobRetried = 'platform.job_retried';
     case PlatformJobForgotten = 'platform.job_forgotten';
 
+    // Platform defaults and locks of optional modules (ORG-11), in the platform history.
+    case PlatformFeatureChanged = 'platform.feature_changed';
+
     public function group(): AuditActionGroup
     {
         return match ($this) {
             self::OrganizationCreated, self::OrganizationRenamed, self::OrganizationUpdated,
             self::OrganizationSuspended, self::OrganizationReactivated, self::OrganizationArchived => AuditActionGroup::Organization,
             self::PeriodCreated, self::PeriodUpdated, self::PeriodDeleted => AuditActionGroup::Periods,
+            self::FeatureChanged => AuditActionGroup::Features,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
@@ -110,7 +117,8 @@ enum AuditAction: string
             self::SupportRequested, self::SupportApproved, self::SupportDenied, self::SupportCancelled,
             self::SupportEnded, self::SupportPageViewed, self::SupportChangeRefused => AuditActionGroup::Support,
             self::PlatformRoleGranted, self::PlatformRoleRevoked,
-            self::PlatformJobRetried, self::PlatformJobForgotten => AuditActionGroup::Platform,
+            self::PlatformJobRetried, self::PlatformJobForgotten,
+            self::PlatformFeatureChanged => AuditActionGroup::Platform,
         };
     }
 
@@ -161,6 +169,7 @@ enum AuditAction: string
             self::PeriodCreated => 'Period created',
             self::PeriodUpdated => 'Period updated',
             self::PeriodDeleted => 'Period deleted',
+            self::FeatureChanged => 'Feature switched on or off',
             self::FileInfected => 'Uploaded file found infected',
             self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',
@@ -212,6 +221,7 @@ enum AuditAction: string
             self::PlatformRoleRevoked => 'Platform role revoked',
             self::PlatformJobRetried => 'Failed job retried',
             self::PlatformJobForgotten => 'Failed job forgotten',
+            self::PlatformFeatureChanged => 'Platform feature setting changed',
         };
     }
 

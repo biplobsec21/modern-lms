@@ -3,11 +3,13 @@
 namespace App\Http\Middleware;
 
 use App\Data\UserOrganization;
+use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\Access;
 use App\Support\Access\SupportVisit;
+use App\Support\Features\Features;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Http\Request;
@@ -66,6 +68,10 @@ class HandleInertiaRequests extends Middleware
             // navigation and controls only; every action is authorized again
             // on the server (ROL-08).
             'permissions' => fn () => $user ? $this->permissions($request, $user) : [],
+            // Keys of the optional modules that are on in the current
+            // organization (ORG-11), for showing navigation and controls
+            // only; a module's routes refuse on their own while it is off.
+            'features' => fn () => $user ? $this->features($request, $user) : [],
             // Set while platform staff look in under a support grant (PRV-16):
             // the persistent read-only banner reads it.
             'supportVisit' => fn () => $this->supportVisit(),
@@ -127,6 +133,19 @@ class HandleInertiaRequests extends Middleware
         return $organization === null ? [] : array_map(
             fn (Permission $permission) => $permission->value,
             app(Access::class)->permissionsIn($user, $organization),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function features(Request $request, User $user): array
+    {
+        $organization = $this->organization($request, $user);
+
+        return $organization === null ? [] : array_map(
+            fn (Feature $feature) => $feature->value,
+            app(Features::class)->enabledFor($organization),
         );
     }
 

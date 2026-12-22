@@ -8,6 +8,7 @@
 export type PermissionKey =
     | 'organization:update'
     | 'period:manage'
+    | 'feature:manage'
     | 'member:manage'
     | 'invitation:create'
     | 'invitation:cancel'

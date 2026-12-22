@@ -18,6 +18,7 @@ enum Permission: string
 {
     case UpdateOrganization = 'organization:update';
     case ManageAcademicPeriods = 'period:manage';
+    case ManageFeatures = 'feature:manage';
 
     case ManageMembers = 'member:manage';
     case CreateInvitation = 'invitation:create';
@@ -38,7 +39,7 @@ enum Permission: string
     public function group(): PermissionGroup
     {
         return match ($this) {
-            self::UpdateOrganization, self::ManageAcademicPeriods => PermissionGroup::Organization,
+            self::UpdateOrganization, self::ManageAcademicPeriods, self::ManageFeatures => PermissionGroup::Organization,
             self::ManageMembers, self::CreateInvitation, self::CancelInvitation => PermissionGroup::Membership,
             self::ViewUsers, self::CreateUser, self::ResetUserPassword, self::UpdateUserMobile => PermissionGroup::UserAdministration,
             self::ManageRoleAssignments, self::ManageRoles, self::ViewPermissionMatrix => PermissionGroup::Access,
@@ -56,6 +57,7 @@ enum Permission: string
             self::ManageRoles => true,
             self::UpdateOrganization,
             self::ManageAcademicPeriods,
+            self::ManageFeatures,
             self::ManageMembers,
             self::CreateInvitation,
             self::CancelInvitation,
@@ -83,6 +85,7 @@ enum Permission: string
             self::ManageAcademicPeriods,
             self::ViewPermissionMatrix => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
             self::UpdateOrganization,
+            self::ManageFeatures,
             self::ManageMembers,
             self::CreateInvitation,
             self::CancelInvitation,
@@ -108,6 +111,7 @@ enum Permission: string
             self::ViewAudit => true,
             self::UpdateOrganization,
             self::ManageAcademicPeriods,
+            self::ManageFeatures,
             self::ManageMembers,
             self::CreateInvitation,
             self::CancelInvitation,
@@ -138,6 +142,7 @@ enum Permission: string
         return match ($this) {
             self::UpdateOrganization => 'Update the organization',
             self::ManageAcademicPeriods => 'Manage academic periods',
+            self::ManageFeatures => 'Manage features',
             self::ManageMembers => 'Manage members',
             self::CreateInvitation => 'Send invitations',
             self::CancelInvitation => 'Cancel invitations',

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
@@ -9,6 +10,7 @@ use App\Models\Branch;
 use App\Models\Invitation;
 use App\Models\MediaFile;
 use App\Models\Organization;
+use App\Models\OrganizationFeatureFlag;
 use App\Models\SupportGrant;
 use App\Models\User;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -17,7 +19,8 @@ use Illuminate\Support\Str;
 
 /**
  * Two organizations, A and B, each with an owner, an administrator, a member,
- * a branch, a pending invitation, a logo file and a pending support request,
+ * a branch, a pending invitation, a logo file, a pending support request and
+ * its own choice for an optional module that counts as built (ORG-11),
  * plus one person who belongs to both and one platform support person who
  * holds an active support grant for A only.
  * Names carry a random marker so a leak is easy to spot in page data.
@@ -31,6 +34,10 @@ use Illuminate\Support\Str;
  */
 function twoOrganizations(): array
 {
+    // No optional module is built yet, so the fixture marks one as available:
+    // its routes then really act, and the sweep proves they stay inside.
+    config()->set('lms.features.available', [Feature::DirectMessaging->value]);
+
     $build = function (string $label): array {
         $marker = Str::upper(Str::random(8));
         $organization = Organization::factory()->create(['name' => "{$label} Institute {$marker}"]);
@@ -66,6 +73,11 @@ function twoOrganizations(): array
                 'organization_id' => $organization->id,
                 'invited_by' => $people['owner']->id,
                 'invitee_id' => User::factory()->create(['name' => "{$label} Invitee {$marker}"])->id,
+            ]),
+            'featureFlag' => OrganizationFeatureFlag::factory()->create([
+                'organization_id' => $organization->id,
+                'feature' => Feature::DirectMessaging,
+                'enabled' => true,
             ]),
             // A pending request from platform staff (PRV-16).
             'supportGrant' => SupportGrant::factory()->create([
@@ -108,7 +120,21 @@ function routeParameterFixtures(): array
         'period' => fn (array $side): string => $side['period']->public_id,
         'file' => fn (array $side): string => $side['file']->public_id,
         'supportGrant' => fn (array $side): string => $side['supportGrant']->public_id,
+        // A catalogue key: the same value on both sides.
+        'feature' => fn (array $side): string => Feature::DirectMessaging->value,
     ];
+}
+
+/**
+ * Route parameters that name an entry of a code-defined catalogue, not a
+ * record of an organization. A route with only these beside {organization}
+ * has no "other organization's record" to be tried with.
+ *
+ * @return list<string>
+ */
+function catalogueRouteParameters(): array
+{
+    return ['feature'];
 }
 
 /**

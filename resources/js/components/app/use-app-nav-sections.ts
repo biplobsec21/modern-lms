@@ -11,6 +11,7 @@ import {
     ScrollText,
     Settings,
     ShieldCheck,
+    ToggleRight,
     UserRound,
     UsersRound,
 } from 'lucide-react';
@@ -20,10 +21,12 @@ import { useTranslation } from '@/hooks/use-translation';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as auditIndex } from '@/routes/organization/audit';
+import { index as featuresIndex } from '@/routes/organization/features';
 import { index as periodsIndex } from '@/routes/organization/periods';
 import { index as rolesIndex } from '@/routes/organization/roles';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { index as supportAccessIndex } from '@/routes/organization/support-access';
+import { index as platformFeaturesIndex } from '@/routes/platform/features';
 import { index as platformOrganizationsIndex } from '@/routes/platform/organizations';
 import { index as platformQueuesIndex } from '@/routes/platform/queues';
 import { index as platformSupportIndex } from '@/routes/platform/support';
@@ -48,10 +51,12 @@ export function useAppNavSections(): NavSection[] {
         permissions.includes('access:view-matrix');
     const canViewAudit = permissions.includes('audit:view');
     const canManagePeriods = permissions.includes('period:manage');
+    const canManageFeatures = permissions.includes('feature:manage');
     const canViewSupportAccess = useCanViewSupportAccess();
     // The platform console (outside every organization) for platform staff.
     const isPlatformStaff = Boolean(auth.user?.platformRole);
-    // Queues are for platform administrators only, not platform support.
+    // Queues and features are for platform administrators only, not platform
+    // support.
     const isPlatformAdministrator = auth.user?.platformRole === 'administrator';
 
     return [
@@ -95,6 +100,11 @@ export function useAppNavSections(): NavSection[] {
                                         title: t('Queues'),
                                         href: platformQueuesIndex(),
                                         icon: ListOrdered,
+                                    },
+                                    {
+                                        title: t('Features'),
+                                        href: platformFeaturesIndex(),
+                                        icon: ToggleRight,
                                     },
                                 ]
                               : []),
@@ -140,6 +150,17 @@ export function useAppNavSections(): NavSection[] {
                                           currentOrganization.slug,
                                       ),
                                       icon: CalendarRange,
+                                  },
+                              ]
+                            : []),
+                        ...(currentOrganization && canManageFeatures
+                            ? [
+                                  {
+                                      title: t('Features'),
+                                      href: featuresIndex(
+                                          currentOrganization.slug,
+                                      ),
+                                      icon: ToggleRight,
                                   },
                               ]
                             : []),

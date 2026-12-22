@@ -9,10 +9,11 @@
 | confirmed two-factor authentication (ACC-02); everyone else gets "not
 | found". Organization actions are for platform administrators only, and
 | creating or changing an organization needs a recently confirmed password.
-| The queues page is for platform administrators only.
+| The queues and features pages are for platform administrators only.
 |
 */
 
+use App\Http\Controllers\Platform\FeatureController;
 use App\Http\Controllers\Platform\OrganizationController;
 use App\Http\Controllers\Platform\QueueController;
 use App\Http\Controllers\Platform\SupportGrantController;
@@ -62,5 +63,12 @@ Route::prefix('platform')
                 ->whereUuid('uuid')
                 ->middleware('throttle:30,1')
                 ->name('queues.failed.destroy');
+
+            // Defaults and locks of the optional modules (ORG-11). Changing
+            // one reaches every organization, so it needs the password again.
+            Route::get('features', [FeatureController::class, 'index'])->name('features.index');
+            Route::put('features/{feature}', [FeatureController::class, 'update'])
+                ->middleware([RequireRecentPassword::class, 'throttle:20,1'])
+                ->name('features.update');
         });
     });

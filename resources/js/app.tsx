@@ -22,6 +22,7 @@ void createInertiaApp({
             case name.startsWith('settings/'):
             case name === 'organizations/settings':
             case name === 'organizations/support-access':
+            case name === 'organizations/features':
             case name.startsWith('organizations/periods/'):
                 return [AppLayout, SettingsLayout];
             default:

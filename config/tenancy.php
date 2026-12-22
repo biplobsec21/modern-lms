@@ -38,7 +38,7 @@ return [
         'cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs',
         'audit_chain_heads', 'migrations', 'organizations', 'otp_challenges',
         'passkeys', 'password_reset_tokens', 'permissions', 'platform_audit_logs',
-        'role_has_permissions', 'sessions', 'users',
+        'platform_feature_flags', 'role_has_permissions', 'sessions', 'users',
     ],
 
     /*
