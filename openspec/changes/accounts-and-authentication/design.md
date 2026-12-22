@@ -83,7 +83,7 @@ Personal preferences stay on `users` (`display_name`, `locale`, `timezone`).
 - [GET requests with side effects during view as] → Writes are also refused at the model layer for the request.
 - [Test churn: privileged actors need a factor] → Factory states enrol one for privileged templates and the test `actingAs` helper marks the session; enforcement tests opt out.
 - [Passkeys need HTTPS] → Browser checks need `herd secure` or `localhost`; automated tests fake the verification.
-- [Large change] → Task groups are ordered so each leaves a releasable state. It can be split into separate changes at apply time without changing the specs.
+- [Large change] → The owner chose to keep it as one change (2026-12-22). Task groups are ordered so each leaves a releasable state and can be built and merged one at a time.
 - [Removing a member deletes their profile] → Acceptable while no academic records reference it; enrolment work must revisit.
 
 ## Migration Plan
