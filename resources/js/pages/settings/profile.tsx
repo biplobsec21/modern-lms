@@ -1,7 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { Heading } from '@/components/common/heading';
 import { ChangeMobileForm } from '@/features/account/components/change-mobile-form';
-import { DeleteUser } from '@/features/account/components/delete-user';
+import { DeleteAccountNotice } from '@/features/account/components/delete-account-notice';
 import { ProfileForm } from '@/features/account/components/profile-form';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
@@ -29,7 +29,7 @@ export default function Profile() {
 
             <ChangeMobileForm currentMobile={auth.user.mobile} />
 
-            <DeleteUser />
+            <DeleteAccountNotice />
         </>
     );
 }

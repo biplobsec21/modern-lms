@@ -148,17 +148,3 @@ test('a refused password change is not recorded', function () {
 
     expect(platformAuditEntries(AuditAction::PasswordChanged))->toBeEmpty();
 });
-
-test('deleting an account leaves an entry naming the deleted person', function () {
-    $publicId = $this->user->public_id;
-    $name = $this->user->name;
-
-    $this->actingAs($this->user)->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasNoErrors();
-
-    $entry = platformAuditEntries(AuditAction::AccountDeleted)->sole();
-
-    expect($this->user->fresh())->toBeNull()
-        ->and($entry->actor_public_id)->toBe($publicId)
-        ->and($entry->subject_public_id)->toBe($publicId)
-        ->and($entry->subject_label)->toBe($name);
-});

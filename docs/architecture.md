@@ -162,6 +162,7 @@ only way to do so, and only the classes on `TENANCY_BYPASS_ALLOWED` in
 | `UserOrganizations` | a person's active memberships, for the switcher and the landing choice |
 | `InvitationCodes` | an invitation found by code, or the invitee's pending invitations, before an organization is chosen; the daily cleanup |
 | `FileRetention` | the daily stored-file cleanup; each file is then handled inside its own organization |
+| `AccountOwnership` | yes or no: is this account one organization's alone, before its administrator recovers it (ACC-03) |
 | `OrganizationDirectory` | the platform console's organization list: names, statuses and counts only |
 | `StaffSupportGrants` | a platform staff member's own support grants, across organizations |
 | `DemoUserSeeder` | console seeding of the demo organizations |
@@ -511,6 +512,22 @@ Roles and permissions use `spatie/laravel-permission` with its teams feature (RO
 - **`App\Support\Access\MemberRoles`** and **`RoleDefinitions`** read and write assignments and custom roles; Actions in `app/Actions/Access` (`GrantRole`, `RevokeRole`, `CreateRole`, `UpdateRole`, `DeleteRole`) use them and record `access` audit entries.
 - An architecture test allows the package's checks and writes (`hasRole`, `assignRole`, `syncPermissions`, …) only in `App\Support\Access` and `App\Actions`.
 - Pages get the held permission keys as the shared `permissions` prop, for showing controls only; per-record answers come in a page's `can` prop.
+
+### Acting on another person's account
+
+An account is shared by every organization the person belongs to, so what reaches the
+account itself needs more than a permission in one of them.
+
+- A temporary password or a corrected mobile number lets the administrator sign in as the
+  person. `ResetUserPassword` and `CorrectUserMobile` therefore also call
+  `AccountOwnership::assertSoleTo()`, with the user row locked: no platform role, and no
+  membership (any status) or pending invitation elsewhere (ACC-03).
+- A change to an account's password or mobile number ends its other sessions and
+  remembered sign-ins: `UserSessions::endOthers()` when the person makes it (this device
+  stays signed in), `UserSessions::end()` plus a new remember token when someone else
+  does (ACC-11). A new Action that replaces a credential does the same.
+- Accounts are not deleted by their owner on the spot; support handles it until reviewed
+  deletion requests exist (ACC-09).
 
 ### Adding a permission
 

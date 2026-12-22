@@ -10,13 +10,16 @@ use App\Models\User;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Auth\UserSessions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class SetInitialPassword
 {
-    public function __construct(private readonly AuditLog $audit) {}
+    public function __construct(
+        private readonly UserSessions $sessions,
+        private readonly AuditLog $audit,
+    ) {}
 
     /**
      * Replace the temporary password an administrator gave the user with one
@@ -42,13 +45,13 @@ class SetInitialPassword
                 throw InitialPasswordRejected::sameAsTemporaryPassword();
             }
 
-            // Rotating the remember token ends "remember me" sessions that
-            // were started with the temporary password.
             $user->forceFill([
                 'password' => $password,
                 'must_change_password' => false,
-                'remember_token' => Str::random(60),
             ])->save();
+
+            // Whoever else signed in with the temporary password is out.
+            $this->sessions->endOthers($user);
 
             $this->audit->recordPlatform(AuditAction::InitialPasswordSet, AuditSubject::for($user), ['password' => ['from' => AuditChanges::REDACTED, 'to' => AuditChanges::REDACTED]], actor: $user);
 

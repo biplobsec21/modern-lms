@@ -275,3 +275,27 @@ it('lists suspended members with their status (ACC-07)', function () {
             ->where('can.resetPassword', false)
             ->where('can.updateMobile', false));
 });
+
+it('hides password reset and number correction for an account shared beyond the organization (ACC-03)', function (string $how) {
+    ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
+    $user = organizationUser($organization, SystemRole::Learner, ['first_signed_in_at' => null]);
+
+    $page = fn () => $this->actingAs($admin)->get(route('users.edit', ['organization' => $organization, 'user' => $user]))->assertOk();
+
+    $page()->assertInertia(fn (Assert $page) => $page
+        ->where('can.resetPassword', true)
+        ->where('can.updateMobile', true));
+
+    shareBeyondOrganization($user, $how);
+
+    $page()->assertInertia(fn (Assert $page) => $page
+        ->where('can.resetPassword', false)
+        ->where('can.updateMobile', false)
+        // Managing roles stays: it reaches only this organization.
+        ->where('can.manageRoles', true));
+
+    // Sending the request anyway is refused.
+    $this->actingAs($admin)
+        ->putJson(route('users.password.update', ['organization' => $organization, 'user' => $user]), ['password' => 'New-Temp-Pass-99'])
+        ->assertConflict();
+})->with('accounts shared beyond the organization');

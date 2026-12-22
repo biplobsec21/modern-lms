@@ -38,6 +38,8 @@ const TENANCY_BYPASS_ALLOWED = [
     'App\Support\Tenancy\FileRetention',
     // The platform console's organization list: counts only, no data inside an organization (ROL-12).
     'App\Support\Platform\OrganizationDirectory',
+    // Says whether an account is one organization's alone before an administrator recovers it (ACC-03).
+    'App\Support\Tenancy\AccountOwnership',
     // A platform staff member's own support grants, across organizations (PRV-16).
     'App\Support\Platform\StaffSupportGrants',
     // Seeds demo organizations from the console.

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Enums\SystemRole;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -195,39 +197,22 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account()
+    /**
+     * Immediate self-deletion let the last owner leave their organization
+     * with nobody in charge; it returns as a reviewed request.
+     */
+    public function test_a_request_to_delete_the_account_changes_nothing_for_a_last_owner()
     {
-        $user = User::factory()->inOrganization()->create();
+        $organization = Organization::factory()->create();
+        $owner = User::factory()->inOrganization($organization, SystemRole::Owner)->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
+        $this
+            ->actingAs($owner)
+            ->delete('/settings/profile', ['password' => 'password'])
+            ->assertMethodNotAllowed();
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
-
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
-    }
-
-    public function test_correct_password_must_be_provided_to_delete_account()
-    {
-        $user = User::factory()->inOrganization()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
-
-        $this->assertNotNull($user->fresh());
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNotNull($owner->fresh());
+        $this->assertSame(['owner'], heldRoleNames($owner, $organization));
     }
 }

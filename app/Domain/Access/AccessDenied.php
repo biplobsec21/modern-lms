@@ -51,6 +51,11 @@ class AccessDenied extends DomainException
         return new self('You cannot manage someone who holds permissions you do not have.');
     }
 
+    public static function accountNotSolelyOfOrganization(): self
+    {
+        return new self('Your organization cannot change how this account signs in. The person can use "Forgot password", or contact platform support.');
+    }
+
     public static function roleNotAvailable(): self
     {
         return new self('That role does not exist in this organization.');
