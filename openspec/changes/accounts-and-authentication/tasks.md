@@ -4,9 +4,9 @@ Each group leaves the application releasable and ships its own tests, en and bn 
 
 ## 1. Close the defects
 
-- [ ] 1.1 Add the sole-account rule (ACC-03) to temporary password reset and mobile correction, send the holder a message on reset, and hide the controls when refused; verify with feature tests for shared, invited-elsewhere, platform-staff and own-only targets
-- [ ] 1.2 End other sessions and rotate the remember token on password and mobile change (ACC-11); verify with a test that a second session is refused afterwards
-- [ ] 1.3 Remove immediate self-deletion (`DeleteAccount`, its route and button) and show a "contact support" notice until group 6; verify a delete request from a last owner changes nothing
+- [x] 1.1 Add the sole-account rule (ACC-03) to temporary password reset and mobile correction, send the holder a message on reset, and hide the controls when refused; verify with feature tests for shared, invited-elsewhere, platform-staff and own-only targets
+- [x] 1.2 End other sessions and rotate the remember token on password and mobile change (ACC-11); verify with a test that a second session is refused afterwards
+- [x] 1.3 Remove immediate self-deletion (`DeleteAccount`, its route and button) and show a "contact support" notice until group 6; verify a delete request from a last owner changes nothing
 
 ## 2. Second factor (ACC-02, ACC-12, SEC-03, SSO-07)
 

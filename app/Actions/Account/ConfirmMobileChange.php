@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Auth\UserSessions;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
@@ -28,12 +29,13 @@ class ConfirmMobileChange
 
     public function __construct(
         private readonly VerifyOtp $verifyOtp,
+        private readonly UserSessions $sessions,
         private readonly AuditLog $audit,
     ) {}
 
     /**
      * Move the user's account to a new mobile number, after the passcode sent
-     * to that number proved the user controls it.
+     * to that number proved the user controls it. Other sessions end (ACC-11).
      *
      * @throws InvalidOtp
      * @throws OtpExpired
@@ -66,12 +68,15 @@ class ConfirmMobileChange
             ])->save();
 
             if ($previousMobile !== $user->mobile) {
+                $this->sessions->endOthers($user);
+
                 MobileNumberChanged::dispatch($user->id, $previousMobile, $user->mobile);
 
                 $this->audit->recordPlatform(
                     AuditAction::MobileChanged,
                     AuditSubject::for($user),
                     AuditChanges::between(['mobile' => $previousMobile], ['mobile' => $user->mobile]),
+                    metadata: ['sessions_ended' => true],
                     actor: $user,
                 );
             }

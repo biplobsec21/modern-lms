@@ -104,3 +104,17 @@ it('refuses a user of another organization', function () {
 
     expect($otherMember->refresh()->mobile)->toBe($before);
 });
+
+it('refuses an account that is not the organization\'s alone (ACC-03)', function (string $how) {
+    Event::fake([UserMobileCorrected::class]);
+
+    ['organization' => $organization, 'admin' => $admin] = organizationWithStaff();
+    $user = organizationUser($organization, SystemRole::Learner, ['mobile' => '+8801711111111', 'first_signed_in_at' => null]);
+    shareBeyondOrganization($user, $how);
+
+    expect(fn () => app(CorrectUserMobile::class)->handle($admin, $organization, $user, bdMobile('01812345678')))
+        ->toThrow(AccessDenied::class, 'Your organization cannot change how this account signs in.');
+
+    expect($user->refresh()->mobile)->toBe('+8801711111111');
+    Event::assertNotDispatched(UserMobileCorrected::class);
+})->with('accounts shared beyond the organization');

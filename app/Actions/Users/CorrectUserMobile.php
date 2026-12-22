@@ -17,7 +17,10 @@ use App\Support\Access\Guard;
 use App\Support\Audit\AuditChanges;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Auth\UserSessions;
+use App\Support\Tenancy\AccountOwnership;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CorrectUserMobile
 {
@@ -25,6 +28,8 @@ class CorrectUserMobile
 
     public function __construct(
         private readonly Guard $guard,
+        private readonly AccountOwnership $ownership,
+        private readonly UserSessions $sessions,
         private readonly AuditLog $audit,
     ) {}
 
@@ -32,8 +37,9 @@ class CorrectUserMobile
      * Correct the mobile number of a user who has never signed in.
      *
      * The caller authorizes the actor; this action enforces the business
-     * rules: never your own account, and never someone holding a permission
-     * you lack (ROL-06).
+     * rules: never your own account, never someone holding a permission you
+     * lack (ROL-06), and only an account that is the organization's alone
+     * (ACC-03).
      *
      * @throws AccessDenied
      * @throws NotAMemberOfOrganization
@@ -46,6 +52,8 @@ class CorrectUserMobile
 
         return $this->translatingUniqueViolations(fn (): User => DB::transaction(function () use ($actor, $organization, $target, $mobile): User {
             $user = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+
+            $this->ownership->assertSoleTo($user, $organization);
 
             if ($user->first_signed_in_at !== null) {
                 throw CannotCorrectMobile::alreadySignedIn();
@@ -64,7 +72,10 @@ class CorrectUserMobile
             $user->forceFill([
                 'mobile' => $mobile->e164(),
                 'mobile_verified_at' => null,
+                'remember_token' => Str::random(60),
             ])->save();
+
+            $this->sessions->end($user->id);
 
             $this->audit->record(
                 $organization,

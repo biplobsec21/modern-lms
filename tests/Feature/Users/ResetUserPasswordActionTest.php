@@ -6,13 +6,17 @@ use App\Actions\Users\ResetUserPassword;
 use App\Domain\Access\AccessDenied;
 use App\Domain\Users\CannotResetPassword;
 use App\Domain\Users\NotAMemberOfOrganization;
+use App\Enums\AuditAction;
 use App\Enums\SystemRole;
 use App\Events\Users\UserPasswordReset;
+use App\Models\Invitation;
 use App\Models\User;
+use App\Notifications\Users\TemporaryPasswordSet;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
 require_once __DIR__.'/Support.php';
 
@@ -105,4 +109,51 @@ it('refuses a user of another organization', function () {
     expect(Hash::check('password', $otherMember->refresh()->password))->toBeTrue()
         ->and($otherMember->must_change_password)->toBeFalse()
         ->and(DB::table('sessions')->where('user_id', $otherMember->id)->count())->toBe(1);
+});
+
+it('refuses an account that is not the organization\'s alone (ACC-03)', function (string $how) {
+    Notification::fake();
+
+    ['organization' => $organization, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    shareBeyondOrganization($member, $how);
+    storedSessionFor($member, 'member-phone');
+
+    expect(fn () => app(ResetUserPassword::class)->handle($admin, $organization, $member, 'New-Temp-Pass-99'))
+        ->toThrow(AccessDenied::class, 'Your organization cannot change how this account signs in. The person can use "Forgot password", or contact platform support.');
+
+    expect(Hash::check('password', $member->refresh()->password))->toBeTrue()
+        ->and($member->must_change_password)->toBeFalse()
+        ->and(DB::table('sessions')->where('user_id', $member->id)->count())->toBe(1)
+        ->and(auditEntries($organization, AuditAction::UserPasswordReset))->toBeEmpty();
+
+    Notification::assertNothingSent();
+})->with('accounts shared beyond the organization');
+
+it('allows it when nothing outside the organization still counts', function () {
+    ['organization' => $organization, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+    ['organization' => $other] = organizationWithStaff('Elsewhere Institute');
+
+    Invitation::factory()->expired()->create(['organization_id' => $other->id, 'invitee_id' => $member->id]);
+    Invitation::factory()->accepted()->create(['organization_id' => $other->id, 'invitee_id' => $member->id]);
+    Invitation::factory()->create(['organization_id' => $organization->id, 'invitee_id' => $member->id]);
+
+    app(ResetUserPassword::class)->handle($admin, $organization, $member, 'New-Temp-Pass-99');
+
+    expect($member->refresh()->must_change_password)->toBeTrue();
+});
+
+it('tells the holder, without the password', function () {
+    Notification::fake();
+
+    ['organization' => $organization, 'admin' => $admin, 'member' => $member] = organizationWithStaff();
+
+    app(ResetUserPassword::class)->handle($admin, $organization, $member, 'New-Temp-Pass-99');
+
+    Notification::assertSentTo($member, TemporaryPasswordSet::class, function (TemporaryPasswordSet $notification) use ($member) {
+        $text = $notification->toSms($member).' '.implode(' ', $notification->toMail($member)->introLines);
+
+        return str_contains($text, 'Acme Training')
+            && ! str_contains($text, 'New-Temp-Pass-99')
+            && ! str_contains(serialize($notification), 'New-Temp-Pass-99');
+    });
 });

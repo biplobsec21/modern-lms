@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\Access\Access;
 use App\Support\Access\Guard;
 use App\Support\Access\MemberRoles;
+use App\Support\Tenancy\AccountOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class UserController extends Controller
         private readonly Access $access,
         private readonly Guard $guard,
         private readonly MemberRoles $roles,
+        private readonly AccountOwnership $ownership,
     ) {}
 
     /**
@@ -136,6 +138,10 @@ class UserController extends Controller
             && $this->guard->canManage($actor, $organization, $member);
         $isOwner = $this->access->isOwner($actor, $organization);
 
+        // Password and number reach beyond this organization, so they also
+        // need an account that is this organization's alone (ACC-03).
+        $recoverable = $manageable && $this->ownership->isSoleTo($member, $organization);
+
         return Inertia::render('users/edit', [
             'user' => $this->present($member, $actor, $held),
             'assignableRoles' => $this->assignableRoles($actor, $organization),
@@ -145,8 +151,8 @@ class UserController extends Controller
             'can' => [
                 ...$can,
                 'manageRoles' => $can['manageRoles'] && $manageable,
-                'resetPassword' => $can['resetPassword'] && $manageable,
-                'updateMobile' => $can['updateMobile'] && $manageable && $member->first_signed_in_at === null,
+                'resetPassword' => $can['resetPassword'] && $recoverable,
+                'updateMobile' => $can['updateMobile'] && $recoverable && $member->first_signed_in_at === null,
             ],
         ]);
     }
