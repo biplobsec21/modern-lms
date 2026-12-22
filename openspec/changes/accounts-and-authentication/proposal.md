@@ -46,6 +46,7 @@ The owner chose to cover all of `ACC-01..15` in this change (2026-12-22).
 - **BREAKING** Self-service deletion becomes a request that a platform administrator reviews. Approval anonymizes the account and keeps organization records. A last owner cannot be deleted.
 - Password, mobile and factor changes end the person's other sessions.
 - **BREAKING** Every account verifies its mobile by passcode at its next sign-in before doing anything else.
+- A temporary password from an organization administrator can be replaced only with a passcode sent to the account's number.
 
 **Accounts**
 - A session list with revoke, and a "recent activity" list separate from the audit log.

@@ -53,6 +53,9 @@ Unmet with no factor redirects to the security page; unmet with a factor redirec
 ### 7. Verification is a gate like the temporary password
 `EnsureMobileVerified` runs before `EnsurePasswordChanged`, allowing only the verification routes and sign-out. New OTP purpose `verify-mobile`, using the existing limits. Number correction changes from "never signed in" to "not verified", otherwise a mistyped number would lock the person out for good.
 
+A temporary password from an organization administrator also needs a passcode, even on a verified account. The sole-account rule (decision 6) is checked when the password is set, but the password stays usable: if another organization invites the account afterwards, the administrator who set it can sign in, choose a password of their own and accept (reproduced against task group 1 on 2026-12-22). The holder's phone is the one thing that administrator does not have. `ResetUserPassword` marks the account with `users.password_needs_passcode`, replacing the password clears it, and the proof is a session entry like assurance (decision 1). `mobile_verified_at` is left alone: clearing it would let the administrator correct the number and keep the account for good. The console reset (5.3) does not set the mark, so platform support can still recover someone who has lost their phone.
+*Alternative:* ask for the passcode when accepting an invitation. The account would still be in the administrator's hands for anything else that reaches it later, such as a platform role. *Alternative:* expire temporary passwords. It only narrows the window. *Alternative:* remove the organization reset. Simplest, and with the passcode it adds little over "Forgot password".
+
 ### 8. Sessions
 The list reads the `sessions` table for the signed-in user; a row is addressed by an HMAC of its id. `UserSessions` gains `endOthers()` and `endOne()`, both rotating the remember token and re-issuing the current device's remember cookie if it had one. Because Laravel keeps one remember token per account, ending one session also forgets remembered sign-ins elsewhere. That errs on the safe side.
 
@@ -77,6 +80,7 @@ Personal preferences stay on `users` (`display_name`, `locale`, `timezone`).
 ## Risks / Trade-offs
 
 - [No real SMS provider] → New accounts cannot finish first sign-in in production, and password reset already cannot reach anyone. Choosing a provider is a launch blocker, tracked outside this change.
+- [An organization reset now needs the holder's phone] → It no longer helps someone who cannot receive SMS. Platform support's reset is the way back.
 - [Shared family phones] → The owner kept the mobile number required, so a learner number is only a second identifier; two children still cannot share a number.
 - [Forced setup locks people out] → Recovery codes, platform reset and an operator command.
 - [View as leaks cross-organization data through shared props] → Explicit allow-list of shared props during a visit, with a test for a two-organization target.
