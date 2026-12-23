@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domain\Files\FilePurpose;
+use App\Domain\RichText\DocumentText;
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
@@ -12,6 +14,7 @@ use App\Models\CourseCategory;
 use App\Models\CourseModule;
 use App\Models\Invitation;
 use App\Models\Lesson;
+use App\Models\LessonImage;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\OrganizationFeatureFlag;
@@ -80,12 +83,23 @@ function twoOrganizations(): array
         ]);
         // A module with a lesson inside the course (CRS-04).
         $module = CourseModule::factory()->create(['course_id' => $course->id, 'title' => "{$label} Module {$marker}"]);
+        // An image the lesson's body uses (CRS-06).
+        $image = MediaFile::factory()->attached()->create([
+            'organization_id' => $organization->id,
+            'uploaded_by' => $people['owner']->id,
+            'purpose' => FilePurpose::LessonImage,
+            'original_name' => "{$label} Lesson image {$marker}.png",
+        ]);
         $lesson = Lesson::factory()->create([
             'course_module_id' => $module->id,
             'title' => "{$label} Lesson {$marker}",
-            'body' => "{$label} lesson body {$marker}",
+            'body' => ['type' => 'doc', 'content' => [
+                ...(DocumentText::fromPlainText("{$label} lesson body {$marker}")['content'] ?? []),
+                ['type' => 'image', 'attrs' => ['file' => $image->public_id, 'alt' => "{$label} image text {$marker}", 'decorative' => false]],
+            ]],
             'instructor_guidance' => "{$label} guidance {$marker}",
         ]);
+        LessonImage::factory()->create(['lesson_id' => $lesson->id, 'media_file_id' => $image->id]);
         $program = Program::factory()->create([
             'organization_id' => $organization->id,
             'title' => "{$label} Program {$marker}",
@@ -102,6 +116,7 @@ function twoOrganizations(): array
             'course' => $course,
             'module' => $module,
             'lesson' => $lesson,
+            'image' => $image,
             'program' => $program,
             'file' => $file,
             ...$people,

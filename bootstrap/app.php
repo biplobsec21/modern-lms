@@ -14,6 +14,7 @@ use App\Support\Tenancy\UserOrganizations;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -74,5 +75,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(
             fn (DomainException $exception, Request $request) => (new DomainExceptionResponse)($exception, $request),
+        );
+
+        // A request larger than the server accepts never reaches a
+        // controller; a page that sent it in the background gets a message
+        // it can show (RES-09).
+        $exceptions->render(
+            fn (PostTooLargeException $exception, Request $request) => $request->expectsJson()
+                ? response()->json(['message' => __('The file is larger than this server accepts.')], 413)
+                : null,
         );
     })->create();

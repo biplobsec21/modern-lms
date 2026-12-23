@@ -5,7 +5,9 @@ namespace App\Http\Requests\CourseOutline;
 use App\Actions\CourseOutline\LessonData;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\OutlineRules;
+use App\Domain\RichText\InvalidDocument;
 use App\Enums\LessonType;
+use App\Support\RichText\DocumentInput;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,7 +29,8 @@ class SaveLessonRequest extends FormRequest
             'estimated_minutes' => ['nullable', 'integer', 'min:1', 'max:6000'],
             'objectives' => ['array', 'max:'.OutlineRules::MAX_OBJECTIVES],
             'objectives.*' => ['required', 'string', 'max:'.OutlineRules::MAX_OBJECTIVE_LENGTH],
-            'body' => ['nullable', 'string', 'max:20000'],
+            // A rich-text document; the Action cleans it and checks its limits.
+            'body' => ['nullable', 'array'],
             'instructor_guidance' => ['nullable', 'string', 'max:5000'],
             'url' => [
                 Rule::requiredIf(fn (): bool => $this->input('type') === LessonType::ExternalLink->value),
@@ -37,13 +40,22 @@ class SaveLessonRequest extends FormRequest
     }
 
     /**
+     * The editor sends the body as the text of a JSON document.
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['body' => DocumentInput::decode($this->input('body'))]);
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
     {
         $link = __(InvalidLessonLink::make()->getMessage());
+        $unreadable = __(InvalidDocument::make()->getMessage());
 
-        return ['url.required' => $link, 'url.regex' => $link, 'url.url' => $link];
+        return ['url.required' => $link, 'url.regex' => $link, 'url.url' => $link, 'body.array' => $unreadable];
     }
 
     /**
@@ -65,7 +77,7 @@ class SaveLessonRequest extends FormRequest
             type: LessonType::from($this->string('type')->toString()),
             estimatedMinutes: $this->filled('estimated_minutes') ? $this->integer('estimated_minutes') : null,
             objectives: array_values(array_map(strval(...), (array) $this->input('objectives', []))),
-            body: $this->filled('body') ? $this->string('body')->toString() : null,
+            body: is_array($this->input('body')) ? $this->input('body') : null,
             instructorGuidance: $this->filled('instructor_guidance') ? $this->string('instructor_guidance')->toString() : null,
             url: $this->filled('url') ? $this->string('url')->trim()->toString() : null,
         );

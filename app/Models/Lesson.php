@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property LessonType $type
  * @property int|null $estimated_minutes
  * @property list<string>|null $objectives
- * @property string|null $body
+ * @property array<string, mixed>|null $body a rich-text document, as cleaned on saving
  * @property string|null $instructor_guidance
  * @property string|null $url
  * @property Carbon|null $created_at
@@ -50,6 +50,7 @@ class Lesson extends Model
             'position' => 'integer',
             'estimated_minutes' => 'integer',
             'objectives' => 'array',
+            'body' => 'array',
         ];
     }
 

@@ -7,6 +7,8 @@ declare(strict_types=1);
  * never an internal numeric id (TEN-10, TEN-11).
  */
 
+use App\Domain\RichText\DocumentImages;
+use App\Domain\RichText\DocumentText;
 use Illuminate\Support\Facades\Route;
 
 require_once __DIR__.'/Support.php';
@@ -46,6 +48,12 @@ function organizationPages(array $side): array
 
         // File downloads are not pages; FileIsolationTest covers them.
         if (in_array('file', $route->parameterNames(), true)) {
+            continue;
+        }
+
+        // The lesson editor's image status answers in JSON, not as a page;
+        // RouteIsolationTest asks it for another organization's image.
+        if ($route->getName() === 'organization.courses.lesson-images.index') {
             continue;
         }
 
@@ -93,7 +101,8 @@ it('shows organization B\'s pages without anything of organization A', function 
         $a['category']->public_id, $a['category']->name,
         $a['program']->public_id, $a['program']->title, $a['program']->code,
         $a['module']->public_id, $a['module']->title,
-        $a['lesson']->public_id, $a['lesson']->title, $a['lesson']->body, $a['lesson']->instructor_guidance,
+        $a['lesson']->public_id, $a['lesson']->title, DocumentText::of($a['lesson']->body), $a['lesson']->instructor_guidance,
+        $a['image']->public_id, $a['image']->original_name, $a['image']->path, DocumentImages::parts($a['lesson']->body)[0]['alt'],
     ];
 
     foreach (['owner', 'admin', 'member'] as $person) {

@@ -25,4 +25,9 @@ final class OutlineLimitExceeded extends DomainException
     {
         return new self('A lesson can have at most :max objectives.', ['max' => OutlineRules::MAX_OBJECTIVES]);
     }
+
+    public static function images(): self
+    {
+        return new self('A lesson can have at most :max images.', ['max' => OutlineRules::MAX_IMAGES_PER_LESSON]);
+    }
 }

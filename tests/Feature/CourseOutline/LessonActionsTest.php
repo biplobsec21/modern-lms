@@ -42,7 +42,7 @@ it('adds a lesson at the end of its module with its fields', function () {
     expect($lesson->position)->toBe(2)
         ->and($lesson->only(['title', 'estimated_minutes', 'objectives', 'body', 'instructor_guidance', 'url']))->toBe([
             'title' => 'Workshop rules', 'estimated_minutes' => 20, 'objectives' => ['Name the rules', 'Explain why they exist'],
-            'body' => 'Read these before entering.', 'instructor_guidance' => 'Walk the floor first.', 'url' => null,
+            'body' => richText('Read these before entering.'), 'instructor_guidance' => 'Walk the floor first.', 'url' => null,
         ])
         ->and($lesson->type)->toBe(LessonType::Text)
         ->and($lesson->course_id)->toBe($this->course->id);
@@ -89,7 +89,7 @@ it('drops the address when the type changes away from external link', function (
 
     $updated = updateLesson($lesson, ['title' => 'Safety guide', 'type' => LessonType::Text, 'url' => 'https://example.com/guide', 'body' => 'Read chapter 2.']);
 
-    expect($updated->only(['title', 'body', 'url']))->toBe(['title' => 'Safety guide', 'body' => 'Read chapter 2.', 'url' => null])
+    expect($updated->only(['title', 'body', 'url']))->toBe(['title' => 'Safety guide', 'body' => richText('Read chapter 2.'), 'url' => null])
         ->and($updated->type)->toBe(LessonType::Text);
 });
 

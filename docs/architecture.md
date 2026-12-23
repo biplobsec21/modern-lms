@@ -363,7 +363,8 @@ handled inside its own organization; attached files are never touched.
 
 **Adding a purpose.** Add a `FilePurpose` case (folder, types, flags, handler), its size
 limit in `config/lms.php`, its download rule in `MediaFilePolicy::download`, and a
-`HandlesCleanFile` handler. Reference the file from the consuming table with a composite
+`HandlesCleanFile` handler (`NoCleanFileAction` when the file is used by reference and
+nothing changes once it is clean, as for lesson images). Reference the file from the consuming table with a composite
 foreign key (`foreignForOrganization('…_media_file_id', 'media_files')`) and set
 `attached_at` when it is put to use, so cleanup keeps it.
 
@@ -697,7 +698,8 @@ A course is divided into ordered modules, each holding ordered lessons (CRS-04 t
 | Table | Holds |
 | --- | --- |
 | `course_modules` | title, summary and position inside a course |
-| `lessons` | title, type, position inside a module, estimated minutes, up to five objectives (JSON), plain-text body, instructor guidance, and an address for external link lessons |
+| `lessons` | title, type, position inside a module, estimated minutes, up to five objectives (JSON), a rich-text body (a JSON document; see "Rich text" below), plain-text instructor guidance, and an address for external link lessons |
+| `lesson_images` | which lesson's body uses which image file; a file may be used by several lessons |
 
 - **A lesson's module always belongs to the lesson's course.** Beside the usual composite keys, `lessons (course_id, course_module_id)` points at `course_modules (course_id, id)`, so the database refuses anything else.
 - **The course row is the outline's lock.** Every outline Action (`app/Actions/CourseOutline`) starts with `OutlineRecords::lockCourse()`, so two editors cannot interleave writes. The Actions re-read the module or lesson inside that course (`moduleOf()`, `lessonOf()`), and the controllers answer 404 for a module or lesson of another course.
@@ -705,7 +707,41 @@ A course is divided into ordered modules, each holding ordered lessons (CRS-04 t
 - **A saved order must be complete.** `OutlineRules::assertCompleteOrder()` asks the submitted order to name every module and every lesson of the course exactly once. If it does not, someone changed the outline in the meantime: the Action throws `OutlineChanged` and saves nothing. This is the only protection against two editors for now; lesson text gets versions in sub-task 2.4.
 - **Lesson types** are `App\Enums\LessonType`. Four of the eight are activities (live session, quiz, assignment, practical): such a lesson is an ordinary row that holds its place and shows `placeholderNotice()` until its phase links the real record. Only an external link lesson keeps a `url`; `OutlineRecords::lessonAttributes()` clears it for every other type.
 - **Who may do what.** No permission of its own: `CoursePolicy::view` to see the outline and a lesson, `CoursePolicy::update` for the builder and every write. Instructor guidance is shown on staff pages only and must never be put in learner-facing page data.
-- **Attaching content later.** A sub-task that adds content to a lesson (rich text, a resource, a video, a quiz) adds its own column or table pointing at `lessons` by composite key; it does not add columns to hold foreign content inline.
+- **Attaching content later.** A sub-task that adds content to a lesson (a resource, a video, a quiz) adds its own column or table pointing at `lessons` by composite key; it does not add columns to hold foreign content inline.
+
+### Rich text
+
+Formatted text is a structured document, never HTML (CRS-21). Requirements: `openspec/specs/rich-text/spec.md` and `openspec/specs/lesson-content/spec.md`. The lesson body is the first user; question text and announcements can use the same classes later.
+
+**The document** is the editor's JSON: `{ type: 'doc', content: [...] }`, each part with a `type` and optional `attrs`, `marks` and `content`. `App\Domain\RichText` holds the rules, with no framework calls, so they are unit tested on plain arrays:
+
+| Class | Does |
+| --- | --- |
+| `DocumentSchema` | the allowed part types, where each may sit, and the marks |
+| `DocumentCleaner` | returns a document holding only allowed parts, marks and attributes, or `null` when nothing to read is left |
+| `DocumentRules`, `DocumentTooLarge`, `InvalidDocument` | the limits, and the two refusals. Limits refuse; nothing is ever shortened |
+| `DocumentText`, `DocumentImages`, `DocumentWalk` | plain text of a document, the files its images name, and a walk over its parts with their paths |
+| `AccessibilityCheck`, `Issue` | the authoring check (A11Y-09) and one finding with its path |
+| `LinkAddress` | which addresses a link may have; `OutlineRules::assertLink` uses it too |
+
+**Use it through `App\Support\RichText\RichText`**, which adds this installation's settings (the course languages a language mark may name, and the generic link phrases in `lms.rich_text`):
+
+- `RichText::clean($input)` **when saving**, in the Action, and **again when showing**, in the Data class that builds the page prop. The second pass makes a later tightening of the list apply to old content, and covers anything written past the Action. `LessonDetails` shows a stored body that can no longer be read as no content, and reports it.
+- `RichText::check($document)` and `RichText::report($issues)` for the accessibility report. It never blocks saving. One implementation serves the lesson page, the edit page and, through `POST courses/{course}/lessons/check`, the editor while the author types.
+- `DocumentInput::decode()` in the form request: a form sends the document as JSON text.
+
+The page never receives markup. The viewer builds elements from the parts it knows (see `docs/frontend-conventions.md`), which is a third allow-list in the browser. The editor's extensions and `DocumentSchema` describe the same list in two languages; `tests/Fixtures/RichText/every-part.json` is a document exported from the editor that the cleaner must keep whole, so a difference between the two fails a test.
+
+**Formulas** are stored as LaTeX (`formula` in a line, `formulaBlock` on its own) and rendered to MathML in the browser. The server cannot run the renderer: its check reports empty source and unmatched braces, and the editor adds parse failures.
+
+**Images in a lesson body** point at a stored file by `public_id`, never at an address:
+
+- **Upload:** `POST courses/{course}/lesson-images` (`CoursePolicy::update`) stores the file with `FilePurpose::LessonImage` (PNG, JPEG, WebP, 5 MB, 4,096 pixels). It goes through the same quarantine, scan and re-encoding as every file.
+- **Saving a lesson:** `App\Support\Courses\LessonImages::resolve()` accepts only lesson images of the organization that have not failed their check and that the person saving may use (already in this lesson, uploaded by them, or used by a lesson of a course they may view). Anything else is `LessonImageNotUsable`, with one message for "not yours" and "not there". `sync()` then makes `lesson_images` match the body and sets `attached_at`.
+- **Who sees one:** `MediaFilePolicy::download` asks `LessonImages::visibleTo()`: the uploader while no lesson uses the file, afterwards whoever passes `CoursePolicy::view` for a course that uses it. `LessonImageStatus` turns that into `ready` with a signed link, `pending`, `refused` or `unavailable` for the page and for `GET courses/{course}/lesson-images`.
+- **No longer used:** taking an image out of a body, or deleting its lesson, module or course (`LessonImages::release()`, called before the lessons go), clears `attached_at` once no lesson uses the file, and the daily file cleanup removes it. Revision history (2.4) will have to link revisions here too, or old revisions lose their images.
+
+**Adding rich text to another field:** make the column `json`, cast it to `array`, clean in the Action and in the Data class, record it in the audit snapshot as a canonical string so the entry says "changed" without the content (`OutlineRecords::canonical()`), and decide whether the field may hold images. If it may, it needs its own link table and download rule; a field without images should remove image parts after cleaning.
 
 ### Audit entries
 
@@ -713,7 +749,7 @@ Curriculum entries carry lists and long text, which `App\Support\Audit\ListChang
 
 ### Expected next
 
-Sub-task 2.3 gives lessons rich text. Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. The cover image of CRS-02 comes with images in 2.3.
+Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
 
 ## Tests
 

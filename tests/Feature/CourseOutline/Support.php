@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CourseOutline\CreateLesson;
 use App\Actions\CourseOutline\CreateModule;
 use App\Actions\CourseOutline\LessonData;
+use App\Domain\RichText\DocumentText;
 use App\Enums\LessonType;
 use App\Models\Course;
 use App\Models\CourseModule;
@@ -24,7 +25,22 @@ function addModule(User $actor, Organization $organization, Course $course, stri
  */
 function lessonData(array $overrides = []): LessonData
 {
+    // A body given as text stands for a document of one paragraph per line.
+    if (is_string($overrides['body'] ?? null)) {
+        $overrides['body'] = richText($overrides['body']);
+    }
+
     return new LessonData(...['title' => 'Workshop rules', 'type' => LessonType::Text, ...$overrides]);
+}
+
+/**
+ * Text as a rich-text document: one paragraph per line.
+ *
+ * @return array<string, mixed>|null
+ */
+function richText(string $text): ?array
+{
+    return DocumentText::fromPlainText($text);
 }
 
 /**

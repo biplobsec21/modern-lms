@@ -41,6 +41,11 @@ function lessonUrl(string $name, array $extra = []): string
  */
 function lessonForm(array $overrides = []): array
 {
+    // The editor sends the body as the text of a JSON document.
+    if (is_string($overrides['body'] ?? null)) {
+        $overrides['body'] = json_encode(richText($overrides['body']));
+    }
+
     return [
         'title' => 'Reading the drawing', 'type' => 'reading', 'estimated_minutes' => 15, 'objectives' => [],
         'body' => null, 'instructor_guidance' => null, 'url' => null,
@@ -63,7 +68,8 @@ it('shows a lesson, guidance included, to anyone who may view courses', function
             ->where('lesson', [
                 'id' => $this->lesson->public_id, 'title' => 'Workshop rules', 'type' => ['value' => 'text', 'label' => 'Text'],
                 'activity' => false, 'notice' => null, 'estimatedMinutes' => 20, 'objectives' => ['Name the rules'],
-                'body' => 'Read these before entering.', 'instructorGuidance' => 'Walk the floor first.', 'url' => null,
+                'body' => richText('Read these before entering.'), 'images' => [], 'issues' => null,
+                'instructorGuidance' => 'Walk the floor first.', 'url' => null,
                 'module' => ['id' => $this->module->public_id, 'title' => 'Basics'],
             ])
             ->where('can', ['update' => false]));
@@ -156,7 +162,7 @@ it('keeps the address of an external link lesson and drops it when the type chan
         ->assertRedirect(lessonUrl('show', ['lesson' => $lesson]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Lesson updated.']);
 
-    expect(storedLesson('Reading the drawing')?->only(['url', 'body']))->toBe(['url' => null, 'body' => 'Now a text lesson.']);
+    expect(storedLesson('Reading the drawing')?->only(['url', 'body']))->toBe(['url' => null, 'body' => richText('Now a text lesson.')]);
 });
 
 it('lets an instructor change a lesson\'s body', function () {
@@ -164,7 +170,7 @@ it('lets an instructor change a lesson\'s body', function () {
         ->put(lessonUrl('update', ['lesson' => $this->lesson]), lessonForm(['title' => 'Workshop rules', 'type' => 'text', 'body' => 'Rewritten by the instructor.']))
         ->assertSessionHasNoErrors();
 
-    expect(storedLesson('Workshop rules')?->body)->toBe('Rewritten by the instructor.');
+    expect(storedLesson('Workshop rules')?->body)->toBe(richText('Rewritten by the instructor.'));
 });
 
 it('refuses an assessor every change', function () {
@@ -173,7 +179,7 @@ it('refuses an assessor every change', function () {
     $this->actingAs($this->assessor)->put(lessonUrl('update', ['lesson' => $this->lesson]), lessonForm())->assertForbidden();
     $this->actingAs($this->assessor)->delete(lessonUrl('destroy', ['lesson' => $this->lesson]))->assertForbidden();
 
-    expect(storedLesson('Workshop rules')?->body)->toBe('Read these before entering.');
+    expect(storedLesson('Workshop rules')?->body)->toBe(richText('Read these before entering.'));
 });
 
 it('deletes a lesson and returns to the builder', function () {

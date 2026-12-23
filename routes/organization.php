@@ -16,7 +16,9 @@
 */
 
 use App\Http\Controllers\CourseOutline\CourseOutlineController;
+use App\Http\Controllers\CourseOutline\LessonCheckController;
 use App\Http\Controllers\CourseOutline\LessonController;
+use App\Http\Controllers\CourseOutline\LessonImageController;
 use App\Http\Controllers\Courses\CourseCategoryController;
 use App\Http\Controllers\Courses\CourseController;
 use App\Http\Controllers\DashboardController;
@@ -106,6 +108,15 @@ Route::prefix('{organization}')
         Route::get('courses/{course}/lessons/{lesson}/edit', [LessonController::class, 'edit'])->name('organization.courses.lessons.edit');
         Route::put('courses/{course}/lessons/{lesson}', [LessonController::class, 'update'])->name('organization.courses.lessons.update');
         Route::delete('courses/{course}/lessons/{lesson}', [LessonController::class, 'destroy'])->name('organization.courses.lessons.destroy');
+        // What the lesson editor calls while a body is written (CRS-06,
+        // A11Y-09): image upload, image status and the draft check.
+        Route::get('courses/{course}/lesson-images', [LessonImageController::class, 'index'])->name('organization.courses.lesson-images.index');
+        Route::post('courses/{course}/lesson-images', [LessonImageController::class, 'store'])
+            ->middleware('throttle:60,1')
+            ->name('organization.courses.lesson-images.store');
+        Route::post('courses/{course}/lessons/check', LessonCheckController::class)
+            ->middleware('throttle:120,1')
+            ->name('organization.courses.lessons.check');
 
         Route::get('course-categories', [CourseCategoryController::class, 'index'])->name('organization.course-categories.index');
         Route::post('course-categories', [CourseCategoryController::class, 'store'])->name('organization.course-categories.store');

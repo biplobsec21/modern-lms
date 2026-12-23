@@ -8,11 +8,14 @@ use App\Actions\CourseOutline\LessonData;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\OutlineLimitExceeded;
 use App\Domain\Courses\OutlineRules;
+use App\Domain\RichText\DocumentTooLarge;
+use App\Domain\RichText\InvalidDocument;
 use App\Enums\LessonType;
 use App\Models\Course;
 use App\Models\CourseModule;
 use App\Models\Lesson;
 use App\Models\Organization;
+use App\Support\RichText\RichText;
 use Illuminate\Support\Str;
 
 /**
@@ -61,10 +64,12 @@ final class OutlineRecords
     /**
      * The lesson's own columns, after the checks.
      *
-     * @return array{title: string, type: LessonType, estimated_minutes: int|null, objectives: list<string>|null, body: string|null, instructor_guidance: string|null, url: string|null}
+     * @return array{title: string, type: LessonType, estimated_minutes: int|null, objectives: list<string>|null, body: array<string, mixed>|null, instructor_guidance: string|null, url: string|null}
      *
      * @throws OutlineLimitExceeded
      * @throws InvalidLessonLink
+     * @throws InvalidDocument
+     * @throws DocumentTooLarge
      */
     public static function lessonAttributes(LessonData $data): array
     {
@@ -80,7 +85,8 @@ final class OutlineRecords
             'type' => $data->type,
             'estimated_minutes' => $data->estimatedMinutes,
             'objectives' => $objectives === [] ? null : $objectives,
-            'body' => self::text($data->body),
+            // Cleaned here on saving and again whenever it is shown (CRS-21).
+            'body' => RichText::clean($data->body),
             'instructor_guidance' => self::text($data->instructorGuidance),
             // Only an external link lesson keeps an address.
             'url' => $data->type->hasLink() ? OutlineRules::assertLink($data->url) : null,
@@ -129,10 +135,40 @@ final class OutlineRecords
             'type' => $lesson->type->value,
             'estimated_minutes' => $lesson->estimated_minutes,
             'url' => $lesson->url,
-            'body' => (string) $lesson->body,
+            'body' => self::canonical($lesson->body),
             'instructor_guidance' => (string) $lesson->instructor_guidance,
             'objectives' => $lesson->objectives ?? [],
         ];
+    }
+
+    /**
+     * A document as one string that is the same however its keys are
+     * ordered, so the audit can tell whether a body changed without holding
+     * its content.
+     *
+     * @param  array<array-key, mixed>|null  $document
+     */
+    private static function canonical(?array $document): string
+    {
+        if ($document === null) {
+            return '';
+        }
+
+        $sort = function (array &$value) use (&$sort): void {
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+
+            foreach ($value as &$child) {
+                if (is_array($child)) {
+                    $sort($child);
+                }
+            }
+        };
+
+        $sort($document);
+
+        return (string) json_encode($document, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     private static function text(?string $value): ?string

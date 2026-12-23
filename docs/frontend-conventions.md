@@ -99,6 +99,7 @@ resources/js/
   components/
     ui/                   shadcn primitives (vendored, restyled). No app logic.
     form/                 Field, MobileInput, PasswordInput, SubmitButton, InputError
+    rich-text/            RichTextView (read-only), LazyRichTextEditor; view/, editor/, toolbar/
     data/                 Display of data: PageHeader, DataTable, StatCard, StatusBadge, Figure
     app/                  App shell: sidebar, header, navigation, breadcrumbs, user menu
     common/               Small app-wide pieces: Heading, TextLink, AlertError
@@ -150,6 +151,8 @@ Rules:
 
 `Field` gives the control its `id`, `name`, `aria-invalid` and `aria-describedby` (hint, error and any extra `describedBy` ids), renders the label, hint and an announced error. A custom control used inside `Field` must accept and forward those props.
 
+The label gets the id `<control id>-label`. A control that is not a form element (the rich-text editor's text box) cannot be named through `htmlFor`, so it points at that id with `aria-labelledby`. A control that submits through a hidden input marks the element to focus after a failed submit with `data-field-name="<name>"`; `focusFirstError` looks for it.
+
 ## Shared components
 
 Build pages from these before writing new markup:
@@ -168,6 +171,9 @@ Build pages from these before writing new markup:
 | `useFeature` | `hooks/use-feature.ts` | Whether an optional module is on in the current organization (`useFeature('ai-features')`), for showing its links and controls. The server refuses the module's routes on its own (ORG-11) |
 | `SubmitButton` | `components/form/submit-button.tsx` | Submit with spinner and double-submit guard |
 | Drag and drop | `@dnd-kit/react`, `@dnd-kit/helpers` | The only drag-and-drop library, used by the course builder. Every drag must also be possible with buttons (A11Y-05), and a drop and a button press must go through the same code path: compute the new order, set state, save the whole order |
+| `RichTextView` | `components/rich-text/rich-text-view.tsx` | Shows a rich-text document read-only. No editor code; see "Rich text" below |
+| `LazyRichTextEditor` | `components/rich-text/rich-text-editor-lazy.tsx` | The rich-text editor as a form field, downloaded when first shown; submits through a hidden input. See "Rich text" below |
+| Rich-text editor | `@tiptap/core`, `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-heading`, `@tiptap/extension-table`, `@tiptap/extension-subscript`, `@tiptap/extension-superscript`, `katex` | The only editor library (Tiptap 3 on ProseMirror) and the only formula renderer. Every Tiptap package is pinned to the same exact version and every package the code imports is declared in `package.json`: add a package there before importing it, and move all of them together when upgrading |
 | `OutcomeListEditor` | `components/form/outcome-list-editor.tsx` | An ordered list of outcome statements with add, remove and move up/down buttons; keeps each row's `id`. Used by the course and program forms |
 | `Pagination` / `PaginationLink` | `components/data/` | Result range (live region) and previous/next links for a Laravel paginator (`PaginationMeta` in `types/pagination.ts`) |
 | `SectionCard` | `components/data/section-card.tsx` | A page section: card with an `<h2>`, description and content |
@@ -179,6 +185,41 @@ Build pages from these before writing new markup:
 `resources/js/pages/dashboard.tsx` is the reference page. Sidebar entries are defined in `components/app/use-app-nav-sections.ts` as sections of `NavItem`s; an item with `items` becomes an expandable group. A page can put buttons in the top bar with `Page.layout = { breadcrumbs, actions }`.
 
 New spacing token names (`--spacing-*`) must also be added to the `extendTailwindMerge` list in `resources/js/lib/utils.ts`, otherwise `cn()` cannot override them.
+
+### Rich text
+
+Formatted text (a lesson's body today; question text and announcements later) is a structured document, never markup. The server decides what it may hold (`App\Domain\RichText\DocumentSchema`, see "Rich text" in `docs/architecture.md`); the browser has two components for it in `resources/js/components/rich-text/`, and they are kept apart on purpose.
+
+**Viewer: `rich-text-view.tsx`.** `<RichTextView document={body} images={images} />` turns each part it knows into a React element (`view/*`) and skips the rest, so text is always React text. It imports nothing from Tiptap. Use it on every page that only shows a document.
+
+**Editor: `rich-text-editor.tsx`, used through `rich-text-editor-lazy.tsx`.** The editor pulls in Tiptap and ProseMirror (about 170 kB compressed), so no page imports it directly: `LazyRichTextEditor` loads it with `React.lazy` and shows a box of the same size until it is there. Check after `npm run build` that only `rich-text-editor-*.js` holds Tiptap and that pages which only read a document do not load it.
+
+```tsx
+<Field name="body" label={t('Body')} error={errors.body}>
+    <LazyRichTextEditor
+        defaultValue={lesson?.body ?? null}
+        images={lesson?.images}
+        languages={editor.languages}
+        image={{ ...editor.image, upload, status }}
+        onChange={documentChanged}
+        controls={controls}
+    />
+</Field>
+```
+
+- It works inside a plain Inertia `<Form>`: the document is mirrored, as JSON text, into a hidden input named by `<Field>`, and is an empty string when there is nothing to read. The server decodes it with `App\Support\RichText\DocumentInput`. While the editor is loading, the placeholder keeps that input filled with the saved document.
+- `image.upload(file)` and `image.status(ids)` belong to the feature, because the routes do: write them with `useHttp` and the feature's Wayfinder helpers (`features/course-outline/hooks/use-lesson-images.ts` is the example) and never let them reject. The limits (`maxBytes`, `maxDimension`, `maxCount`, `types`, `typesLabel`) come from the server as page props.
+- `onChange(document)` is called after every change with the document as it would be stored. `controls.current.selectPath(path)` moves the selection to a part of the document, which is how a list of accessibility issues leads to the part each one is about (`features/course-outline/components/lesson-body-field.tsx` and `hooks/use-lesson-check.ts`).
+
+Rules for working on it:
+
+- **One list of parts.** `editor/extensions.ts` and `DocumentSchema` describe the same document. A new part or mark is added to both, to the viewer (`view/block-nodes.tsx`, `view/inline-node.tsx` or `view/mark-view.tsx`) and to `editor/stored-document.ts`, which leaves out the attributes the server does not keep. `tests/Fixtures/RichText/every-part.json` is exported from the editor and checked by a PHP test.
+- **Same look in both.** The classes of every element live in `view/classes.ts`; the viewer and the editor both take them from there.
+- **Inner HTML is set in one place:** `view/formula.tsx`, with the MathML string KaTeX generated. Nothing else uses `dangerouslySetInnerHTML`, the editor included: an image is a node that names a stored file (never an address) and a formula is drawn by the same viewer component.
+- **KaTeX is imported by one file,** `view/render-formula.ts`, and only reached lazily: through `view/formula-view.tsx` (`React.lazy`) to show a formula, and through `formula-check.ts` (`import()`) to find out whether one can be parsed. A page without formulas never downloads it.
+- **Read the editor's state through `useEditorState`** (`toolbar/use-toolbar-state.ts`). The editor object never changes identity, so a component that asked it something while rendering (`editor.isActive('bold')`) would keep its first answer, with or without the React Compiler. Asking it inside event handlers is fine. No file needs the `'use no memo'` directive.
+- **Toolbar controls** are `toolbar/toolbar-button.tsx` or `toolbar/toolbar-menu.tsx`, which carry the keyboard behaviour: the toolbar is one tab stop, the arrow keys, Home and End move inside it, Escape returns to the text, and a control that does not apply is `aria-disabled`, not `disabled`, so it stays reachable. Give a new control a `name`; its `data-test` hook is `rt-<name>`.
+- **Dialogs** use `editor/editor-dialog.tsx`, which returns focus to the text when they close. Their forms call `event.stopPropagation()` on submit: a dialog is drawn outside the page's form but is still inside it for React, and the submit would otherwise reach that form. Apply a change without focusing the editor (`editor.chain()...run()`, no `.focus()`); the dialog does the focusing when it has closed.
 
 ### Locally modified shadcn components
 
