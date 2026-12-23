@@ -219,10 +219,21 @@ it('gives the demo organization sample courses and a program, once however often
     $body = json_decode((string) $rows('lessons')->where('title', 'Workshop rules')->value('body'), true);
     $types = array_map(fn (array $entry): string => $entry['part']['type'], iterator_to_array(DocumentWalk::parts($body), false));
 
-    expect($rows('lessons')->whereNotNull('body')->count())->toBe(1)
+    // Text and reading lessons have a body, so their courses can be published.
+    expect($rows('lessons')->whereNotNull('body')->count())->toBe(4)
         ->and($types)->toContain('heading', 'bulletList', 'table', 'tableHeader', 'formula', 'formulaBlock')
         ->and(RichText::clean($body))->toBe($body)
         ->and(RichText::check($body))->toBe([]);
+
+    // Two courses are published as version 1 and one stays a draft; the
+    // second seeding found nothing to publish (CRS-08, CRS-09).
+    expect($rows('courses')->orderBy('code')->pluck('status', 'code')->all())
+        ->toBe(['SAF-100' => 'published', 'WLD-101' => 'published', 'WLD-201' => 'draft'])
+        ->and($rows('course_versions')->orderBy('course_id')->pluck('number')->all())->toBe([1, 1])
+        ->and($rows('course_versions')->pluck('note')->unique()->all())->toBe(['First release'])
+        ->and($rows('course_events')->count())->toBe(2)
+        ->and($rows('course_version_lessons')->count())->toBe(9)
+        ->and($rows('courses')->whereNotNull('latest_version_id')->count())->toBe(2);
 
     // The demo teacher owns the welding courses and can open them.
     $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();

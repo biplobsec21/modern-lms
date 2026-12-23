@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasPublicId;
+use App\Domain\Courses\CourseLifecycle;
 use App\Enums\CourseStatus;
 use App\Support\Tenancy\BelongsToOrganization;
 use Database\Factories\CourseFactory;
@@ -17,8 +18,10 @@ use Illuminate\Support\Carbon;
 
 /**
  * A course of one organization (CRS-01, CRS-02): its descriptive details,
- * owner, instructors, outcomes, tags and prerequisites. Content, versions
- * and publishing come with later sub-tasks.
+ * owner, instructors, outcomes, tags and prerequisites. These rows are the
+ * working copy; each publication copies it into a CourseVersion (CRS-09).
+ * Status, review and the latest version are set only by the Actions in
+ * app/Actions/CourseLifecycle, so they are not mass assignable.
  *
  * @property int $id
  * @property string $public_id
@@ -32,6 +35,10 @@ use Illuminate\Support\Carbon;
  * @property CourseStatus $status
  * @property int|null $course_category_id
  * @property int $owner_id
+ * @property int|null $latest_version_id
+ * @property int|null $review_requested_by
+ * @property Carbon|null $review_requested_at
+ * @property string|null $review_note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CourseCategory|null $category
@@ -44,6 +51,10 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Program> $programs
  * @property-read Collection<int, CourseModule> $modules
  * @property-read Collection<int, Lesson> $lessons
+ * @property-read CourseVersion|null $latestVersion
+ * @property-read Collection<int, CourseVersion> $versions
+ * @property-read Collection<int, CourseEvent> $events
+ * @property-read User|null $reviewRequester
  */
 #[Fillable(['organization_id', 'title', 'code', 'description', 'level', 'language', 'duration_minutes', 'status', 'course_category_id', 'owner_id'])]
 class Course extends Model
@@ -63,12 +74,53 @@ class Course extends Model
         return [
             'status' => CourseStatus::class,
             'duration_minutes' => 'integer',
+            'review_requested_at' => 'datetime',
         ];
     }
 
     public function getRouteKeyName(): string
     {
         return 'public_id';
+    }
+
+    /**
+     * Where the course stands, for asking which moves it allows (CRS-08).
+     */
+    public function lifecycle(): CourseLifecycle
+    {
+        return new CourseLifecycle($this->status, $this->review_requested_at !== null, $this->latest_version_id !== null);
+    }
+
+    /**
+     * @return BelongsTo<CourseVersion, $this>
+     */
+    public function latestVersion(): BelongsTo
+    {
+        return $this->belongsTo(CourseVersion::class, 'latest_version_id');
+    }
+
+    /**
+     * @return HasMany<CourseVersion, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(CourseVersion::class)->orderByDesc('number');
+    }
+
+    /**
+     * @return HasMany<CourseEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(CourseEvent::class)->orderByDesc('id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewRequester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'review_requested_by');
     }
 
     /**

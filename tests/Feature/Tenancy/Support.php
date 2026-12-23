@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Files\FilePurpose;
 use App\Domain\RichText\DocumentText;
+use App\Enums\CourseStatus;
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Enums\SystemRole;
@@ -22,6 +23,8 @@ use App\Models\Program;
 use App\Models\ProgramCourse;
 use App\Models\SupportGrant;
 use App\Models\User;
+use App\Support\Courses\CourseSnapshot;
+use App\Support\Courses\CourseVersions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +103,13 @@ function twoOrganizations(): array
             'instructor_guidance' => "{$label} guidance {$marker}",
         ]);
         LessonImage::factory()->create(['lesson_id' => $lesson->id, 'media_file_id' => $image->id]);
+        // The course published once, so it has a version to ask for (CRS-09).
+        $version = app(CurrentOrganization::class)->runAs($organization, function () use ($organization, $course, $people, $label, $marker) {
+            $version = CourseVersions::write($organization, $course, CourseSnapshot::of($course), $people['owner'], "{$label} version note {$marker}");
+            $course->forceFill(['latest_version_id' => $version->id, 'status' => CourseStatus::Published])->save();
+
+            return $version->load('lessons');
+        });
         $program = Program::factory()->create([
             'organization_id' => $organization->id,
             'title' => "{$label} Program {$marker}",
@@ -117,6 +127,8 @@ function twoOrganizations(): array
             'module' => $module,
             'lesson' => $lesson,
             'image' => $image,
+            'version' => $version,
+            'versionLesson' => $version->lessons->firstOrFail(),
             'program' => $program,
             'file' => $file,
             ...$people,
@@ -178,6 +190,8 @@ function routeParameterFixtures(): array
         'category' => fn (array $side): string => $side['category']->public_id,
         'module' => fn (array $side): string => $side['module']->public_id,
         'lesson' => fn (array $side): string => $side['lesson']->public_id,
+        'version' => fn (array $side): string => $side['version']->public_id,
+        'versionLesson' => fn (array $side): string => $side['versionLesson']->public_id,
         'program' => fn (array $side): string => $side['program']->public_id,
         // A catalogue key: the same value on both sides.
         'feature' => fn (array $side): string => Feature::DirectMessaging->value,

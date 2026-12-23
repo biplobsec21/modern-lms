@@ -85,6 +85,9 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lesson_images')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'media_file_id'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'latest_version_id', 'review_requested_at'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'number', 'content_hash'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -99,6 +102,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'type' => 'reading', 'body' => 'Taken over', 'summary' => 'Taken over',
             'order' => [['module' => $a['module']->public_id, 'lessons' => []]],
             'ids' => [$a['image']->public_id], 'document' => ['type' => 'doc', 'content' => []],
+            'note' => 'Taken over',
         ]);
     }
 
@@ -122,6 +126,9 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lesson_images')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'media_file_id'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'latest_version_id', 'review_requested_at'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'number', 'content_hash'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
     ]))->toBe($before);
 });
 
@@ -147,4 +154,23 @@ it('never shows a lesson image of another organization', function () {
     )->assertSessionHasErrors('body');
 
     expect(DB::table('lesson_images')->where('media_file_id', $a['image']->id)->count())->toBe(1);
+});
+
+it('never shows a version of another organization\'s course', function () {
+    ['a' => $a, 'b' => $b] = twoOrganizations();
+
+    $this->actingAs($b['owner']);
+
+    // A's version under B's own course, and A's version lesson under B's own version.
+    $this->get(route('organization.courses.versions.show', ['organization' => $b['organization'], 'course' => $b['course'], 'version' => $a['version']]))->assertNotFound();
+    $this->get(route('organization.courses.versions.lessons.show', [
+        'organization' => $b['organization'], 'course' => $b['course'], 'version' => $b['version'], 'versionLesson' => $a['versionLesson'],
+    ]))->assertNotFound();
+    // A's course cannot be published, suspended or retired from B.
+    foreach (['versions.store', 'suspend', 'retire', 'review.store'] as $name) {
+        $this->post(route("organization.courses.{$name}", ['organization' => $b['organization'], 'course' => $a['course']]), ['note' => 'Taken over'])->assertNotFound();
+    }
+
+    expect(DB::table('course_versions')->where('course_id', $a['course']->id)->count())->toBe(1)
+        ->and(DB::table('courses')->where('id', $a['course']->id)->value('status'))->toBe('published');
 });

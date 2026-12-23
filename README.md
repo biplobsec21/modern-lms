@@ -71,7 +71,7 @@ After `php artisan migrate --force` on every deploy, bring the permission catalo
 php artisan lms:sync-permissions
 ```
 
-Run it after any release that adds a permission, for example "Manage academic periods" (`period:manage`); until then nobody holds the new permission.
+Run it after any release that adds a permission, for example "Manage academic periods" (`period:manage`) or "Publish courses" (`course:publish`); until then nobody holds the new permission, so nobody can publish a course.
 
 Uploaded files need three things in every deployed environment:
 

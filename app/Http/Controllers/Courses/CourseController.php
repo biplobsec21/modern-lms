@@ -7,6 +7,7 @@ use App\Actions\Courses\DeleteCourse;
 use App\Actions\Courses\UpdateCourse;
 use App\Data\CourseDetails;
 use App\Data\CourseFormOptions;
+use App\Data\CourseLifecycleData;
 use App\Data\CourseOutline;
 use App\Data\CourseSummary;
 use App\Domain\Courses\CategoryNameTaken;
@@ -18,12 +19,15 @@ use App\Domain\Courses\IneligibleInstructor;
 use App\Domain\Courses\InvalidCourseReference;
 use App\Domain\Courses\UnknownCourseLanguage;
 use App\Domain\DomainException;
+use App\Enums\CourseStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Courses\SaveCourseRequest;
 use App\Models\Course;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
+use App\Support\Courses\CourseSnapshot;
+use App\Support\Courses\PublicationCheck;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +56,7 @@ class CourseController extends Controller
         $search = trim($request->string('search')->toString());
         $category = trim($request->string('category')->toString());
         $mine = $request->boolean('mine');
+        $status = CourseStatus::tryFrom($request->string('status')->toString());
 
         $page = Course::query()
             ->with(['category', 'owner'])
@@ -64,6 +69,12 @@ class CourseController extends Controller
             ->when($mine, fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('owner_id', $actor->id)
                 ->orWhereHas('instructors', fn (Builder $query) => $query->whereKey($actor->id))))
+            // "In review" means an open review, so it also finds published
+            // courses whose changes are in review. Without a filter,
+            // archived and retired courses stay out of the way.
+            ->when($status === CourseStatus::Review, fn (Builder $query) => $query->whereNotNull('review_requested_at'))
+            ->when($status !== null && $status !== CourseStatus::Review, fn (Builder $query) => $query->where('status', $status))
+            ->when($status === null, fn (Builder $query) => $query->whereNotIn('status', [CourseStatus::Archived, CourseStatus::Retired]))
             ->orderBy('title')
             ->orderBy('id')
             ->paginate(self::PER_PAGE)
@@ -86,7 +97,11 @@ class CourseController extends Controller
                     'next_page_url' => $page->nextPageUrl(),
                 ],
             ],
-            'filters' => ['search' => $search, 'category' => $category, 'mine' => $mine],
+            'filters' => ['search' => $search, 'category' => $category, 'mine' => $mine, 'status' => $status === null ? '' : $status->value],
+            'statuses' => array_map(
+                fn (CourseStatus $status): array => ['value' => $status->value, 'label' => (string) __($status->label())],
+                CourseStatus::cases(),
+            ),
             'categories' => CourseFormOptions::categories(),
             'can' => [
                 'create' => Gate::allows('create', [Course::class, $organization]),
@@ -127,13 +142,22 @@ class CourseController extends Controller
         return to_route('organization.courses.show', ['organization' => $organization->slug, 'course' => $course->public_id]);
     }
 
-    public function show(Organization $organization, Course $course): Response
+    public function show(Request $request, Organization $organization, Course $course): Response
     {
         Gate::authorize('view', [$course, $organization]);
+
+        $mayCheck = Gate::allows('author', [$course, $organization]) || Gate::allows('publish', [$course, $organization]);
 
         return Inertia::render('courses/show', [
             'course' => CourseDetails::from($course, $organization),
             'outline' => CourseOutline::for($course),
+            'lifecycle' => CourseLifecycleData::for($course, $this->actor($request), $organization),
+            // What stands between the course and publication (CRS-08).
+            // Asked for when a publish or submit dialog opens, so opening
+            // the page does not check every lesson.
+            'publication' => Inertia::optional(fn (): ?array => $mayCheck
+                ? PublicationCheck::toArray(PublicationCheck::for($organization, $course, CourseSnapshot::of($course)))
+                : null),
             'can' => [
                 'update' => Gate::allows('update', [$course, $organization]),
                 'delete' => Gate::allows('delete', [$course, $organization]),

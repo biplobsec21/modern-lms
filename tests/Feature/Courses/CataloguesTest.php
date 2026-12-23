@@ -32,21 +32,23 @@ it('gives each curriculum permission to exactly its templates', function (Permis
     'view courses' => [Permission::ViewCourses, [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher, SystemRole::Assessor]],
     'author courses' => [Permission::AuthorCourses, [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher]],
     'manage courses' => [Permission::ManageCourses, [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager]],
+    'publish courses' => [Permission::PublishCourses, [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager]],
     'manage programs' => [Permission::ManagePrograms, [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager]],
 ]);
 
 it('keeps the curriculum out of a support visit', function () {
     expect(array_intersect(
         array_map(fn (Permission $permission) => $permission->value, Permission::supportViewSet()),
-        ['course:view', 'course:author', 'course:manage', 'program:manage'],
+        ['course:view', 'course:author', 'course:manage', 'course:publish', 'program:manage'],
     ))->toBe([]);
 });
 
 it('files every curriculum action in the organization\'s history', function () {
     $actions = AuditActionGroup::Curriculum->actions();
 
-    // Nine for courses, categories and programs; seven for the outline.
-    expect($actions)->toHaveCount(16)
+    // Nine for courses, categories and programs; seven for the outline;
+    // nine for the lifecycle.
+    expect($actions)->toHaveCount(25)
         ->and(AuditActionGroup::forOrganizations())->toContain(AuditActionGroup::Curriculum);
 
     foreach ($actions as $action) {

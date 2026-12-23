@@ -1,8 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/data/page-header';
-import { StatusBadge } from '@/components/data/status-badge';
 import { Button } from '@/components/ui/button';
+import { CourseHistoryCard } from '@/features/course-lifecycle/components/course-history-card';
+import { CourseStatusBadge } from '@/features/course-lifecycle/components/course-status-badge';
+import { CourseVersionsCard } from '@/features/course-lifecycle/components/course-versions-card';
+import { LifecycleCard } from '@/features/course-lifecycle/components/lifecycle-card';
+import type {
+    CourseLifecycle,
+    PublicationReportData,
+} from '@/features/course-lifecycle/types';
 import { OutlineCard } from '@/features/course-outline/components/outline-card';
 import type { CourseOutline } from '@/features/course-outline/types';
 import { CourseDescriptionCard } from '@/features/courses/components/course-description-card';
@@ -22,17 +29,29 @@ import { show as showProgram } from '@/routes/organization/programs';
 /*
  * One course (openspec: programs-and-courses, CRS-01, CRS-02): its details,
  * outcomes, outline (openspec: course-outline, CRS-04), prerequisites, the
- * courses that require it and the programs it is part of. `can` is already
- * narrowed by the server to this course.
+ * courses that require it and the programs it is part of, and where it
+ * stands in its life (openspec: course-lifecycle, course-versions; CRS-08,
+ * CRS-09, CRS-15): status, the steps this viewer may take, versions and
+ * history. `can` and `lifecycle.moves` are already narrowed by the server
+ * to this course and this viewer. `publication` is an optional prop: the
+ * server sends it only when a publish or submit dialog asks for it.
  */
 
 type Props = {
     course: CourseDetails;
     outline: CourseOutline;
+    lifecycle: CourseLifecycle;
+    publication?: PublicationReportData | null;
     can: { update: boolean; delete: boolean };
 };
 
-export default function CoursesShow({ course, outline, can }: Props) {
+export default function CoursesShow({
+    course,
+    outline,
+    lifecycle,
+    publication,
+    can,
+}: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
     const courseHref = (item: { id: string }) => show([organization, item.id]);
@@ -48,9 +67,10 @@ export default function CoursesShow({ course, outline, can }: Props) {
                                 {course.code}
                             </span>
                             {course.title}
-                            <StatusBadge tone="neutral">
-                                {course.status}
-                            </StatusBadge>
+                            <CourseStatusBadge
+                                status={lifecycle.status}
+                                inReview={lifecycle.review !== null}
+                            />
                         </span>
                     }
                     actions={
@@ -80,6 +100,12 @@ export default function CoursesShow({ course, outline, can }: Props) {
 
                 <div className="grid max-w-4xl gap-4">
                     {course.owner === null ? <NoOwnerNotice /> : null}
+
+                    <LifecycleCard
+                        course={course}
+                        lifecycle={lifecycle}
+                        publication={publication}
+                    />
 
                     <CourseDetailsCard course={course} />
                     <CourseDescriptionCard description={course.description} />
@@ -125,6 +151,14 @@ export default function CoursesShow({ course, outline, can }: Props) {
                         emptyText={t('This course is not in a program yet.')}
                         itemTestId="course-program"
                     />
+
+                    <CourseVersionsCard
+                        courseId={course.id}
+                        versions={lifecycle.versions}
+                    />
+                    {lifecycle.history !== null ? (
+                        <CourseHistoryCard history={lifecycle.history} />
+                    ) : null}
                 </div>
             </div>
         </>

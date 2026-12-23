@@ -1,11 +1,15 @@
 import { Link } from '@inertiajs/react';
+import type { InertiaLinkProps } from '@inertiajs/react';
 import { ListTree } from 'lucide-react';
 import { TextLink } from '@/components/common/text-link';
 import { SectionCard } from '@/components/data/section-card';
 import { Button } from '@/components/ui/button';
 import { LessonTypeBadge } from '@/features/course-outline/components/lesson-type-badge';
 import { formatDuration } from '@/lib/duration';
-import type { CourseOutline } from '@/features/course-outline/types';
+import type {
+    CourseOutline,
+    OutlineLesson,
+} from '@/features/course-outline/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { show } from '@/routes/organization/courses/lessons';
@@ -17,6 +21,14 @@ export type OutlineCardProps = {
     outline: CourseOutline;
     /** Whether to offer "Edit outline" (the server decides). */
     canEdit: boolean;
+    /**
+     * Where a lesson's title leads. Defaults to the lesson's page in the
+     * working copy; a published version passes the lesson as that version
+     * holds it.
+     */
+    lessonHref?: (
+        lesson: OutlineLesson,
+    ) => NonNullable<InertiaLinkProps['href']>;
 };
 
 /**
@@ -24,10 +36,18 @@ export type OutlineCardProps = {
  * and its lessons in order, and the totals. The lessons link to their pages;
  * whoever may edit the course gets a link to the builder.
  */
-export function OutlineCard({ courseId, outline, canEdit }: OutlineCardProps) {
+export function OutlineCard({
+    courseId,
+    outline,
+    canEdit,
+    lessonHref,
+}: OutlineCardProps) {
     const { t, locale } = useTranslation();
     const organization = useOrganizationSlug();
     const number = new Intl.NumberFormat(locale);
+    const hrefFor =
+        lessonHref ??
+        ((lesson: OutlineLesson) => show([organization, courseId, lesson.id]));
 
     const totals = () => {
         const duration = formatDuration(outline.totalMinutes, t, locale);
@@ -99,11 +119,7 @@ export function OutlineCard({ courseId, outline, canEdit }: OutlineCardProps) {
                                                         type={lesson.type}
                                                     />
                                                     <TextLink
-                                                        href={show([
-                                                            organization,
-                                                            courseId,
-                                                            lesson.id,
-                                                        ])}
+                                                        href={hrefFor(lesson)}
                                                         className="inline-flex min-h-6 min-w-0 items-center break-words"
                                                     >
                                                         {lesson.title}

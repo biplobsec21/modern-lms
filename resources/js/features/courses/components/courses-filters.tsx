@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import type {
     CourseCategoryOption,
     CourseFilters,
+    CourseStatusOption,
 } from '@/features/courses/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
@@ -20,16 +21,21 @@ export type CoursesFiltersProps = {
     /** The filters the server applied. */
     filters: CourseFilters;
     categories: CourseCategoryOption[];
+    /** Every status a course can have, with its translated label. */
+    statuses: CourseStatusOption[];
 };
 
 /**
- * Search box, category select and "My courses" for the course list. A
- * change reloads only the list (typing is debounced) and always starts on
- * the first page; the result line under the table announces the outcome.
+ * Search box, category select, status select and "My courses" for the
+ * course list. A change reloads only the list (typing is debounced) and
+ * always starts on the first page; the result line under the table
+ * announces the outcome. Without a status the server lists the open
+ * courses: everything except archived and retired.
  */
 export function CoursesFilters({
     filters: applied,
     categories,
+    statuses,
 }: CoursesFiltersProps) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
@@ -53,6 +59,7 @@ export function CoursesFilters({
         if (
             search === applied.search &&
             next.category === applied.category &&
+            next.status === applied.status &&
             next.mine === applied.mine
         ) {
             return;
@@ -63,6 +70,7 @@ export function CoursesFilters({
             {
                 ...(search === '' ? {} : { search }),
                 ...(next.category === '' ? {} : { category: next.category }),
+                ...(next.status === '' ? {} : { status: next.status }),
                 ...(next.mine ? { mine: 1 } : {}),
             },
             {
@@ -145,6 +153,27 @@ export function CoursesFilters({
                 {categories.map((category) => (
                     <option key={category.id} value={category.id}>
                         {category.name}
+                    </option>
+                ))}
+            </NativeSelect>
+
+            <Label htmlFor="course-status" className="sr-only">
+                {t('Filter by status')}
+            </Label>
+            <NativeSelect
+                id="course-status"
+                name="status"
+                value={filters.status}
+                onChange={(event) =>
+                    change({ ...filters, status: event.target.value })
+                }
+                className="w-40 max-w-full"
+                data-test="courses-status-filter"
+            >
+                <option value="">{t('Open courses')}</option>
+                {statuses.map((status) => (
+                    <option key={status.value} value={status.value}>
+                        {status.label}
                     </option>
                 ))}
             </NativeSelect>

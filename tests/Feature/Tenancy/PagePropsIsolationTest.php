@@ -36,6 +36,8 @@ function organizationPages(array $side): array
         'category' => $side['category']->public_id,
         'module' => $side['module']->public_id,
         'lesson' => $side['lesson']->public_id,
+        'version' => $side['version']->public_id,
+        'versionLesson' => $side['versionLesson']->public_id,
         'program' => $side['program']->public_id,
     ];
 
@@ -103,6 +105,7 @@ it('shows organization B\'s pages without anything of organization A', function 
         $a['module']->public_id, $a['module']->title,
         $a['lesson']->public_id, $a['lesson']->title, DocumentText::of($a['lesson']->body), $a['lesson']->instructor_guidance,
         $a['image']->public_id, $a['image']->original_name, $a['image']->path, DocumentImages::parts($a['lesson']->body)[0]['alt'],
+        $a['version']->public_id, $a['version']->note, $a['versionLesson']->public_id,
     ];
 
     foreach (['owner', 'admin', 'member'] as $person) {

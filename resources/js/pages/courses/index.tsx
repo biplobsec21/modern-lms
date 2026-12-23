@@ -3,12 +3,14 @@ import { FolderTree, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/data/page-header';
 import { Pagination } from '@/components/data/pagination';
 import { Button } from '@/components/ui/button';
+import { CourseStatusBadge } from '@/features/course-lifecycle/components/course-status-badge';
 import { CoursesFilters } from '@/features/courses/components/courses-filters';
 import { CoursesTable } from '@/features/courses/components/courses-table';
 import { coursesEmptyState } from '@/features/courses/lib/courses-empty-state';
 import type {
     CourseCategoryOption,
     CourseFilters,
+    CourseStatusOption,
     PaginatedCourses,
 } from '@/features/courses/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
@@ -20,14 +22,17 @@ import { create, index } from '@/routes/organization/courses';
 
 /*
  * The organization's courses (openspec: programs-and-courses, CRS-01,
- * CRS-02): searchable by title or code, filtered by category or to the
- * courses the signed-in user owns or instructs.
+ * CRS-02): searchable by title or code, filtered by category, by status
+ * (CRS-08; openspec: course-lifecycle) or to the courses the signed-in
+ * user owns or instructs. Without a status filter the server leaves out
+ * archived and retired courses.
  */
 
 type Props = {
     courses: PaginatedCourses;
     filters: CourseFilters;
     categories: CourseCategoryOption[];
+    statuses: CourseStatusOption[];
     can: { create: boolean; manageCategories: boolean };
 };
 
@@ -35,12 +40,16 @@ export default function CoursesIndex({
     courses,
     filters,
     categories,
+    statuses,
     can,
 }: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
     const filtering =
-        filters.search !== '' || filters.category !== '' || filters.mine;
+        filters.search !== '' ||
+        filters.category !== '' ||
+        filters.status !== '' ||
+        filters.mine;
     const empty = coursesEmptyState(t, filtering, can.create);
 
     return (
@@ -86,10 +95,21 @@ export default function CoursesIndex({
                     courses={courses.data}
                     emptyTitle={empty.title}
                     emptyDescription={empty.description}
+                    renderStatus={(course) => (
+                        <CourseStatusBadge
+                            status={{
+                                value: course.statusValue,
+                                label: course.status,
+                            }}
+                            inReview={course.inReview}
+                            variant="plain"
+                        />
+                    )}
                     toolbar={
                         <CoursesFilters
                             filters={filters}
                             categories={categories}
+                            statuses={statuses}
                         />
                     }
                 />

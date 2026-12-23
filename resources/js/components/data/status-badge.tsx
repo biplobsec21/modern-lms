@@ -25,13 +25,27 @@ export type StatusBadgeProps = {
     children: ReactNode;
     /** `soft` is a tinted pill; `plain` is dot + label only (table cells). */
     variant?: 'soft' | 'plain';
+    /**
+     * A decorative icon shown in place of the dot, in the tone's colour, for
+     * statuses that share a tone (pass it with `aria-hidden`).
+     */
+    icon?: ReactNode;
     className?: string;
+};
+
+const iconTones: Record<StatusTone, string> = {
+    success: 'text-success',
+    warning: 'text-warning',
+    danger: 'text-danger',
+    info: 'text-info',
+    neutral: 'text-muted-foreground',
 };
 
 export function StatusBadge({
     tone,
     children,
     variant = 'soft',
+    icon,
     className,
 }: StatusBadgeProps) {
     return (
@@ -46,10 +60,25 @@ export function StatusBadge({
                 className,
             )}
         >
-            <span
-                aria-hidden="true"
-                className={cn('size-1.5 shrink-0 rounded-full', dotTones[tone])}
-            />
+            {icon ? (
+                <span
+                    aria-hidden="true"
+                    className={cn(
+                        'inline-flex shrink-0 [&>svg]:size-3',
+                        iconTones[tone],
+                    )}
+                >
+                    {icon}
+                </span>
+            ) : (
+                <span
+                    aria-hidden="true"
+                    className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        dotTones[tone],
+                    )}
+                />
+            )}
             {children}
         </span>
     );
