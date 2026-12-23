@@ -22,7 +22,7 @@ A course SHALL be divided into modules in a set order. A module SHALL have a tit
 - **THEN** the module is refused with a message and nothing is saved
 
 ### Requirement: Lessons
-A module SHALL hold lessons in a set order, at most 100. A lesson SHALL have a title, a type, an optional estimated time in minutes, up to five learning objectives, a plain-text body and guidance for instructors. A new lesson SHALL be placed last in its module (CRS-04, CRS-06).
+A module SHALL hold lessons in a set order, at most 100. A lesson SHALL have a title, a type, an optional estimated time in minutes, up to five learning objectives, a rich-text body and guidance for instructors. A new lesson SHALL be placed last in its module (CRS-04, CRS-06).
 
 #### Scenario: Lesson added
 - **WHEN** an editor adds the text lesson "Workshop rules" with an estimated time of 20 minutes and two objectives to a module
