@@ -64,7 +64,7 @@ Dependencies: 1 → 2 → 3 → 4 → 5 → 6 → 7 are sequential. 8, 9 and 10 
 - **2.2 Course builder.** Modules, lessons, activities, drag-to-reorder, lesson types (`CRS-04..06`).
 - **2.3 Rich-text editor.** Editor with a structured document cleaned on save and on render, images, formulas, accessibility checks while authoring (`CRS-06`, `CRS-21`, `A11Y-09`). Attachments moved to 2.5.
 - **2.4 Lifecycle and versioning.** Draft → review → published → archived; course versions; revision history; optimistic locking on edits (`CRS-08..09`, `CRS-15`).
-- **2.5 Resource library.** Upload, external link, metadata, search and filter, supersede with history, rights note (`RES-01..06`, `RES-10`). Includes attaching resources to lessons, which is how a lesson gets attachments (`RES-03`, `CRS-06`).
+- **2.5 Resource library.** Upload, external link, metadata, search and filter, supersede with history, rights note (`RES-01..06`, `RES-10`). Includes attaching resources to lessons, which is how a lesson gets attachments (`RES-03`, `CRS-06`). Delivered in two changes: the library itself (`resource-library`), then attaching its resources to lessons, which also pins them into published course versions and adds the "course" filter of `RES-04`. Embedded provider references (`RES-01`) come with 2.6.
 - **2.6 Video.** YouTube and provider URL validation, privacy guidance in the authoring UI, click-to-load embeds, transcripts (`VID`).
 - **2.7 Templates and copy.** Course and lesson templates, duplicate, copy between courses (`CRS-10`).
 - **2.8 Learner course player.** Navigation, resume position, lesson progress states, learner preview for teachers (`PRG-05`, `PRG-07`).

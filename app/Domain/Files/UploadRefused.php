@@ -22,6 +22,12 @@ final class UploadRefused extends RuntimeException
 
     public const string NAME_MISMATCH = 'name_mismatch';
 
+    public const string DOCUMENT_MACROS = 'document_macros';
+
+    public const string DOCUMENT_UNREADABLE = 'document_unreadable';
+
+    public const string DOCUMENT_EXPANDS = 'document_expands';
+
     /**
      * @param  array<string, string>  $replace
      */
@@ -53,6 +59,20 @@ final class UploadRefused extends RuntimeException
     public static function nameMismatch(): self
     {
         return new self(self::NAME_MISMATCH, 'The file name does not match what the file contains.');
+    }
+
+    /**
+     * An office document that is refused for what it contains (SEC-08).
+     *
+     * @param  OfficeDocument::MACROS|OfficeDocument::UNREADABLE|OfficeDocument::EXPANDS  $problem
+     */
+    public static function document(string $problem): self
+    {
+        return match ($problem) {
+            OfficeDocument::MACROS => new self(self::DOCUMENT_MACROS, 'This document contains macros or ActiveX controls, which are not accepted. Save it without them, or as a PDF.'),
+            OfficeDocument::UNREADABLE => new self(self::DOCUMENT_UNREADABLE, 'This file is not a readable Word, Excel or PowerPoint document of the kind its name says.'),
+            OfficeDocument::EXPANDS => new self(self::DOCUMENT_EXPANDS, 'This document is too large once it is opened.'),
+        };
     }
 
     /**

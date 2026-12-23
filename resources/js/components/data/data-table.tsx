@@ -44,6 +44,12 @@ export type DataTableProps<T> = {
     caption: string;
     emptyTitle: string;
     emptyDescription?: string;
+    /** A control under the empty text, e.g. "Clear filters". */
+    emptyAction?: ReactNode;
+    /** `data-test` hook of the empty state. */
+    emptyTestId?: string;
+    /** `data-test` hook of each body row. */
+    rowTestId?: string;
     /** Shows skeleton rows instead of `rows`. */
     loading?: boolean;
     /** Announced to screen readers while loading, e.g. "Loading…". */
@@ -79,6 +85,9 @@ export function DataTable<T>({
     caption,
     emptyTitle,
     emptyDescription,
+    emptyAction,
+    emptyTestId,
+    rowTestId,
     loading = false,
     loadingLabel,
     loadingRows = 5,
@@ -189,6 +198,7 @@ export function DataTable<T>({
                             <tr>
                                 <td
                                     colSpan={columnCount}
+                                    data-test={emptyTestId}
                                     className="px-card py-10 text-center"
                                 >
                                     <p className="text-sm font-medium">
@@ -199,12 +209,18 @@ export function DataTable<T>({
                                             {emptyDescription}
                                         </p>
                                     ) : null}
+                                    {emptyAction ? (
+                                        <div className="mt-3 flex justify-center">
+                                            {emptyAction}
+                                        </div>
+                                    ) : null}
                                 </td>
                             </tr>
                         ) : (
                             rows.map((row) => (
                                 <tr
                                     key={getRowKey(row)}
+                                    data-test={rowTestId}
                                     className="h-row border-b transition-colors last:border-b-0 hover:bg-muted/50"
                                 >
                                     {columns.map((column) => (

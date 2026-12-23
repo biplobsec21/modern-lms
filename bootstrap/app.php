@@ -78,10 +78,12 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // A request larger than the server accepts never reaches a
-        // controller; a page that sent it in the background gets a message
-        // it can show (RES-09).
+        // controller, and its session is not started, so nothing can be
+        // flashed. A page that sent it in the background, or as an Inertia
+        // form, gets a message it can show in place of an error page
+        // (RES-09).
         $exceptions->render(
-            fn (PostTooLargeException $exception, Request $request) => $request->expectsJson()
+            fn (PostTooLargeException $exception, Request $request) => $request->expectsJson() || $request->hasHeader('X-Inertia')
                 ? response()->json(['message' => __('The file is larger than this server accepts.')], 413)
                 : null,
         );

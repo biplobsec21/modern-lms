@@ -317,9 +317,12 @@ failed jobs at `/platform/queues`.
 Every upload goes through one path:
 
 1. **Purpose.** `App\Domain\Files\FilePurpose` declares, per kind of upload, its
-   folder, accepted types (extension → media type), image re-encoding and maximum
-   dimension, whether it may be shown inline, and the handler that puts a clean file to
-   use. Size limits live in `config('lms.files.limits')`.
+   folder, accepted types (extension → the media types its content may have), image
+   re-encoding and maximum dimension, whether it may be shown inline, and the handler
+   that puts a clean file to use. Size limits live in `config('lms.files.limits')`.
+   An extension lists more than one type where the detector's answer depends on the
+   content (a CSV file with one column is plain text to it). Only images are
+   re-encoded: a purpose that also takes documents releases them as uploaded.
 2. **Upload checks.** `UploadRules` reads the type from the bytes (`finfo`), refuses
    anything on `UploadPolicy::REFUSED_TYPES` / `REFUSED_EXTENSIONS` (SVG, HTML and
    scripts, executables, macro-enabled office files, archives) before looking at the
@@ -801,7 +804,59 @@ Curriculum entries carry lists and long text, which `App\Support\Audit\ListChang
 
 ### Expected next
 
-Sub-task 2.4 is complete. Enrollment (Phase 3) and the player (2.8) will point at `course_versions` and `course_version_lessons`. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
+Sub-task 2.4 is complete. Enrollment (Phase 3) and the player (2.8) will point at `course_versions` and `course_version_lessons`. Lesson attachments are the second half of 2.5: they link a lesson to a version of a library resource (see "Resource library" below). The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
+
+## Resource library
+
+An organization's library of teaching resources (RES-01 to RES-06, RES-10). Requirements: `openspec/specs/resource-library/spec.md`. This is the first half of sub-task 2.5; attaching resources to lessons is the second.
+
+### Tables
+
+| Table | Holds |
+|---|---|
+| `resources` | The library entry: its kind (`file`, `link`, `reference`), the type the list filters by, the details that describe it whatever its version, who added it, `archived_at`, the change counter, and `current_version_id`. |
+| `resource_versions` | One row per file, address or edition the resource has had: number, version label, publication date, ISBN or catalog number, the file (with its name and size copied), the address, the note on what changed, who and when. |
+| `resource_tags` | Links to `tags`, which courses share. |
+
+The model is `App\Models\LibraryResource`, not `Resource`: that word is also a PHP type, and Pint rewrites it in doc comments. The table, the routes and the route parameter are still "resource".
+
+A version's number, file and address are written once (`AddResource`, `SupersedeResource`) and never change. **A later feature that refers to library material points at `resource_versions.id`**, and always finds what it referred to. Only the label, publication date and ISBN or catalog number of the *current* version can be corrected, by `UpdateResource`.
+
+### Files
+
+- `FilePurpose::Resource`: PDF, `.docx`, `.xlsx`, `.pptx`, `.txt`, `.csv`, PNG, JPEG and WebP, 25 MB (`lms.files.limits.resource`), never shown inline.
+- **Office documents are looked into.** `App\Domain\Files\OfficeDocument::problem()` opens the container and refuses macros (`vbaProject.bin`, macro-enabled content types), ActiveX parts, a container that does not declare the format its name states, more than 2,000 parts, or more than 200 MB when expanded. `UploadRules::check()` calls it, so it runs at upload and again in the background check.
+- **Why the container decides, not the detector.** `finfo` names a Word file by its office type only when its parts are stored in the order it expects, and calls it `application/zip` otherwise. A `.docx`, `.xlsx` or `.pptx` that the detector calls an archive is therefore opened, and accepted when its contents declare the right format. Every other archive is refused as before.
+- **Not accepted:** `.doc`, `.xls`, `.ppt` (their macros cannot be told from their content), OpenDocument, EPUB, audio and video.
+- A version's file has `attached_at` set from the start, so the cleanup keeps it, also when the check refuses it: the version then shows why it cannot be downloaded. `DeleteResource` empties `attached_at`, which hands the files to the cleanup.
+- **Download rule** (`MediaFilePolicy`): the person holds `resource:view` and a version refers to the file. The attachments change widens this to people who may read a lesson that uses the file.
+
+### Rules and where they live
+
+| Rule | Where |
+|---|---|
+| Lengths, the language list, tag limits, a rights note for a file, an ISBN or catalog number for a reference, a web address for a link, a note when superseding | `App\Domain\Resources\ResourceRules` (throws `InvalidResource`, which names its form field) |
+| Availability (available, being checked, refused, archived) | `App\Enums\ResourceAvailability::of()`; the list filter is `LibraryResource::scopeAvailability()` |
+| Trimming, tag links, the audit snapshot, the row lock | `App\Support\Resources\ResourceRecords` |
+| Turning labels into tags without duplicates | `App\Support\Tags\TagNames`, shared with courses |
+| An archived resource is not changed or superseded | `UpdateResource`, `SupersedeResource` (throw `ResourceArchived`) |
+| Out-of-date copies | `EditLock` in `UpdateResource` and `SupersedeResource`; archiving and restoring bump the counter and need none |
+
+A link's address is stored and shown, never requested by the server.
+
+A request larger than the server accepts (`post_max_size`) is stopped before any controller and before the session starts. `bootstrap/app.php` answers it with a `413` and a message for background requests and for Inertia forms alike; the page shows the message as a toast (`useTooLargeToast`) and keeps the form.
+
+### Who may do what
+
+`resource:view` (owners, administrators, training managers, teachers, assessors), `resource:author` (the same without assessors) and `resource:manage` (owners, administrators, training managers). `LibraryResourcePolicy`: viewing asks `resource:view`; adding asks `resource:author` or `resource:manage`; changing, superseding, archiving, restoring and deleting ask `resource:manage`, or `resource:author` on a resource the person added. None is part of a support visit.
+
+### Rights (RES-10)
+
+The library never says a resource may be shared. A file needs a rights note; every form that uploads a file shows the rights notice; a resource's page shows the rights note beside the download, or says that none was given.
+
+### Demo data
+
+The seeder adds a link and a catalog reference with two versions. It adds no file: storing one needs the organization selected, which only a request or a job may do (`tests/Arch/TenancyTest.php`).
 
 ## Tests
 

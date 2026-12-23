@@ -163,7 +163,7 @@ Build pages from these before writing new markup:
 | `StatCard` | `components/data/stat-card.tsx` | A labelled figure with hint, status and icon |
 | `Figure` | `components/data/figure.tsx` | Large number with a muted minor part, read as one number |
 | `StatusBadge` | `components/data/status-badge.tsx` | Dot + label status (`soft` pill or `plain`); pass `icon` in place of the dot when two statuses share a tone |
-| `DataTable` | `components/data/data-table.tsx` | Compact table with toolbar, row actions, empty and loading states |
+| `DataTable` | `components/data/data-table.tsx` | Compact table with toolbar, row actions, empty and loading states. `emptyAction` puts a control under the empty text ("Clear filters") |
 | `Field` | `components/form/field.tsx` | Label, control, hint and announced error with the aria wiring |
 | `MobileInput` / `PasswordInput` | `components/form/` | Mobile number and password controls |
 | `Combobox` | `components/form/combobox.tsx` | Searchable select for long lists (time zones); submits through a hidden input |
@@ -175,6 +175,7 @@ Build pages from these before writing new markup:
 | `LazyRichTextEditor` | `components/rich-text/rich-text-editor-lazy.tsx` | The rich-text editor as a form field, downloaded when first shown; submits through a hidden input. See "Rich text" below |
 | Rich-text editor | `@tiptap/core`, `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-heading`, `@tiptap/extension-table`, `@tiptap/extension-subscript`, `@tiptap/extension-superscript`, `katex` | The only editor library (Tiptap 3 on ProseMirror) and the only formula renderer. Every Tiptap package is pinned to the same exact version and every package the code imports is declared in `package.json`: add a package there before importing it, and move all of them together when upgrading |
 | `OutcomeListEditor` | `components/form/outcome-list-editor.tsx` | An ordered list of outcome statements with add, remove and move up/down buttons; keeps each row's `id`. Used by the course and program forms |
+| `TagInput` | `components/form/tag-input.tsx` | Tags as removable chips with a text input; the form keeps the list in state and submits it itself. Used by the course and resource forms |
 | `Pagination` / `PaginationLink` | `components/data/` | Result range (live region) and previous/next links for a Laravel paginator (`PaginationMeta` in `types/pagination.ts`) |
 | `SectionCard` | `components/data/section-card.tsx` | A page section: card with an `<h2>`, description and content |
 | `DetailItem` | `components/data/detail-item.tsx` | One term/value pair inside a `<dl>` |
@@ -231,6 +232,15 @@ Rules for working on it:
 - **Optional props are asked for when needed.** The publication report is an Inertia optional prop: `hooks/use-publication-report.ts` reloads it (`router.reload({ only: ['publication'] })`) each time a dialog that shows it opens, and the dialog shows a loading state until the answer is in.
 - **Focus after a dialog** goes back to the button that opened it, or to the card when that button is no longer offered (after publishing, "Publish" is gone).
 - **A piece another feature needs is passed in by the page.** The course list (`features/courses`) shows the status badge through `CoursesTable`'s `renderStatus` prop, and the version pages reuse `OutlineCard` with its `lessonHref` prop; no feature imports another.
+
+### Resource library
+
+`features/resources/` is the library of files, links and catalog references (openspec: `resource-library`). What a later feature that shows or uploads resources must keep:
+
+- **The rights notice goes beside every file field.** A form that uploads a resource file uses `components/resource-file-field.tsx`, which puts `RightsNotice` next to the field and the upload's progress under it (RES-10).
+- **Only the rights note speaks about rights.** No interface text calls a resource free, open or licensed. Show `rightsNote` as written, or "No rights note was given."
+- **A download is a plain `<a href>`**, never an Inertia `<Link>`: `downloadUrl` is a signed, expiring link to a route that sends the file as an attachment. It is only there while the file's check has passed; otherwise show where the check stands (`components/version-content.tsx`).
+- **An address is a link only when `isWebAddress` (`lib/web-address.ts`) says so**, and then opens in a new tab with `rel="noopener noreferrer"` and "(opens in a new tab)" for screen readers.
 
 ### Edit conflicts
 

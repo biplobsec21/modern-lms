@@ -47,8 +47,8 @@ it('files every curriculum action in the organization\'s history', function () {
     $actions = AuditActionGroup::Curriculum->actions();
 
     // Nine for courses, categories and programs; seven for the outline;
-    // nine for the lifecycle.
-    expect($actions)->toHaveCount(25)
+    // nine for the lifecycle; six for the resource library.
+    expect($actions)->toHaveCount(31)
         ->and(AuditActionGroup::forOrganizations())->toContain(AuditActionGroup::Curriculum);
 
     foreach ($actions as $action) {

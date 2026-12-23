@@ -19,31 +19,58 @@ enum FilePurpose: string
 {
     case OrganizationLogo = 'organization_logo';
     case LessonImage = 'lesson_image';
+    case Resource = 'resource';
 
     public function folder(): string
     {
         return match ($this) {
             self::OrganizationLogo => 'logos',
             self::LessonImage => 'lesson-images',
+            self::Resource => 'resources',
         };
     }
 
     /**
-     * Accepted file name extensions, each with the media type its content
-     * must have.
+     * Accepted file name extensions, each with the media types its content
+     * may have. An extension has more than one where the detector's answer
+     * depends on the content: a CSV file with one column is plain text.
      *
-     * @return array<string, string>
+     * @return array<string, list<string>>
      */
     public function allowedTypes(): array
     {
         return match ($this) {
             self::OrganizationLogo, self::LessonImage => [
-                'png' => 'image/png',
-                'jpg' => 'image/jpeg',
-                'jpeg' => 'image/jpeg',
-                'webp' => 'image/webp',
+                'png' => ['image/png'],
+                'jpg' => ['image/jpeg'],
+                'jpeg' => ['image/jpeg'],
+                'webp' => ['image/webp'],
+            ],
+            // The library's formats (RES-06). The older office formats are
+            // left out: their macros cannot be told from their content.
+            self::Resource => [
+                'pdf' => ['application/pdf'],
+                'docx' => [OfficeDocument::MEDIA_TYPES['docx']],
+                'xlsx' => [OfficeDocument::MEDIA_TYPES['xlsx']],
+                'pptx' => [OfficeDocument::MEDIA_TYPES['pptx']],
+                'txt' => ['text/plain'],
+                'csv' => ['text/csv', 'text/plain'],
+                'png' => ['image/png'],
+                'jpg' => ['image/jpeg'],
+                'jpeg' => ['image/jpeg'],
+                'webp' => ['image/webp'],
             ],
         };
+    }
+
+    /**
+     * Every media type this purpose accepts, each once.
+     *
+     * @return list<string>
+     */
+    public function mediaTypes(): array
+    {
+        return array_values(array_unique(array_merge(...array_values($this->allowedTypes()))));
     }
 
     /**
@@ -53,6 +80,7 @@ enum FilePurpose: string
     {
         return match ($this) {
             self::OrganizationLogo, self::LessonImage => 'PNG, JPEG, WebP',
+            self::Resource => 'PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text (.txt), CSV, PNG, JPEG, WebP',
         };
     }
 
@@ -63,12 +91,13 @@ enum FilePurpose: string
 
     /**
      * Images of this purpose are decoded and saved again by the check, which
-     * drops their metadata (SEC-08).
+     * drops their metadata (SEC-08). Files that are not images are left as
+     * they are.
      */
     public function reencodesImages(): bool
     {
         return match ($this) {
-            self::OrganizationLogo, self::LessonImage => true,
+            self::OrganizationLogo, self::LessonImage, self::Resource => true,
         };
     }
 
@@ -79,6 +108,8 @@ enum FilePurpose: string
     {
         return match ($this) {
             self::OrganizationLogo, self::LessonImage => 4096,
+            // A scanned page or a poster is larger than a picture in a lesson.
+            self::Resource => 8192,
         };
     }
 
@@ -90,6 +121,8 @@ enum FilePurpose: string
     {
         return match ($this) {
             self::OrganizationLogo, self::LessonImage => true,
+            // A resource is always a download, whatever its type.
+            self::Resource => false,
         };
     }
 
@@ -104,6 +137,8 @@ enum FilePurpose: string
             self::OrganizationLogo => ApplyOrganizationLogo::class,
             // A lesson uses its image by reference, so nothing happens here.
             self::LessonImage => NoCleanFileAction::class,
+            // A resource's version refers to its file from the start.
+            self::Resource => NoCleanFileAction::class,
         };
     }
 }

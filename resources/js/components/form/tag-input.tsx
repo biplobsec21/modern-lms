@@ -2,8 +2,8 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Input } from '@/components/ui/input';
-import { addTags } from '@/features/courses/lib/tags';
 import { useTranslation } from '@/hooks/use-translation';
+import { addTags } from '@/lib/tags';
 
 export type TagInputProps = {
     /** Set by `<Field>`; goes on the text input so the label points at it. */
@@ -22,6 +22,8 @@ export type TagInputProps = {
     max: number;
     /** Most characters in one tag. */
     maxLength: number;
+    /** `data-test` hook of each chip. */
+    tagTestId?: string;
 };
 
 /**
@@ -39,6 +41,7 @@ export function TagInput({
     suggestions,
     max,
     maxLength,
+    tagTestId = 'tag',
 }: TagInputProps) {
     const { t } = useTranslation();
     const listId = useId();
@@ -119,7 +122,7 @@ export function TagInput({
                     {value.map((tag) => (
                         <li
                             key={tag}
-                            data-test="course-tag"
+                            data-test={tagTestId}
                             className="inline-flex max-w-full items-center gap-0.5 rounded-md bg-secondary py-0.5 ps-2 pe-0.5 text-xs font-medium text-secondary-foreground"
                         >
                             <span className="min-w-0 break-words">{tag}</span>

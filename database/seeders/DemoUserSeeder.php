@@ -3,6 +3,10 @@
 namespace Database\Seeders;
 
 use App\Actions\CourseLifecycle\PublishCourse;
+use App\Actions\Resources\AddResource;
+use App\Actions\Resources\ResourceData;
+use App\Actions\Resources\ResourceVersionData;
+use App\Actions\Resources\SupersedeResource;
 use App\Domain\Courses\CourseMoveNotAllowed;
 use App\Domain\Courses\CourseNotReady;
 use App\Domain\Courses\NothingToPublish;
@@ -13,6 +17,7 @@ use App\Enums\MembershipStatus;
 use App\Enums\OrganizationStatus;
 use App\Enums\PlatformRole;
 use App\Enums\ProgramSequencing;
+use App\Enums\ResourceKind;
 use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
 use App\Models\Course;
@@ -21,6 +26,7 @@ use App\Models\CourseModule;
 use App\Models\CourseOutcome;
 use App\Models\CoursePrerequisite;
 use App\Models\Lesson;
+use App\Models\LibraryResource;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Program;
@@ -164,6 +170,7 @@ class DemoUserSeeder extends Seeder
 
             if (isset($users['teacher'], $users['training_manager'])) {
                 $this->curriculum($home, $users['teacher'], $users['training_manager']);
+                $this->resources($home, $users['teacher']);
             }
         }));
     }
@@ -323,6 +330,50 @@ class DemoUserSeeder extends Seeder
             'Weld symbols' => DocumentText::fromPlainText("A weld symbol on a drawing tells you the type of weld, its size and which side of the joint it goes on.\nRead the reference line first, then the arrow side and the other side."),
             default => null,
         };
+    }
+
+    /**
+     * Two resources in the demo library (RES-01), added as the demo
+     * teacher: a link, and a catalog reference that was superseded once. One
+     * that is already there, by its title, is left as it is, so seeding
+     * again adds nothing.
+     *
+     * There is no file among them: storing a file needs its organization
+     * selected, which only a request or a job may do. They carry no tags
+     * either: this seeder works across organizations, where a tag lookup is
+     * not scoped.
+     */
+    private function resources(Organization $organization, User $teacher): void
+    {
+        $missing = fn (string $title): bool => ! LibraryResource::query()->where('organization_id', $organization->id)->where('title', $title)->exists();
+
+        if ($missing('Welding safety guide')) {
+            app(AddResource::class)->handle($teacher, $organization, ResourceKind::Link, new ResourceData(
+                title: 'Welding safety guide',
+                author: 'Example Safety Council',
+                description: 'An outside guide to the hazards of arc welding.',
+                language: 'en',
+                url: 'https://example.com/welding-safety',
+            ));
+        }
+
+        if ($missing('Welding: Principles and Practice')) {
+            $reference = app(AddResource::class)->handle($teacher, $organization, ResourceKind::Reference, new ResourceData(
+                title: 'Welding: Principles and Practice',
+                author: 'A. Sample',
+                description: 'The course textbook. Copies are in the workshop library.',
+                language: 'en',
+                rightsNote: 'A printed book. Do not copy chapters for learners.',
+                label: '4th edition',
+                identifier: 'LIB-WLD-0042',
+            ));
+
+            app(SupersedeResource::class)->handle($teacher, $organization, $reference, new ResourceVersionData(
+                note: 'The library replaced its copies with the new edition.',
+                label: '5th edition',
+                identifier: 'LIB-WLD-0057',
+            ));
+        }
     }
 
     /**

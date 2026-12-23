@@ -36,6 +36,8 @@ use App\Http\Controllers\Organizations\RoleController;
 use App\Http\Controllers\Organizations\SupportAccessController;
 use App\Http\Controllers\Periods\AcademicPeriodController;
 use App\Http\Controllers\Programs\ProgramController;
+use App\Http\Controllers\Resources\ResourceController;
+use App\Http\Controllers\Resources\ResourceVersionController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Users\UserMobileController;
 use App\Http\Controllers\Users\UserPasswordController;
@@ -160,6 +162,20 @@ Route::prefix('{organization}')
         Route::get('programs/{program}/edit', [ProgramController::class, 'edit'])->name('organization.programs.edit');
         Route::put('programs/{program}', [ProgramController::class, 'update'])->name('organization.programs.update');
         Route::delete('programs/{program}', [ProgramController::class, 'destroy'])->name('organization.programs.destroy');
+
+        // The resource library (RES-01 to RES-06). {resource} binds by public
+        // identifier within this organization.
+        Route::get('resources', [ResourceController::class, 'index'])->name('organization.resources.index');
+        Route::get('resources/create', [ResourceController::class, 'create'])->name('organization.resources.create');
+        Route::post('resources', [ResourceController::class, 'store'])->name('organization.resources.store');
+        Route::get('resources/{resource}', [ResourceController::class, 'show'])->name('organization.resources.show');
+        Route::get('resources/{resource}/edit', [ResourceController::class, 'edit'])->name('organization.resources.edit');
+        Route::put('resources/{resource}', [ResourceController::class, 'update'])->name('organization.resources.update');
+        Route::delete('resources/{resource}', [ResourceController::class, 'destroy'])->name('organization.resources.destroy');
+        Route::post('resources/{resource}/archive', [ResourceController::class, 'archive'])->name('organization.resources.archive');
+        Route::post('resources/{resource}/restore', [ResourceController::class, 'restore'])->name('organization.resources.restore');
+        Route::get('resources/{resource}/versions/create', [ResourceVersionController::class, 'create'])->name('organization.resources.versions.create');
+        Route::post('resources/{resource}/versions', [ResourceVersionController::class, 'store'])->name('organization.resources.versions.store');
 
         // Stored files (RES-07, SEC-08): signed, expiring links only. {file}
         // binds by public identifier within this organization, before the

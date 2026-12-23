@@ -8,6 +8,7 @@ import {
     Headset,
     KeyRound,
     LayoutGrid,
+    Library,
     ListOrdered,
     Palette,
     ScrollText,
@@ -27,6 +28,7 @@ import { index as coursesIndex } from '@/routes/organization/courses';
 import { index as featuresIndex } from '@/routes/organization/features';
 import { index as periodsIndex } from '@/routes/organization/periods';
 import { index as programsIndex } from '@/routes/organization/programs';
+import { index as resourcesIndex } from '@/routes/organization/resources';
 import { index as rolesIndex } from '@/routes/organization/roles';
 import { edit as editOrganization } from '@/routes/organization/settings';
 import { index as supportAccessIndex } from '@/routes/organization/support-access';
@@ -51,6 +53,7 @@ export function useAppNavSections(): NavSection[] {
     const permissions = usePermissions();
     const canViewUsers = permissions.includes('user:view');
     const canViewCourses = permissions.includes('course:view');
+    const canViewResources = permissions.includes('resource:view');
     const canViewRoles =
         permissions.includes('role:manage') ||
         permissions.includes('access:view-matrix');
@@ -84,22 +87,42 @@ export function useAppNavSections(): NavSection[] {
                     : []),
             ],
         },
-        // Courses and the programs built from them (CRS-01, CRS-03).
-        ...(currentOrganization && canViewCourses
+        // Courses, the programs built from them (CRS-01, CRS-03) and the
+        // resource library (RES-04), each for those who may view it.
+        ...(currentOrganization && (canViewCourses || canViewResources)
             ? [
                   {
                       label: t('Learning'),
                       items: [
-                          {
-                              title: t('Courses'),
-                              href: coursesIndex(currentOrganization.slug),
-                              icon: BookOpen,
-                          },
-                          {
-                              title: t('Programs'),
-                              href: programsIndex(currentOrganization.slug),
-                              icon: GraduationCap,
-                          },
+                          ...(canViewCourses
+                              ? [
+                                    {
+                                        title: t('Courses'),
+                                        href: coursesIndex(
+                                            currentOrganization.slug,
+                                        ),
+                                        icon: BookOpen,
+                                    },
+                                    {
+                                        title: t('Programs'),
+                                        href: programsIndex(
+                                            currentOrganization.slug,
+                                        ),
+                                        icon: GraduationCap,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewResources
+                              ? [
+                                    {
+                                        title: t('Resources'),
+                                        href: resourcesIndex(
+                                            currentOrganization.slug,
+                                        ),
+                                        icon: Library,
+                                    },
+                                ]
+                              : []),
                       ],
                   },
               ]

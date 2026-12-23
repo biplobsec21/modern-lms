@@ -1,0 +1,45 @@
+# Tasks
+
+## 1. Files: a purpose for resources
+
+- [x] 1.1 Record what the type detector reports for each accepted format. Build one small sample of each (PDF, .docx, .xlsx, .pptx, .txt, two CSV files with and without a header row, PNG) in a test helper, run the detector on PHP 8.4, and write the results into the table of design decision 2 if they differ. Done when `tests/Unit/Domain/Files/ResourceUploadRulesTest.php` asserts the detected type of every sample and passes.
+- [x] 1.2 Add `FilePurpose::Resource` (folder, formats, label, 25 MB in `config/lms.php`, never inline, no clean handler) and change `allowedTypes()` to a list of types per extension, with `UploadRules::check()` accepting any type in the extension's list (design decision 2). Tests in `tests/Unit/Domain/Files`: each accepted format passes; `.doc`, `.zip`, `.mp4` and a PDF named `.docx` are refused with the right reason; a file over the limit is refused; the two image purposes behave as before (their existing tests pass unchanged).
+- [x] 1.3 Add `App\Domain\Files\OfficeDocument` and call it from `UploadRules::check()` for the three office types (design decision 3). Unit tests with containers built in the test: a plain document passes; one with `vbaProject.bin`, one with an `activeX/` part, one whose content types declare a macro-enabled main part, one with a spreadsheet's content types named `.docx`, one with no `[Content_Types].xml`, one with more than 2,000 parts and one declaring more than 200 MB are each refused with their reason.
+- [x] 1.4 Make `CheckFile` re-encode only files whose stored type is an image (design decision 4). Tests in `tests/Feature/Files`: a resource PDF and a resource .docx come out clean with unchanged bytes; a resource PNG is re-encoded; a macro-enabled document that reaches the check is rejected and loses its bytes; the existing check tests pass unchanged.
+
+## 2. Data, permissions and policy
+
+- [x] 2.1 Add the migration for `resources`, `resource_versions` and `resource_tags` (design decision 1), the models (`LibraryResource`, `ResourceVersion`, `ResourceTag`) with `BelongsToOrganization`, the enums `ResourceKind` and `ResourceType`, and factories. Done when `herd php artisan migrate` and a rollback of that one migration both succeed on `dev_lms`, and a test proves the rollback empties `attached_at` on resource files.
+- [x] 2.2 Add the three permissions to `App\Enums\Permission` with group, labels, role defaults and support-view flag (design decision 7), and run `lms:sync-permissions`. Done when the generated permission-matrix tests pass and `tests/Feature/Access` passes.
+- [x] 2.3 Add `LibraryResourcePolicy` and the `FilePurpose::Resource` arm of `MediaFilePolicy::download` (design decision 7). Tests in `tests/Feature/Resources/ResourcePolicyTest.php`: each role against each ability, own resource against a colleague's, a learner refused everything; a clean resource file is downloadable with `resource:view` and refused without it, refused while pending, and refused once no version refers to it.
+
+## 3. Adding and reading resources
+
+- [x] 3.1 Add `App\Domain\Resources\ResourceRules` and `ResourceAvailability`, and move the tag lookup to `App\Support\Tags\TagNames` with `CourseRecords::syncTags()` using it (design decisions 6 and 8). Unit tests for every rule and every availability; `tests/Feature/Courses` passes unchanged.
+- [x] 3.2 Add `AddResource` for the three kinds, with `resource.created` audited (design decision 5). Tests in `tests/Feature/Resources/AddResourceActionTest.php`: a file, a link and a catalog reference are stored with version 1 as current; the file is pending, has `attached_at` set and its check is queued after commit; a refused file or refused details store nothing; a file without a rights note, a reference without an identifier and a link with a bad address are refused; tags reuse existing tags; the audit entry is written.
+- [x] 3.3 Add the routes, `ResourceController` (index, create, store, show), `SaveResourceRequest`, and the page data `ResourceList` and `ResourceDetails` (design decisions 6 and 10). Tests in `tests/Feature/Resources/ResourceHttpTest.php`: the list with its exact row keys; search by title, author and identifier; each filter and two combined; `%` and `_` taken literally; archived left out; pagination keeps the filters; the show page's exact prop keys; a download address present only for a clean file; a teacher, an assessor, a learner and a non-member each get what the spec says; an oversize upload reports the limit.
+
+## 4. Changing resources
+
+- [x] 4.1 Add `UpdateResource` with the change counter and `resource.updated` audited with the list of changes (design decisions 1 and 9), the edit page and `PUT` route. Tests: details and the current version's label, date and identifier change; earlier versions are untouched; an out-of-date counter is refused with a field error on `lock_version` and nothing changes; a save without a change writes no audit entry and leaves the counter; an archived resource is refused; a teacher is refused on a colleague's resource.
+- [x] 4.2 Add `SupersedeResource`, its page and route, with `resource.superseded` audited (design decision 9). Tests: a new file, a new address and a new edition each add a version numbered one higher and make it current; earlier versions keep their file and stay downloadable; the type follows the new file; a missing note and a refused file are refused and leave the current version; an out-of-date counter is refused; an archived resource is refused.
+- [x] 4.3 Add `ArchiveResource`, `RestoreResource` and `DeleteResource` with their routes and audit actions (design decision 10). Tests: archive and restore change the list and the page and are audited; deleting removes the resource, versions and tag links, empties `attached_at` on the files, keeps the tags, and is audited; each is refused for a teacher on a colleague's resource and for an assessor.
+
+## 5. Frontend
+
+- [x] 5.1 Add `resources/js/features/resources/` (types, table, filters, form with the kind's fields, rights notice, details card, versions card) and the pages `resources/index`, `resources/create` and `resources/show`, with the "Resources" navigation entry for `resource:view`. Add the strings in English and Bangla through the merge script and regenerate the route helpers. Done when `npm run types:check`, `npm run check` and `npm run build` pass and the two language files have the same keys.
+- [x] 5.2 Add the pages `resources/edit` and `resources/versions/create` with `EditLockField`, and the archive, restore and delete buttons with confirmation. Done when the same three commands pass.
+- [x] 5.3 Check in the browser, signed in as throwaway accounts on a `.test` subdomain: add one resource of each kind; see "being checked", then the download appear by itself after the queue has run; a macro-enabled document is refused with a clear message, and a file larger than the server accepts gives a message and keeps the form; a link without a rights note says that none was given; search and the type filter, an empty result and "Clear filters"; supersede a file and download both versions; a conflict between two people on the details form; archive, restore and delete; an assessor sees no change controls and can download; the pages at phone width. Remove the throwaway accounts and resources afterwards and run `herd php artisan lms:audit:verify`.
+
+Not checked in the browser, and why:
+
+- The pages in Bangla: that needs an organization whose language is Bangla. Every new string was checked to have a Bangla translation in Bangla script with the same placeholders.
+- The upload progress bar: Herd accepts 2 MB here, and a file that small is sent before the bar can be seen.
+- A file refused by the scanner, dark mode and right-to-left.
+
+## 6. Isolation, demo data and documents
+
+- [x] 6.1 Add a resource with two versions to the isolation fixtures (`tests/Feature/Tenancy/Support.php`), the new routes to the route sweep with their snapshots, and the pages to the page-props sweep. Done when `herd php artisan test --group=isolation` passes and includes the resource routes.
+- [x] 6.2 Add demo resources to `DemoUserSeeder`: a link and a catalog reference with two versions (design decision 12). Done when `tests/Feature/Demo` asserts them, seeding twice adds nothing, and `herd php artisan db:seed` on `dev_lms` shows them in the library.
+- [x] 6.3 Document the library in `docs/architecture.md` (the two tables, the file purpose and office check, how a later feature refers to a version, the download rule and where attachments will widen it), the upload limits in `README.md`, and the two-change delivery of 2.5 in `docs/project-delivery-phases.md`. Done when the three files describe what was built.
+- [x] 6.4 Run the final checks: Pint on changed files, Larastan on `app database routes`, `herd php artisan test tests/Unit tests/Feature/Resources tests/Feature/Files tests/Feature/Courses tests/Feature/Access tests/Feature/Demo tests/Feature/Tenancy tests/Arch`, the three npm commands, and `openspec validate resource-library --strict`. Done when all pass.

@@ -24,9 +24,9 @@ use App\Models\CoursePrerequisite;
 use App\Models\CourseTag;
 use App\Models\Membership;
 use App\Models\Organization;
-use App\Models\Tag;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
+use App\Support\Tags\TagNames;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
@@ -137,28 +137,7 @@ final class CourseRecords
      */
     public function syncTags(Course $course, array $labels): void
     {
-        $wanted = [];
-
-        foreach ($labels as $label) {
-            $label = Str::squish($label);
-
-            if ($label !== '') {
-                $wanted[mb_strtolower($label)] ??= $label;
-            }
-        }
-
-        $tags = $wanted === [] ? collect() : Tag::query()
-            ->whereIn('name', array_values($wanted))
-            ->get()
-            ->keyBy(fn (Tag $tag): string => mb_strtolower($tag->name));
-
-        $ids = [];
-
-        foreach ($wanted as $key => $label) {
-            $ids[] = ($tags->get($key) ?? Tag::query()->create(['name' => $label]))->id;
-        }
-
-        $this->syncLinks(CourseTag::class, $course, 'tag_id', $ids);
+        $this->syncLinks(CourseTag::class, $course, 'tag_id', TagNames::resolve($labels));
     }
 
     /**
