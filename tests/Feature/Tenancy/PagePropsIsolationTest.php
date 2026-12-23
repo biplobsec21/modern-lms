@@ -32,6 +32,8 @@ function organizationPages(array $side): array
         'period' => $side['period']->public_id,
         'course' => $side['course']->public_id,
         'category' => $side['category']->public_id,
+        'module' => $side['module']->public_id,
+        'lesson' => $side['lesson']->public_id,
         'program' => $side['program']->public_id,
     ];
 
@@ -90,6 +92,8 @@ it('shows organization B\'s pages without anything of organization A', function 
         $a['course']->public_id, $a['course']->title, $a['course']->code,
         $a['category']->public_id, $a['category']->name,
         $a['program']->public_id, $a['program']->title, $a['program']->code,
+        $a['module']->public_id, $a['module']->title,
+        $a['lesson']->public_id, $a['lesson']->title, $a['lesson']->body, $a['lesson']->instructor_guidance,
     ];
 
     foreach (['owner', 'admin', 'member'] as $person) {

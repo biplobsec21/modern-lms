@@ -15,6 +15,8 @@
 |
 */
 
+use App\Http\Controllers\CourseOutline\CourseOutlineController;
+use App\Http\Controllers\CourseOutline\LessonController;
 use App\Http\Controllers\Courses\CourseCategoryController;
 use App\Http\Controllers\Courses\CourseController;
 use App\Http\Controllers\DashboardController;
@@ -91,6 +93,20 @@ Route::prefix('{organization}')
         Route::get('courses/{course}/edit', [CourseController::class, 'edit'])->name('organization.courses.edit');
         Route::put('courses/{course}', [CourseController::class, 'update'])->name('organization.courses.update');
         Route::delete('courses/{course}', [CourseController::class, 'destroy'])->name('organization.courses.destroy');
+        // The inside of a course (CRS-04 to CRS-06). {module} and {lesson}
+        // bind within this organization and must belong to {course}.
+        Route::get('courses/{course}/outline', [CourseOutlineController::class, 'edit'])->name('organization.courses.outline.edit');
+        Route::put('courses/{course}/outline', [CourseOutlineController::class, 'update'])->name('organization.courses.outline.update');
+        Route::post('courses/{course}/modules', [CourseOutlineController::class, 'storeModule'])->name('organization.courses.modules.store');
+        Route::put('courses/{course}/modules/{module}', [CourseOutlineController::class, 'updateModule'])->name('organization.courses.modules.update');
+        Route::delete('courses/{course}/modules/{module}', [CourseOutlineController::class, 'destroyModule'])->name('organization.courses.modules.destroy');
+        Route::get('courses/{course}/modules/{module}/lessons/create', [LessonController::class, 'create'])->name('organization.courses.lessons.create');
+        Route::post('courses/{course}/modules/{module}/lessons', [LessonController::class, 'store'])->name('organization.courses.lessons.store');
+        Route::get('courses/{course}/lessons/{lesson}', [LessonController::class, 'show'])->name('organization.courses.lessons.show');
+        Route::get('courses/{course}/lessons/{lesson}/edit', [LessonController::class, 'edit'])->name('organization.courses.lessons.edit');
+        Route::put('courses/{course}/lessons/{lesson}', [LessonController::class, 'update'])->name('organization.courses.lessons.update');
+        Route::delete('courses/{course}/lessons/{lesson}', [LessonController::class, 'destroy'])->name('organization.courses.lessons.destroy');
+
         Route::get('course-categories', [CourseCategoryController::class, 'index'])->name('organization.course-categories.index');
         Route::post('course-categories', [CourseCategoryController::class, 'store'])->name('organization.course-categories.store');
         Route::put('course-categories/{category}', [CourseCategoryController::class, 'update'])->name('organization.course-categories.update');

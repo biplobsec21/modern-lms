@@ -3,6 +3,8 @@ import { Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/data/page-header';
 import { StatusBadge } from '@/components/data/status-badge';
 import { Button } from '@/components/ui/button';
+import { OutlineCard } from '@/features/course-outline/components/outline-card';
+import type { CourseOutline } from '@/features/course-outline/types';
 import { CourseDescriptionCard } from '@/features/courses/components/course-description-card';
 import { CourseDetailsCard } from '@/features/courses/components/course-details-card';
 import { CourseLinksCard } from '@/features/courses/components/course-links-card';
@@ -19,16 +21,18 @@ import { show as showProgram } from '@/routes/organization/programs';
 
 /*
  * One course (openspec: programs-and-courses, CRS-01, CRS-02): its details,
- * outcomes, prerequisites, the courses that require it and the programs it
- * is part of. `can` is already narrowed by the server to this course.
+ * outcomes, outline (openspec: course-outline, CRS-04), prerequisites, the
+ * courses that require it and the programs it is part of. `can` is already
+ * narrowed by the server to this course.
  */
 
 type Props = {
     course: CourseDetails;
+    outline: CourseOutline;
     can: { update: boolean; delete: boolean };
 };
 
-export default function CoursesShow({ course, can }: Props) {
+export default function CoursesShow({ course, outline, can }: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
     const courseHref = (item: { id: string }) => show([organization, item.id]);
@@ -81,6 +85,12 @@ export default function CoursesShow({ course, can }: Props) {
                     <CourseDescriptionCard description={course.description} />
 
                     <CourseOutcomesCard outcomes={course.outcomes} />
+
+                    <OutlineCard
+                        courseId={course.id}
+                        outline={outline}
+                        canEdit={can.update}
+                    />
 
                     <div className="grid gap-4 md:grid-cols-2">
                         <CourseLinksCard

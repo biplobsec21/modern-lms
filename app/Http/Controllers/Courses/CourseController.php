@@ -7,6 +7,7 @@ use App\Actions\Courses\DeleteCourse;
 use App\Actions\Courses\UpdateCourse;
 use App\Data\CourseDetails;
 use App\Data\CourseFormOptions;
+use App\Data\CourseOutline;
 use App\Data\CourseSummary;
 use App\Domain\Courses\CategoryNameTaken;
 use App\Domain\Courses\CircularPrerequisites;
@@ -132,6 +133,7 @@ class CourseController extends Controller
 
         return Inertia::render('courses/show', [
             'course' => CourseDetails::from($course, $organization),
+            'outline' => CourseOutline::for($course),
             'can' => [
                 'update' => Gate::allows('update', [$course, $organization]),
                 'delete' => Gate::allows('delete', [$course, $organization]),

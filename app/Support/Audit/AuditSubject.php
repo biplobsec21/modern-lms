@@ -9,7 +9,9 @@ use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Course;
 use App\Models\CourseCategory;
+use App\Models\CourseModule;
 use App\Models\Invitation;
+use App\Models\Lesson;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\Program;
@@ -54,6 +56,8 @@ final readonly class AuditSubject
             $model instanceof AcademicPeriod => new self('period', $model->public_id, $model->name),
             $model instanceof Course => new self('course', $model->public_id, "{$model->code} {$model->title}"),
             $model instanceof CourseCategory => new self('course_category', $model->public_id, $model->name),
+            $model instanceof CourseModule => new self('course_module', $model->public_id, $model->title),
+            $model instanceof Lesson => new self('lesson', $model->public_id, $model->title),
             $model instanceof Program => new self('program', $model->public_id, "{$model->code} {$model->title}"),
             // The original name as uploaded, never the storage path.
             $model instanceof MediaFile => new self('file', $model->public_id, $model->original_name),

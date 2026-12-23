@@ -1,7 +1,7 @@
 import { DetailItem } from '@/components/data/detail-item';
 import { SectionCard } from '@/components/data/section-card';
 import { Badge } from '@/components/ui/badge';
-import { formatDuration } from '@/features/courses/lib/duration';
+import { formatDuration } from '@/lib/duration';
 import type { CourseDetails } from '@/features/courses/types';
 import { useTranslation } from '@/hooks/use-translation';
 

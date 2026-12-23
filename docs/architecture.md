@@ -655,6 +655,8 @@ All organization-owned, linked by composite foreign keys (`foreignForOrganizatio
 | `program_outcomes` | ordered outcome statements |
 | `program_courses` | a program's courses in order, each required or elective |
 
+The inside of a course has its own two tables; see "The outline" below.
+
 Every course and program is a draft: `CourseStatus` and `ProgramStatus` have one case until the lifecycle is built. Link tables have their own model (`CourseTag`, `CoursePrerequisite`, `CourseInstructor`, `ProgramCourse`), a `Pivot` with `BelongsToOrganization`, and are written through it. Composite foreign keys restrict on delete, so the delete Actions remove children first.
 
 ### People
@@ -688,13 +690,30 @@ The controller checks `update` first and then, only when the submitted owner or 
 
 `DeleteCourse` refuses with `CourseInUse` while a program contains the course or another course requires it.
 
+### The outline
+
+A course is divided into ordered modules, each holding ordered lessons (CRS-04 to CRS-06). Requirements: `openspec/specs/course-outline/spec.md`.
+
+| Table | Holds |
+| --- | --- |
+| `course_modules` | title, summary and position inside a course |
+| `lessons` | title, type, position inside a module, estimated minutes, up to five objectives (JSON), plain-text body, instructor guidance, and an address for external link lessons |
+
+- **A lesson's module always belongs to the lesson's course.** Beside the usual composite keys, `lessons (course_id, course_module_id)` points at `course_modules (course_id, id)`, so the database refuses anything else.
+- **The course row is the outline's lock.** Every outline Action (`app/Actions/CourseOutline`) starts with `OutlineRecords::lockCourse()`, so two editors cannot interleave writes. The Actions re-read the module or lesson inside that course (`moduleOf()`, `lessonOf()`), and the controllers answer 404 for a module or lesson of another course.
+- **Positions** are plain integers without a unique key. `ReorderOutline` rewrites them in one transaction; deleting closes the gap.
+- **A saved order must be complete.** `OutlineRules::assertCompleteOrder()` asks the submitted order to name every module and every lesson of the course exactly once. If it does not, someone changed the outline in the meantime: the Action throws `OutlineChanged` and saves nothing. This is the only protection against two editors for now; lesson text gets versions in sub-task 2.4.
+- **Lesson types** are `App\Enums\LessonType`. Four of the eight are activities (live session, quiz, assignment, practical): such a lesson is an ordinary row that holds its place and shows `placeholderNotice()` until its phase links the real record. Only an external link lesson keeps a `url`; `OutlineRecords::lessonAttributes()` clears it for every other type.
+- **Who may do what.** No permission of its own: `CoursePolicy::view` to see the outline and a lesson, `CoursePolicy::update` for the builder and every write. Instructor guidance is shown on staff pages only and must never be put in learner-facing page data.
+- **Attaching content later.** A sub-task that adds content to a lesson (rich text, a resource, a video, a quiz) adds its own column or table pointing at `lessons` by composite key; it does not add columns to hold foreign content inline.
+
 ### Audit entries
 
 Curriculum entries carry lists and long text, which `App\Support\Audit\ListChanges` handles: short values as from/to, lists (tags, instructors, prerequisites, program courses) as the names added and removed, and long text (description, outcomes, course order) only as the word "changed". Course and program codes are recorded under `course_code` and `program_code`, because a key named `code` is redacted as a secret (`AuditChanges::SAFE`).
 
 ### Expected next
 
-Sub-task 2.2 hangs modules and lessons off `courses`. Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. The cover image of CRS-02 comes with images in 2.3.
+Sub-task 2.3 gives lessons rich text. Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. The cover image of CRS-02 comes with images in 2.3.
 
 ## Tests
 
