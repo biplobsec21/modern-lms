@@ -162,7 +162,7 @@ Build pages from these before writing new markup:
 | `PageHeader` | `components/data/page-header.tsx` | The page's single `<h1>`, description and actions |
 | `StatCard` | `components/data/stat-card.tsx` | A labelled figure with hint, status and icon |
 | `Figure` | `components/data/figure.tsx` | Large number with a muted minor part, read as one number |
-| `StatusBadge` | `components/data/status-badge.tsx` | Dot + label status (`soft` pill or `plain`) |
+| `StatusBadge` | `components/data/status-badge.tsx` | Dot + label status (`soft` pill or `plain`); pass `icon` in place of the dot when two statuses share a tone |
 | `DataTable` | `components/data/data-table.tsx` | Compact table with toolbar, row actions, empty and loading states |
 | `Field` | `components/form/field.tsx` | Label, control, hint and announced error with the aria wiring |
 | `MobileInput` / `PasswordInput` | `components/form/` | Mobile number and password controls |
@@ -220,6 +220,16 @@ Rules for working on it:
 - **Read the editor's state through `useEditorState`** (`toolbar/use-toolbar-state.ts`). The editor object never changes identity, so a component that asked it something while rendering (`editor.isActive('bold')`) would keep its first answer, with or without the React Compiler. Asking it inside event handlers is fine. No file needs the `'use no memo'` directive.
 - **Toolbar controls** are `toolbar/toolbar-button.tsx` or `toolbar/toolbar-menu.tsx`, which carry the keyboard behaviour: the toolbar is one tab stop, the arrow keys, Home and End move inside it, Escape returns to the text, and a control that does not apply is `aria-disabled`, not `disabled`, so it stays reachable. Give a new control a `name`; its `data-test` hook is `rt-<name>`.
 - **Dialogs** use `editor/editor-dialog.tsx`, which returns focus to the text when they close. Their forms call `event.stopPropagation()` on submit: a dialog is drawn outside the page's form but is still inside it for React, and the submit would otherwise reach that form. Apply a change without focusing the editor (`editor.chain()...run()`, no `.focus()`); the dialog does the focusing when it has closed.
+
+### Course lifecycle
+
+`features/course-lifecycle/` shows where a course stands (status, review, versions, history) and offers its steps. The rules that carry over to similar features:
+
+- **The server lists the steps.** `lifecycle.moves` holds exactly the moves this viewer may make now; the card renders one button per entry and nothing else. Never work out from the status or a permission which step to offer.
+- **One dialog for every step.** `components/move-dialog.tsx` is the only dialog; what differs per step (form route, texts, whether it takes a note or reason, whether it shows the publication report) is one entry in `lib/course-moves.ts`. A new step is a new entry there, not a new dialog.
+- **Optional props are asked for when needed.** The publication report is an Inertia optional prop: `hooks/use-publication-report.ts` reloads it (`router.reload({ only: ['publication'] })`) each time a dialog that shows it opens, and the dialog shows a loading state until the answer is in.
+- **Focus after a dialog** goes back to the button that opened it, or to the card when that button is no longer offered (after publishing, "Publish" is gone).
+- **A piece another feature needs is passed in by the page.** The course list (`features/courses`) shows the status badge through `CoursesTable`'s `renderStatus` prop, and the version pages reuse `OutlineCard` with its `lessonHref` prop; no feature imports another.
 
 ### Locally modified shadcn components
 

@@ -646,7 +646,7 @@ All organization-owned, linked by composite foreign keys (`foreignForOrganizatio
 
 | Table | Holds |
 | --- | --- |
-| `courses` | title, code (unique in the organization), description, level, language, duration in minutes, status, category, owner |
+| `courses` | title, code (unique in the organization), description, level, language, duration in minutes, status, category, owner, the latest version, and the open review (who asked, when, the note) |
 | `course_outcomes` | ordered outcome statements, each with a public identifier that survives rewording and reordering |
 | `course_categories` | the organization's flat list of categories |
 | `tags`, `course_tags` | labels shared across the organization, and their links to courses |
@@ -658,7 +658,7 @@ All organization-owned, linked by composite foreign keys (`foreignForOrganizatio
 
 The inside of a course has its own two tables; see "The outline" below.
 
-Every course and program is a draft: `CourseStatus` and `ProgramStatus` have one case until the lifecycle is built. Link tables have their own model (`CourseTag`, `CoursePrerequisite`, `CourseInstructor`, `ProgramCourse`), a `Pivot` with `BelongsToOrganization`, and are written through it. Composite foreign keys restrict on delete, so the delete Actions remove children first.
+A course has a life of its own; see "Lifecycle and versions" below. Every program is still a draft: `ProgramStatus` has one case. Link tables have their own model (`CourseTag`, `CoursePrerequisite`, `CourseInstructor`, `ProgramCourse`), a `Pivot` with `BelongsToOrganization`, and are written through it. Composite foreign keys restrict on delete, so the delete Actions remove children first.
 
 ### People
 
@@ -677,19 +677,24 @@ Every course and program is a draft: `CourseStatus` and `ProgramStatus` have one
 
 ### Who may do what
 
-Four permissions in the Curriculum group. `CoursePolicy` adds record rules on top of them:
+Five permissions in the Curriculum group. `CoursePolicy` adds record rules on top of them:
 
 | Ability | Allowed when |
 | --- | --- |
 | view any course | `course:view` |
 | create | `course:author` or `course:manage` |
-| update details | `course:manage`; or `course:author` and the person owns or instructs the course |
-| change instructors, delete | `course:manage`; or `course:author` and the person owns the course |
+| author (write this course, whatever its status) | `course:manage`; or `course:author` and the person owns or instructs the course |
+| update details, outline and lessons | `author`, and the course is open for editing |
+| change instructors | `course:manage`; or `course:author` and the person owns the course |
+| delete | the same, and the course was never published |
+| submit for review, withdraw a review | `author` (and whoever asked may withdraw) |
+| publish, send back, suspend, resume, archive, restore, retire | `course:publish` |
+| see the history | `author` or `course:publish` |
 | change the owner, manage categories | `course:manage` |
 
 The controller checks `update` first and then, only when the submitted owner or instructors differ from the stored ones, `assignOwner` or `assignInstructors`. Someone who may not change the instructors sends the list as it stands and it is left alone (`CourseData::$instructors` is null). `ProgramPolicy` is simpler: `course:view` to see, `program:manage` for everything else.
 
-`DeleteCourse` refuses with `CourseInUse` while a program contains the course or another course requires it.
+`DeleteCourse` refuses with `CourseInUse` while a program contains the course or another course requires it, and with `CourseNotDeletable` once the course has a version.
 
 ### The outline
 
@@ -743,13 +748,37 @@ The page never receives markup. The viewer builds elements from the parts it kno
 
 **Adding rich text to another field:** make the column `json`, cast it to `array`, clean in the Action and in the Data class, record it in the audit snapshot as a canonical string so the entry says "changed" without the content (`OutlineRecords::canonical()`), and decide whether the field may hold images. If it may, it needs its own link table and download rule; a field without images should remove image parts after cleaning.
 
+### Lifecycle and versions
+
+A course is in one of six statuses, and each publication makes a version that never changes (CRS-01, CRS-08, CRS-09, CRS-15). Requirements: `openspec/specs/course-lifecycle/spec.md` and `openspec/specs/course-versions/spec.md`.
+
+**The course is the working copy.** The rows of 2.1 to 2.3 (`courses`, `course_modules`, `lessons`, ...) are what authors edit. Publishing copies them into separate tables, so editing a published course changes nothing that was published:
+
+| Table | Holds |
+| --- | --- |
+| `course_versions` | number (1, 2, 3 within the course), who published it, when, the note, the course's details as they were, and `content_hash` |
+| `course_version_modules`, `course_version_lessons` | the outline and each lesson's content as they were. `module_key` and `lesson_key` are the `public_id` of the working-copy row, so the same lesson has the same key in every version |
+| `course_version_images` | the image files the version's lesson bodies name |
+| `course_events` | one row per lifecycle step: the move, who, when, the note, the status before and after, the version it made |
+
+- **Versions are relational on purpose.** Enrollment, progress and credentials will point at a version and at a lesson of a version by foreign key (ENR-08, CRD-10). The keys are plain values, not foreign keys, because the working-copy row may be deleted later.
+- **A version cannot be changed.** The four version models and `CourseEvent` use `App\Concerns\Immutable`, which throws on update and delete. `App\Support\Courses\CourseVersions::write()` is the only writer. `tests/Arch/ImmutableTest.php` checks both, and the database refuses to delete a course that has a version.
+- **One snapshot.** `CourseSnapshot::of($course)` is everything a version holds, as a plain array (bodies cleaned). It is what `PublicationRules` checks, what `CourseVersions` copies, and what `CourseSnapshot::hash()` turns into the `content_hash`. "Unpublished changes" is the working copy's hash differing from the latest version's, so a change that is undone counts as no change. Tags, prerequisites and instructors are not in it.
+- **The moves.** `App\Domain\Courses\CourseLifecycle` holds the table of moves (`App\Enums\CourseMove`): given the status, whether a review is open and whether a version exists, it gives the next status or throws `CourseMoveNotAllowed`. One Action per move in `app/Actions/CourseLifecycle`; each locks the course row (`CourseSteps::lock()`), asks the lifecycle, writes the status and the `course_events` row (`CourseSteps::take()`), and records its audit entry. The row lock and the unique `(course_id, number)` make two simultaneous publications produce one version.
+- **Review is three columns**, not a status of its own for a published course: `review_requested_by`, `review_requested_at`, `review_note`. The status "in review" belongs to a course that was never published; a published or suspended course with an open review keeps its status, because learners still have its current version. The list filter "in review" therefore reads the columns.
+- **Publication checks.** `App\Domain\Courses\PublicationRules::report()` reads the snapshot and a `PublicationFacts` (owner active, images not clean, lessons with accessibility problems) and returns blockers and warnings. `PublicationCheck::for()` gathers the facts. `SubmitCourseForReview` and `PublishCourse` throw `CourseNotReady` with the report, or `NothingToPublish`. **A later sub-task adds its publication rule here**: a code and message in `PublicationReport`, the check in `PublicationRules`, and whatever it needs to know in `PublicationFacts`.
+- **Not open for editing** (in review, archived, retired) is refused where the course row is locked: `OutlineRecords::lockCourse()` for every module, lesson and reorder Action, and `UpdateCourse` after its own lock. `CoursePolicy::update` also asks, so the edit pages, the image upload and the draft check answer 403 and the page offers no control.
+- **History is not the audit log.** The course page reads `course_events`. Audit entries are pruned on a schedule, and a course's publication history has to last as long as the course. Each step writes both, in the same transaction.
+- **Images of versions.** `LessonImages` treats a file as in use while `lesson_images` or `course_version_images` names it, for the file cleanup and for the download rule alike.
+- **Page data.** `CourseLifecycleData::for()` gives the course page the status, the open review, the versions, the history (to people who write or publish the course) and `moves`: the moves this viewer may make now. The page offers nothing else. The publication report is an optional prop, loaded when a dialog asks.
+
 ### Audit entries
 
 Curriculum entries carry lists and long text, which `App\Support\Audit\ListChanges` handles: short values as from/to, lists (tags, instructors, prerequisites, program courses) as the names added and removed, and long text (description, outcomes, course order) only as the word "changed". Course and program codes are recorded under `course_code` and `program_code`, because a key named `code` is redacted as a secret (`AuditChanges::SAFE`).
 
 ### Expected next
 
-Sub-task 2.4 adds the other statuses, versions and a `version` column for edit conflicts. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
+The second half of sub-task 2.4 adds lesson revision history and a `version` column for edit conflicts. Enrollment (Phase 3) and the player (2.8) will point at `course_versions` and `course_version_lessons`. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
 
 ## Tests
 

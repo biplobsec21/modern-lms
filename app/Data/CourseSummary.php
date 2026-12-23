@@ -21,6 +21,8 @@ readonly class CourseSummary
         public ?string $category,
         public ?string $owner,
         public string $status,
+        public string $statusValue,
+        public bool $inReview,
     ) {}
 
     /**
@@ -42,6 +44,9 @@ readonly class CourseSummary
             category: $course->category?->name,
             owner: in_array($course->owner_id, $active, true) ? $course->owner->name : null,
             status: __($course->status->label()),
+            statusValue: $course->status->value,
+            // A published course whose changes are in review, too.
+            inReview: $course->review_requested_at !== null,
         ), $courses));
     }
 }

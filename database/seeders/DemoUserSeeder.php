@@ -2,7 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Actions\CourseLifecycle\PublishCourse;
+use App\Domain\Courses\CourseMoveNotAllowed;
+use App\Domain\Courses\CourseNotReady;
+use App\Domain\Courses\NothingToPublish;
 use App\Domain\Identity\MobileNumber;
+use App\Domain\RichText\DocumentText;
 use App\Enums\LessonType;
 use App\Enums\MembershipStatus;
 use App\Enums\OrganizationStatus;
@@ -86,6 +91,9 @@ class DemoUserSeeder extends Seeder
             ],
         ],
     ];
+
+    /** The demo courses published as version 1; the others stay drafts. */
+    private const array PUBLISHED = ['SAF-100', 'WLD-101'];
 
     public function run(DemoMode $demo): void
     {
@@ -220,6 +228,8 @@ class DemoUserSeeder extends Seeder
             $courses[$code] = $record->id;
         }
 
+        $this->publish($organization, $manager);
+
         CoursePrerequisite::query()->updateOrCreate([...$scope, 'course_id' => $courses['WLD-201'], 'prerequisite_id' => $courses['WLD-101']]);
 
         $program = Program::query()->updateOrCreate([...$scope, 'code' => 'CW-1'], [
@@ -251,27 +261,78 @@ class DemoUserSeeder extends Seeder
     {
         $scope = ['organization_id' => $course->organization_id, 'course_id' => $course->id];
 
-        $existing = Lesson::query()->where('course_id', $course->id)->get();
-        LessonImages::release($existing);
-        $existing->each->delete();
-        CourseModule::query()->where('course_id', $course->id)->get()->each->delete();
+        // Lessons and modules the demo does not name are removed; the ones
+        // it names are kept and reset, so they stay the same rows and a
+        // published version still matches them after a second seeding.
+        $titles = array_merge(...array_values(array_map(fn (array $lessons): array => array_column($lessons, 0), $outline)));
+        $extra = Lesson::query()->where('course_id', $course->id)->whereNotIn('title', $titles)->get();
+        LessonImages::release($extra);
+        $extra->each->delete();
+
+        CourseModule::query()->where('course_id', $course->id)->whereNotIn('title', array_keys($outline))->get()
+            ->each(function (CourseModule $module): void {
+                $lessons = Lesson::query()->where('course_module_id', $module->id)->get();
+                LessonImages::release($lessons);
+                $lessons->each->delete();
+                $module->delete();
+            });
 
         $position = 0;
 
         foreach ($outline as $title => $lessons) {
-            $module = CourseModule::query()->create([...$scope, 'position' => ++$position, 'title' => $title]);
+            $module = CourseModule::query()->updateOrCreate([...$scope, 'title' => $title], ['position' => ++$position, 'summary' => null]);
 
             foreach ($lessons as $index => [$lessonTitle, $type, $minutes]) {
-                Lesson::query()->create([
-                    ...$scope,
+                Lesson::query()->updateOrCreate([...$scope, 'title' => $lessonTitle], [
                     'course_module_id' => $module->id,
                     'position' => $index + 1,
-                    'title' => $lessonTitle,
                     'type' => $type,
                     'estimated_minutes' => $minutes,
+                    'objectives' => null,
+                    'instructor_guidance' => null,
                     'url' => $type === LessonType::ExternalLink ? 'https://example.com/welding-safety' : null,
-                    'body' => $lessonTitle === 'Workshop rules' ? RichText::clean(self::workshopRules()) : null,
+                    'body' => self::body($lessonTitle),
                 ]);
+            }
+        }
+    }
+
+    /**
+     * What the demo lessons say. Text and reading lessons need a body for
+     * their course to be published (CRS-08).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function body(string $lesson): ?array
+    {
+        return match ($lesson) {
+            'Workshop rules' => RichText::clean(self::workshopRules()),
+            'Hazards around you' => DocumentText::fromPlainText("A working site changes every day, and so do its hazards.\nLook up, look down and look around before you start: loads overhead, openings underfoot, vehicles and people moving near you."),
+            'Know your machine' => DocumentText::fromPlainText("Read the maker's manual for your welding machine before the first session.\nFind the power switch, the current control, the earth clamp and the electrode holder, and learn what each warning light means."),
+            'Weld symbols' => DocumentText::fromPlainText("A weld symbol on a drawing tells you the type of weld, its size and which side of the joint it goes on.\nRead the reference line first, then the arrow side and the other side."),
+            default => null,
+        };
+    }
+
+    /**
+     * Publish the demo courses that learners would see, as the demo
+     * training manager (CRS-08, CRS-09). A course that is already published
+     * and unchanged, or that someone has moved elsewhere in its life, is
+     * left as it is.
+     */
+    private function publish(Organization $organization, User $manager): void
+    {
+        foreach (self::PUBLISHED as $code) {
+            $course = Course::query()->where('organization_id', $organization->id)->where('code', $code)->first();
+
+            if ($course === null) {
+                continue;
+            }
+
+            try {
+                app(PublishCourse::class)->handle($manager, $organization, $course, 'First release');
+            } catch (NothingToPublish|CourseMoveNotAllowed|CourseNotReady) {
+                // Already as the demo wants it, or no longer the demo's to change.
             }
         }
     }

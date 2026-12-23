@@ -5,6 +5,7 @@
  * language labels arrive already translated.
  */
 
+import type { CourseStatusRef, CourseStatusValue } from '@/types/course-status';
 import type { PaginationMeta } from '@/types/pagination';
 
 /** An active member of the organization. */
@@ -30,7 +31,16 @@ export type CourseSummary = {
     owner: string | null;
     /** Translated status label. */
     status: string;
+    statusValue: CourseStatusValue;
+    /**
+     * Whether a review is open: true for a course in review, and for a
+     * published or suspended course whose changes are in review.
+     */
+    inReview: boolean;
 };
+
+/** A status the course list can be filtered by. */
+export type CourseStatusOption = CourseStatusRef;
 
 export type PaginatedCourses = {
     data: CourseSummary[];
@@ -43,6 +53,11 @@ export type CourseFilters = {
     /** A category id, or '' for every category. */
     category: string;
     mine: boolean;
+    /**
+     * A status, or '' for the open courses: everything except archived and
+     * retired.
+     */
+    status: string;
 };
 
 export type CourseOutcome = { id: string; statement: string };

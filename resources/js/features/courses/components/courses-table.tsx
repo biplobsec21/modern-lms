@@ -2,7 +2,6 @@ import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { DataTable } from '@/components/data/data-table';
 import type { DataTableColumn } from '@/components/data/data-table';
-import { StatusBadge } from '@/components/data/status-badge';
 import type { CourseSummary } from '@/features/courses/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
@@ -14,6 +13,11 @@ export type CoursesTableProps = {
     emptyDescription?: string;
     /** Search and filters shown in the table's toolbar. */
     toolbar?: ReactNode;
+    /**
+     * A course's status as the page wants it shown. The status badge
+     * belongs to the course lifecycle feature, so the page passes it in.
+     */
+    renderStatus: (course: CourseSummary) => ReactNode;
 };
 
 /**
@@ -26,6 +30,7 @@ export function CoursesTable({
     emptyTitle,
     emptyDescription,
     toolbar,
+    renderStatus,
 }: CoursesTableProps) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
@@ -85,11 +90,7 @@ export function CoursesTable({
         {
             key: 'status',
             header: t('Status'),
-            cell: (row) => (
-                <StatusBadge tone="neutral" variant="plain">
-                    {row.status}
-                </StatusBadge>
-            ),
+            cell: renderStatus,
         },
     ];
 

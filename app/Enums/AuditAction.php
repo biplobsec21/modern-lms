@@ -48,6 +48,17 @@ enum AuditAction: string
     case LessonDeleted = 'lesson.deleted';
     case CourseOutlineReordered = 'course.outline_reordered';
 
+    // The life of a course (CRS-08, AUD-01).
+    case CourseSubmittedForReview = 'course.submitted_for_review';
+    case CourseReviewWithdrawn = 'course.review_withdrawn';
+    case CourseSentBack = 'course.sent_back';
+    case CoursePublished = 'course.published';
+    case CourseSuspended = 'course.suspended';
+    case CourseResumed = 'course.resumed';
+    case CourseArchived = 'course.archived';
+    case CourseRestored = 'course.restored';
+    case CourseRetired = 'course.retired';
+
     case FileInfected = 'file.infected';
     case FileRejected = 'file.rejected';
 
@@ -129,7 +140,10 @@ enum AuditAction: string
             self::ProgramCreated, self::ProgramUpdated, self::ProgramDeleted,
             self::CourseModuleCreated, self::CourseModuleUpdated, self::CourseModuleDeleted,
             self::LessonCreated, self::LessonUpdated, self::LessonDeleted,
-            self::CourseOutlineReordered => AuditActionGroup::Curriculum,
+            self::CourseOutlineReordered,
+            self::CourseSubmittedForReview, self::CourseReviewWithdrawn, self::CourseSentBack,
+            self::CoursePublished, self::CourseSuspended, self::CourseResumed,
+            self::CourseArchived, self::CourseRestored, self::CourseRetired => AuditActionGroup::Curriculum,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
@@ -212,6 +226,15 @@ enum AuditAction: string
             self::LessonUpdated => 'Lesson updated',
             self::LessonDeleted => 'Lesson deleted',
             self::CourseOutlineReordered => 'Course outline reordered',
+            self::CourseSubmittedForReview => 'Course submitted for review',
+            self::CourseReviewWithdrawn => 'Course review withdrawn',
+            self::CourseSentBack => 'Course sent back from review',
+            self::CoursePublished => 'Course published',
+            self::CourseSuspended => 'Course suspended',
+            self::CourseResumed => 'Course resumed',
+            self::CourseArchived => 'Course archived',
+            self::CourseRestored => 'Course restored',
+            self::CourseRetired => 'Course retired',
             self::FileInfected => 'Uploaded file found infected',
             self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',

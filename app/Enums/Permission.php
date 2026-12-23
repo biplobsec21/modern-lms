@@ -36,6 +36,7 @@ enum Permission: string
     case ViewCourses = 'course:view';
     case AuthorCourses = 'course:author';
     case ManageCourses = 'course:manage';
+    case PublishCourses = 'course:publish';
     case ManagePrograms = 'program:manage';
 
     case ViewAudit = 'audit:view';
@@ -48,7 +49,7 @@ enum Permission: string
             self::ManageMembers, self::CreateInvitation, self::CancelInvitation => PermissionGroup::Membership,
             self::ViewUsers, self::CreateUser, self::ResetUserPassword, self::UpdateUserMobile => PermissionGroup::UserAdministration,
             self::ManageRoleAssignments, self::ManageRoles, self::ViewPermissionMatrix => PermissionGroup::Access,
-            self::ViewCourses, self::AuthorCourses, self::ManageCourses, self::ManagePrograms => PermissionGroup::Curriculum,
+            self::ViewCourses, self::AuthorCourses, self::ManageCourses, self::PublishCourses, self::ManagePrograms => PermissionGroup::Curriculum,
             self::ViewAudit, self::ExportAudit => PermissionGroup::Audit,
         };
     }
@@ -77,6 +78,7 @@ enum Permission: string
             self::ViewCourses,
             self::AuthorCourses,
             self::ManageCourses,
+            self::PublishCourses,
             self::ManagePrograms,
             self::ExportAudit => false,
         };
@@ -94,6 +96,7 @@ enum Permission: string
             self::ViewCourses => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher, SystemRole::Assessor],
             self::AuthorCourses => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager, SystemRole::Teacher],
             self::ManageCourses,
+            self::PublishCourses,
             self::ManagePrograms => [SystemRole::Owner, SystemRole::Administrator, SystemRole::TrainingManager],
             self::ViewUsers,
             self::ManageAcademicPeriods,
@@ -137,6 +140,7 @@ enum Permission: string
             self::ViewCourses,
             self::AuthorCourses,
             self::ManageCourses,
+            self::PublishCourses,
             self::ManagePrograms,
             self::ExportAudit => false,
         };
@@ -174,6 +178,7 @@ enum Permission: string
             self::ViewCourses => 'View courses',
             self::AuthorCourses => 'Author courses',
             self::ManageCourses => 'Manage courses',
+            self::PublishCourses => 'Publish courses',
             self::ManagePrograms => 'Manage programs',
             self::ViewAudit => 'View audit history',
             self::ExportAudit => 'Export audit history',

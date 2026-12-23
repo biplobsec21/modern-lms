@@ -11,6 +11,7 @@ use App\Domain\Files\FilePurpose;
 use App\Domain\RichText\DocumentImages;
 use App\Enums\ScanState;
 use App\Models\Course;
+use App\Models\CourseVersionImage;
 use App\Models\Lesson;
 use App\Models\LessonImage;
 use App\Models\MediaFile;
@@ -127,7 +128,7 @@ final class LessonImages
     /**
      * Whether this person may be shown a lesson image, whatever its check
      * says (RES-07): its uploader while no lesson uses it; after that,
-     * whoever may view the course of a lesson that uses it.
+     * whoever may view the course of a lesson or of a version that uses it.
      */
     public static function visibleTo(User $user, Organization $organization, MediaFile $file): bool
     {
@@ -148,13 +149,18 @@ final class LessonImages
             return $files->values();
         }
 
+        $fileIds = $files->pluck('id')->all();
+
+        // A file is used by the lessons that name it and by the versions
+        // that were published with it (design decision 9).
+        $uses = LessonImage::query()->whereIn('media_file_id', $fileIds)->with('lesson')->get()
+            ->map(fn (LessonImage $link): array => ['file' => $link->media_file_id, 'course' => $link->lesson->course_id])
+            ->concat(CourseVersionImage::query()->whereIn('media_file_id', $fileIds)->with('version')->get()
+                ->map(fn (CourseVersionImage $link): array => ['file' => $link->media_file_id, 'course' => $link->version->course_id]));
+
         /** @var Collection<int, Collection<int, int>> $coursesByFile file id => course ids */
-        $coursesByFile = LessonImage::query()
-            ->whereIn('media_file_id', $files->pluck('id')->all())
-            ->with('lesson')
-            ->get()
-            ->groupBy('media_file_id')
-            ->map(fn (Collection $links): Collection => $links->map(fn (LessonImage $link): int => $link->lesson->course_id)->unique()->values());
+        $coursesByFile = $uses->groupBy('file')
+            ->map(fn (Collection $rows): Collection => $rows->map(fn (array $row): int => $row['course'])->unique()->values());
 
         $viewable = Course::query()
             ->whereIn('id', $coursesByFile->flatten()->unique()->values()->all())
@@ -203,7 +209,11 @@ final class LessonImages
             return;
         }
 
-        $stillUsed = LessonImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all();
+        $stillUsed = [
+            ...LessonImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all(),
+            // A version keeps its images for good (CRS-09).
+            ...CourseVersionImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all(),
+        ];
 
         MediaFile::query()
             ->whereIn('id', array_values(array_diff($fileIds, $stillUsed)))

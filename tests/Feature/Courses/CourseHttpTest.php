@@ -81,11 +81,11 @@ describe('the list', function () {
                 ->has('courses.data', 2)
                 ->where('courses.data.0', [
                     'id' => $this->theirs->public_id, 'code' => 'BAR-100', 'title' => 'Barista Skills', 'level' => null,
-                    'language' => 'English', 'category' => null, 'owner' => 'Colin Colleague', 'status' => 'Draft',
+                    'language' => 'English', 'category' => null, 'owner' => 'Colin Colleague', 'status' => 'Draft', 'statusValue' => 'draft', 'inReview' => false,
                 ])
                 ->where('courses.data.1.category', 'Construction')
                 ->where('courses.meta.total', 2)
-                ->where('filters', ['search' => '', 'category' => '', 'mine' => false])
+                ->where('filters', ['search' => '', 'category' => '', 'mine' => false, 'status' => ''])
                 ->where('categories', [['id' => $this->category->public_id, 'name' => 'Construction']])
                 ->where('can', ['create' => true, 'manageCategories' => false]));
     });

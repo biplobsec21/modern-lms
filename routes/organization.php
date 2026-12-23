@@ -21,6 +21,8 @@ use App\Http\Controllers\CourseOutline\LessonController;
 use App\Http\Controllers\CourseOutline\LessonImageController;
 use App\Http\Controllers\Courses\CourseCategoryController;
 use App\Http\Controllers\Courses\CourseController;
+use App\Http\Controllers\Courses\CourseLifecycleController;
+use App\Http\Controllers\Courses\CourseVersionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Files\FileDownloadController;
 use App\Http\Controllers\Organizations\AuditLogController;
@@ -95,6 +97,27 @@ Route::prefix('{organization}')
         Route::get('courses/{course}/edit', [CourseController::class, 'edit'])->name('organization.courses.edit');
         Route::put('courses/{course}', [CourseController::class, 'update'])->name('organization.courses.update');
         Route::delete('courses/{course}', [CourseController::class, 'destroy'])->name('organization.courses.destroy');
+        // The life of a course (CRS-08): review, publication and the other
+        // moves. The three that must give a reason say so here.
+        Route::post('courses/{course}/review', [CourseLifecycleController::class, 'submit'])->name('organization.courses.review.store');
+        Route::delete('courses/{course}/review', [CourseLifecycleController::class, 'withdraw'])->name('organization.courses.review.destroy');
+        Route::post('courses/{course}/review/return', [CourseLifecycleController::class, 'sendBack'])
+            ->defaults('noteRequired', true)
+            ->name('organization.courses.review.return');
+        Route::post('courses/{course}/suspend', [CourseLifecycleController::class, 'suspend'])
+            ->defaults('noteRequired', true)
+            ->name('organization.courses.suspend');
+        Route::post('courses/{course}/resume', [CourseLifecycleController::class, 'resume'])->name('organization.courses.resume');
+        Route::post('courses/{course}/archive', [CourseLifecycleController::class, 'archive'])->name('organization.courses.archive');
+        Route::post('courses/{course}/restore', [CourseLifecycleController::class, 'restore'])->name('organization.courses.restore');
+        Route::post('courses/{course}/retire', [CourseLifecycleController::class, 'retire'])
+            ->defaults('noteRequired', true)
+            ->name('organization.courses.retire');
+        // Versions (CRS-09): publishing makes one; {version} and
+        // {versionLesson} bind within this organization.
+        Route::post('courses/{course}/versions', [CourseLifecycleController::class, 'publish'])->name('organization.courses.versions.store');
+        Route::get('courses/{course}/versions/{version}', [CourseVersionController::class, 'show'])->name('organization.courses.versions.show');
+        Route::get('courses/{course}/versions/{version}/lessons/{versionLesson}', [CourseVersionController::class, 'lesson'])->name('organization.courses.versions.lessons.show');
         // The inside of a course (CRS-04 to CRS-06). {module} and {lesson}
         // bind within this organization and must belong to {course}.
         Route::get('courses/{course}/outline', [CourseOutlineController::class, 'edit'])->name('organization.courses.outline.edit');

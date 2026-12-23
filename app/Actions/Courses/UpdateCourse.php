@@ -38,6 +38,9 @@ class UpdateCourse
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Not while it is in review, archived or retired (CRS-08).
+            $course->lifecycle()->assertOpenForEditing();
+
             $before = CourseRecords::snapshot($course);
 
             $course->fill($this->records->attributes($organization, $data, $course));

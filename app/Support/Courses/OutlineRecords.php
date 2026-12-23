@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Courses;
 
 use App\Actions\CourseOutline\LessonData;
+use App\Domain\Courses\CourseNotEditable;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\OutlineLimitExceeded;
 use App\Domain\Courses\OutlineRules;
@@ -34,15 +35,23 @@ final class OutlineRecords
 
     /**
      * Lock the course row for the rest of the transaction. Every outline
-     * write takes this lock first, so two editors cannot interleave.
+     * write takes this lock first, so two editors cannot interleave, and
+     * is refused here when the course is not open for editing: in review,
+     * archived or retired (CRS-08).
+     *
+     * @throws CourseNotEditable
      */
     public static function lockCourse(Organization $organization, Course $course): Course
     {
-        return Course::query()
+        $course = Course::query()
             ->where('organization_id', $organization->id)
             ->whereKey($course->id)
             ->lockForUpdate()
             ->firstOrFail();
+
+        $course->lifecycle()->assertOpenForEditing();
+
+        return $course;
     }
 
     /**
