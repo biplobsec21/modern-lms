@@ -101,10 +101,10 @@ An image that is still being checked, or that failed its check, SHALL never be s
 - **THEN** the lesson page shows the removal notice in its place, and the editor sees the image listed as a problem to fix
 
 ### Requirement: Images no longer used
-When no lesson and no version of a course uses an image any longer, because it was taken out of the body or because its lesson, module or course was deleted, the image SHALL be treated as unused and SHALL be removed by the file cleanup. An image that another lesson or any version still uses SHALL be kept.
+When no lesson, no kept revision of a lesson and no version of a course uses an image any longer, because it was taken out of the body or because its lesson, module or course was deleted, the image SHALL be treated as unused and SHALL be removed by the file cleanup. An image that another lesson, a kept revision or any version still uses SHALL be kept.
 
 #### Scenario: Image removed from the body
-- **WHEN** an editor removes the only use of an image from a lesson and saves, and the image is more than 24 hours old
+- **WHEN** an editor removes the only use of an image from a lesson and saves, no kept revision uses it any longer, and the image is more than 24 hours old
 - **THEN** the next file cleanup deletes the image's bytes and its record
 
 #### Scenario: Still used elsewhere
@@ -118,6 +118,10 @@ When no lesson and no version of a course uses an image any longer, because it w
 #### Scenario: Still used by a version
 - **WHEN** an image that a published version uses is removed from the lesson and saved
 - **THEN** the image is kept
+
+#### Scenario: Still used by a revision
+- **WHEN** an image is removed from a lesson's body and an earlier revision of the lesson used it
+- **THEN** the image is kept for as long as that revision is kept
 
 ### Requirement: Accessibility report for a lesson
 The lesson page and the lesson's edit page SHALL show the accessibility check's report for the stored body to people who may edit the lesson. People who may only view the lesson SHALL NOT see the report (A11Y-09).
