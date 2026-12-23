@@ -772,13 +772,36 @@ A course is in one of six statuses, and each publication makes a version that ne
 - **Images of versions.** `LessonImages` treats a file as in use while `lesson_images` or `course_version_images` names it, for the file cleanup and for the download rule alike.
 - **Page data.** `CourseLifecycleData::for()` gives the course page the status, the open review, the versions, the history (to people who write or publish the course) and `moves`: the moves this viewer may make now. The page offers nothing else. The publication report is an optional prop, loaded when a dialog asks.
 
+### Edit conflicts and lesson revisions
+
+Two people who edit the same record do not overwrite each other silently, and every saved state of a lesson is kept (CRS-15). Requirements: `openspec/specs/edit-conflicts/spec.md` and `openspec/specs/lesson-revisions/spec.md`.
+
+**The change counter.** `courses`, `course_modules` and `lessons` have `lock_version`, starting at 1. It is not called "version": a course's versions are its publications.
+
+- A form sends the counter it loaded as `lock_version`. The form requests use `App\Concerns\CarriesLockVersion`, which requires it for an edit and not for a create.
+- `App\Support\Editing\EditLock::assertCurrent($record, $loaded)` throws `App\Domain\Editing\EditConflict` when they differ; `EditLock::bump($record)` adds one. `UpdateCourse`, `UpdateModule` and `LessonSaves::apply()` call the first after they have re-read the record under the course row lock, and the second only when the save changed something. The lock is what makes the comparison safe.
+- The check comes after the permission and lifecycle checks, so it never changes who is refused.
+- A `null` counter skips the check. That is for code that does not edit a loaded copy (the seeder, tests); a browser cannot leave it out.
+- The controllers turn the conflict into a field error on `lock_version`. The redirect back refreshes the props (`lockVersion`, `lastChange`) while the form keeps what was typed; the page then offers the choice (see `docs/frontend-conventions.md`).
+- **To protect another record:** add the column, send it with the form, use the trait in the request, and make the two `EditLock` calls in the Action.
+
+**Revisions.** `lesson_revisions` holds a lesson as it was at each save that changed it (title, type, time, objectives, body, guidance, address, who and when); `lesson_revision_images` holds the image files that state names.
+
+- A revision's number is the lesson's counter at that save, so a lesson's `lock_version` is always the number of its newest revision.
+- `App\Support\Courses\LessonRevisions::record()` writes one from `CreateLesson` and from `LessonSaves::apply()`, links its images, and removes revisions beyond the newest `LessonRevisions::KEPT` (50). `forget()` deletes the revisions of lessons that are being deleted; `LessonImages::release()` calls it.
+- Moving a lesson in the outline keeps no revision: a revision is content, not position.
+- `RestoreLessonRevision` is an ordinary save of the revision's content through `LessonSaves::apply()`: it needs the course to be open for editing, it is refused for an out-of-date counter, and it writes a new revision with `restored_from`. Nothing is removed by restoring.
+- `LessonImages` counts a file as in use while a lesson, a kept revision or a version names it. An image taken out of a lesson therefore stays until the revisions that had it are no longer kept.
+- Reading revisions asks `CoursePolicy::author`; restoring asks `update`.
+- Modules and course details have no revisions. A change to a course's details adds a `details_changed` row to `course_events` (`CourseEventType`), with the keys of what changed and no values, so the course's history shows who changed what.
+
 ### Audit entries
 
 Curriculum entries carry lists and long text, which `App\Support\Audit\ListChanges` handles: short values as from/to, lists (tags, instructors, prerequisites, program courses) as the names added and removed, and long text (description, outcomes, course order) only as the word "changed". Course and program codes are recorded under `course_code` and `program_code`, because a key named `code` is redacted as a secret (`AuditChanges::SAFE`).
 
 ### Expected next
 
-The second half of sub-task 2.4 adds lesson revision history and a `version` column for edit conflicts. Enrollment (Phase 3) and the player (2.8) will point at `course_versions` and `course_version_lessons`. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
+Sub-task 2.4 is complete. Enrollment (Phase 3) and the player (2.8) will point at `course_versions` and `course_version_lessons`. Lesson attachments come with the resource library (2.5), because RES-03 makes them library resources. The cover image of CRS-02 is still open: it was not part of 2.3, and can now follow the lesson image upload (a file purpose, a column on `courses`, a download rule).
 
 ## Tests
 

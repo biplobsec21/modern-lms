@@ -19,6 +19,7 @@ use App\Domain\Courses\IneligibleInstructor;
 use App\Domain\Courses\InvalidCourseReference;
 use App\Domain\Courses\UnknownCourseLanguage;
 use App\Domain\DomainException;
+use App\Domain\Editing\EditConflict;
 use App\Enums\CourseStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Courses\SaveCourseRequest;
@@ -184,6 +185,14 @@ class CourseController extends Controller
     {
         Gate::authorize('update', [$course, $organization]);
 
+        // An out-of-date form may also carry an owner or instructors that
+        // someone has changed since. Say that it is out of date before the
+        // checks below take the old values for an attempt to change them.
+        // The Action checks the counter again under its lock.
+        if ($request->lockVersion() !== $course->lock_version) {
+            throw SaveCourseRequest::conflict(EditConflict::make());
+        }
+
         $current = CourseDetails::from($course, $organization);
 
         // A different owner is a manager's call. The same owner, or none
@@ -238,6 +247,8 @@ class CourseController extends Controller
     {
         try {
             return $save();
+        } catch (EditConflict $conflict) {
+            throw SaveCourseRequest::conflict($conflict);
         } catch (CourseCodeTaken|CircularPrerequisites|IneligibleCourseOwner|IneligibleInstructor|UnknownCourseLanguage|InvalidCourseReference|CourseLimitExceeded|CategoryNameTaken $exception) {
             throw ValidationException::withMessages([self::field($exception) => __($exception->getMessage(), $exception->replacements())]);
         }

@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { LessonTypeBadge } from '@/features/course-outline/components/lesson-type-badge';
 import { formatDuration } from '@/lib/duration';
 import type {
-    CourseOutline,
     OutlineLesson,
+    ReadOnlyOutline,
 } from '@/features/course-outline/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
@@ -18,7 +18,8 @@ import { edit } from '@/routes/organization/courses/outline';
 export type OutlineCardProps = {
     /** The course's public id. */
     courseId: string;
-    outline: CourseOutline;
+    /** The course's outline as it is now, or the one a version holds. */
+    outline: ReadOnlyOutline;
     /** Whether to offer "Edit outline" (the server decides). */
     canEdit: boolean;
     /**

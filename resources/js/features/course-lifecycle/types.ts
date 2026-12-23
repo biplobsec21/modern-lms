@@ -44,16 +44,25 @@ export type CourseVersionSummary = {
     latest: boolean;
 };
 
-/** One step of the course's history. */
+/**
+ * One row of the course's history: a step in its life (`type` is the value
+ * of an `App\Enums\CourseMove`), or a change of its details
+ * (`details_changed`).
+ */
 export type CourseHistoryEvent = {
     type: string;
-    /** What the step is called, translated. */
+    /** What the row is called, translated: "Published", "Details changed". */
     label: string;
     by: string;
     at: string;
     note: string | null;
     /** The version a publication made. */
     version: number | null;
+    /**
+     * For `details_changed`, the parts that changed, as translated labels
+     * ("Owner", "Prerequisites"). Empty for every other type.
+     */
+    changed: string[];
 };
 
 export type CourseLifecycle = {

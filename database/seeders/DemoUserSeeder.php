@@ -30,7 +30,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
 use App\Support\Courses\LessonImages;
+use App\Support\Courses\LessonRevisions;
 use App\Support\Demo\DemoMode;
+use App\Support\Editing\EditLock;
 use App\Support\RichText\RichText;
 use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
@@ -223,7 +225,7 @@ class DemoUserSeeder extends Seeder
                 CourseOutcome::query()->create([...$scope, 'course_id' => $record->id, 'position' => $index + 1, 'statement' => $statement]);
             }
 
-            $this->outline($record, $course['outline']);
+            $this->outline($organization, $record, $course['outline']);
 
             $courses[$code] = $record->id;
         }
@@ -257,7 +259,7 @@ class DemoUserSeeder extends Seeder
      *
      * @param  array<string, list<array{0: string, 1: LessonType, 2: int|null}>>  $outline  module title => lessons
      */
-    private function outline(Course $course, array $outline): void
+    private function outline(Organization $organization, Course $course, array $outline): void
     {
         $scope = ['organization_id' => $course->organization_id, 'course_id' => $course->id];
 
@@ -283,7 +285,7 @@ class DemoUserSeeder extends Seeder
             $module = CourseModule::query()->updateOrCreate([...$scope, 'title' => $title], ['position' => ++$position, 'summary' => null]);
 
             foreach ($lessons as $index => [$lessonTitle, $type, $minutes]) {
-                Lesson::query()->updateOrCreate([...$scope, 'title' => $lessonTitle], [
+                $lesson = Lesson::query()->updateOrCreate([...$scope, 'title' => $lessonTitle], [
                     'course_module_id' => $module->id,
                     'position' => $index + 1,
                     'type' => $type,
@@ -293,6 +295,15 @@ class DemoUserSeeder extends Seeder
                     'url' => $type === LessonType::ExternalLink ? 'https://example.com/welding-safety' : null,
                     'body' => self::body($lessonTitle),
                 ]);
+
+                // A demo lesson has a first saved state like any other, and
+                // a reset of edited demo content is one more (CRS-15).
+                if ($lesson->wasRecentlyCreated) {
+                    LessonRevisions::record($organization, $lesson, null);
+                } elseif ($lesson->wasChanged(['title', 'type', 'estimated_minutes', 'objectives', 'instructor_guidance', 'url', 'body'])) {
+                    EditLock::bump($lesson);
+                    LessonRevisions::record($organization, $lesson, null);
+                }
             }
         }
     }

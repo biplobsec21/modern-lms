@@ -19,6 +19,7 @@ use App\Http\Controllers\CourseOutline\CourseOutlineController;
 use App\Http\Controllers\CourseOutline\LessonCheckController;
 use App\Http\Controllers\CourseOutline\LessonController;
 use App\Http\Controllers\CourseOutline\LessonImageController;
+use App\Http\Controllers\CourseOutline\LessonRevisionController;
 use App\Http\Controllers\Courses\CourseCategoryController;
 use App\Http\Controllers\Courses\CourseController;
 use App\Http\Controllers\Courses\CourseLifecycleController;
@@ -131,6 +132,10 @@ Route::prefix('{organization}')
         Route::get('courses/{course}/lessons/{lesson}/edit', [LessonController::class, 'edit'])->name('organization.courses.lessons.edit');
         Route::put('courses/{course}/lessons/{lesson}', [LessonController::class, 'update'])->name('organization.courses.lessons.update');
         Route::delete('courses/{course}/lessons/{lesson}', [LessonController::class, 'destroy'])->name('organization.courses.lessons.destroy');
+        // The saved states of a lesson (CRS-15). {revision} binds within
+        // this organization and must belong to {lesson}.
+        Route::get('courses/{course}/lessons/{lesson}/revisions/{revision}', [LessonRevisionController::class, 'show'])->name('organization.courses.lessons.revisions.show');
+        Route::post('courses/{course}/lessons/{lesson}/revisions/{revision}/restore', [LessonRevisionController::class, 'restore'])->name('organization.courses.lessons.revisions.restore');
         // What the lesson editor calls while a body is written (CRS-06,
         // A11Y-09): image upload, image status and the draft check.
         Route::get('courses/{course}/lesson-images', [LessonImageController::class, 'index'])->name('organization.courses.lesson-images.index');

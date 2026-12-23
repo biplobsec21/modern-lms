@@ -146,20 +146,25 @@ it('accepts 30 images and refuses a 31st', function () {
         ->and(fn () => lessonWith($images(31), 'Too many'))->toThrow(OutlineLimitExceeded::class, 'A lesson can have at most :max images.');
 });
 
-it('hands an image taken out of the body back to the file cleanup', function () {
+it('keeps an image taken out of the body while a kept revision uses it, then hands it to the file cleanup', function () {
     Carbon::setTestNow('2027-03-10 02:15:00');
 
     $file = lessonImageFile($this->organization, $this->teacher, 'clean', ['created_at' => now()->subHours(25)]);
     $lesson = lessonWith(body(paragraph('With'), imagePart($file)));
 
+    saveBody($lesson, body(paragraph('Without')));
     app(FileRetention::class)->run();
 
-    expect(freshFile($file))->not->toBeNull();
-
-    saveBody($lesson, body(paragraph('Without')));
-
+    // Out of the body, and still there for the revision that had it.
     expect(linkedImages($lesson))->toBe([])
-        ->and(freshFile($file)->attached_at)->toBeNull();
+        ->and(freshFile($file)?->attached_at)->not->toBeNull();
+
+    // Fifty more saves push that revision out of the ones a lesson keeps.
+    foreach (range(1, 50) as $save) {
+        saveBody($lesson, body(paragraph("Without {$save}")));
+    }
+
+    expect(freshFile($file)->attached_at)->toBeNull();
 
     app(FileRetention::class)->run();
 

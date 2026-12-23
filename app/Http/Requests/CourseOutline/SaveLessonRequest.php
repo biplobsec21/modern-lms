@@ -3,6 +3,7 @@
 namespace App\Http\Requests\CourseOutline;
 
 use App\Actions\CourseOutline\LessonData;
+use App\Concerns\CarriesLockVersion;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\OutlineRules;
 use App\Domain\RichText\InvalidDocument;
@@ -18,12 +19,15 @@ use Illuminate\Validation\Rule;
  */
 class SaveLessonRequest extends FormRequest
 {
+    use CarriesLockVersion;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
+            'lock_version' => $this->lockVersionRules(required: $this->route('lesson') !== null),
             'title' => ['required', 'string', 'max:150'],
             'type' => ['required', 'string', Rule::enum(LessonType::class)],
             'estimated_minutes' => ['nullable', 'integer', 'min:1', 'max:6000'],
@@ -55,7 +59,7 @@ class SaveLessonRequest extends FormRequest
         $link = __(InvalidLessonLink::make()->getMessage());
         $unreadable = __(InvalidDocument::make()->getMessage());
 
-        return ['url.required' => $link, 'url.regex' => $link, 'url.url' => $link, 'body.array' => $unreadable];
+        return ['url.required' => $link, 'url.regex' => $link, 'url.url' => $link, 'body.array' => $unreadable, ...$this->lockVersionMessages()];
     }
 
     /**
@@ -80,6 +84,7 @@ class SaveLessonRequest extends FormRequest
             body: is_array($this->input('body')) ? $this->input('body') : null,
             instructorGuidance: $this->filled('instructor_guidance') ? $this->string('instructor_guidance')->toString() : null,
             url: $this->filled('url') ? $this->string('url')->trim()->toString() : null,
+            lockVersion: $this->lockVersion(),
         );
     }
 }

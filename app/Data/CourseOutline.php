@@ -18,7 +18,7 @@ final class CourseOutline
 {
     /**
      * @return array{
-     *     modules: list<array{id: string, title: string, summary: string|null, lessons: list<array{id: string, title: string, type: array{value: string, label: string}, estimatedMinutes: int|null}>}>,
+     *     modules: list<array{id: string, title: string, summary: string|null, lockVersion: int, changedAt: string|null, lessons: list<array{id: string, title: string, type: array{value: string, label: string}, estimatedMinutes: int|null}>}>,
      *     lessonCount: int, totalMinutes: int
      * }
      */
@@ -32,6 +32,9 @@ final class CourseOutline
                 'id' => $module->public_id,
                 'title' => $module->title,
                 'summary' => $module->summary,
+                // For the rename dialog (openspec: edit-conflicts).
+                'lockVersion' => $module->lock_version,
+                'changedAt' => $module->updated_at?->toIso8601String(),
                 'lessons' => array_values($module->lessons->map(fn (Lesson $lesson): array => [
                     'id' => $lesson->public_id,
                     'title' => $lesson->title,

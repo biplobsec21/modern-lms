@@ -14,6 +14,8 @@ use App\Models\Course;
 use App\Models\CourseVersionImage;
 use App\Models\Lesson;
 use App\Models\LessonImage;
+use App\Models\LessonRevision;
+use App\Models\LessonRevisionImage;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\User;
@@ -60,7 +62,15 @@ final class LessonImages
             throw LessonImageNotUsable::make();
         }
 
-        $own = $lesson === null ? [] : LessonImage::query()->where('lesson_id', $lesson->id)->pluck('media_file_id')->all();
+        // Images this lesson uses now, and those its kept revisions used,
+        // so a restored revision may name its pictures again.
+        $own = $lesson === null ? [] : [
+            ...LessonImage::query()->where('lesson_id', $lesson->id)->pluck('media_file_id')->all(),
+            ...LessonRevisionImage::query()
+                ->whereIn('lesson_revision_id', LessonRevision::query()->where('lesson_id', $lesson->id)->select('id'))
+                ->pluck('media_file_id')
+                ->all(),
+        ];
         $others = $files->reject(fn (MediaFile $file): bool => in_array($file->id, $own, true) || $file->uploaded_by === $actor->id);
 
         if ($others->isNotEmpty() && self::visible($actor, $organization, $others)->count() !== $others->count()) {
@@ -122,7 +132,11 @@ final class LessonImages
 
         $links->each->delete();
 
-        self::markUnused($links->map(fn (LessonImage $link): int => $link->media_file_id)->unique()->values()->all());
+        // The lessons' revisions go with them, and so do their image links.
+        self::markUnused([
+            ...$links->map(fn (LessonImage $link): int => $link->media_file_id)->unique()->values()->all(),
+            ...LessonRevisions::forget($lessons),
+        ]);
     }
 
     /**
@@ -151,10 +165,12 @@ final class LessonImages
 
         $fileIds = $files->pluck('id')->all();
 
-        // A file is used by the lessons that name it and by the versions
-        // that were published with it (design decision 9).
+        // A file is used by the lessons that name it, by their kept
+        // revisions, and by the versions that were published with it.
         $uses = LessonImage::query()->whereIn('media_file_id', $fileIds)->with('lesson')->get()
             ->map(fn (LessonImage $link): array => ['file' => $link->media_file_id, 'course' => $link->lesson->course_id])
+            ->concat(LessonRevisionImage::query()->whereIn('media_file_id', $fileIds)->with('revision.lesson')->get()
+                ->map(fn (LessonRevisionImage $link): array => ['file' => $link->media_file_id, 'course' => $link->revision->lesson->course_id]))
             ->concat(CourseVersionImage::query()->whereIn('media_file_id', $fileIds)->with('version')->get()
                 ->map(fn (CourseVersionImage $link): array => ['file' => $link->media_file_id, 'course' => $link->version->course_id]));
 
@@ -201,9 +217,12 @@ final class LessonImages
     }
 
     /**
+     * Hand files back to the file cleanup, unless a lesson, a kept revision
+     * or a version still uses them.
+     *
      * @param  array<int, int>  $fileIds
      */
-    private static function markUnused(array $fileIds): void
+    public static function markUnused(array $fileIds): void
     {
         if ($fileIds === []) {
             return;
@@ -211,6 +230,8 @@ final class LessonImages
 
         $stillUsed = [
             ...LessonImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all(),
+            // A kept revision keeps its images, so it can be restored whole.
+            ...LessonRevisionImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all(),
             // A version keeps its images for good (CRS-09).
             ...CourseVersionImage::query()->whereIn('media_file_id', $fileIds)->pluck('media_file_id')->all(),
         ];

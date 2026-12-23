@@ -6,6 +6,7 @@
  */
 
 import type { CourseStatusRef, CourseStatusValue } from '@/types/course-status';
+import type { LastChange } from '@/types/edit-lock';
 import type { PaginationMeta } from '@/types/pagination';
 
 /** An active member of the organization. */
@@ -85,6 +86,13 @@ export type CourseDetails = {
     instructors: Person[];
     /** Programs this course is part of (`code` and `title` of the program). */
     programs: CourseRef[];
+    /**
+     * The change counter of the course's details, which the edit form sends
+     * back as `lock_version` (openspec: edit-conflicts).
+     */
+    lockVersion: number;
+    /** Who last changed the details and when; null when nobody has yet. */
+    lastChange: LastChange | null;
 };
 
 /** What the course form offers (`App\Data\CourseFormOptions`). */

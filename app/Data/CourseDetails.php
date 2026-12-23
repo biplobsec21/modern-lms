@@ -2,7 +2,9 @@
 
 namespace App\Data;
 
+use App\Enums\CourseEventType;
 use App\Models\Course;
+use App\Models\CourseEvent;
 use App\Models\CourseOutcome;
 use App\Models\Organization;
 use App\Models\Program;
@@ -54,8 +56,29 @@ final class CourseDetails
                 ->filter(fn (User $user): bool => in_array($user->id, $active, true))
                 ->map(fn (User $user): array => self::person($user))
                 ->all()),
+            // For the edit form: the counter it must send back, and who
+            // last changed the details (openspec: edit-conflicts).
+            'lockVersion' => $course->lock_version,
+            'lastChange' => self::lastChange($course),
             'programs' => array_values($course->programs->map(fn (Program $program): array => ['id' => $program->public_id, 'code' => $program->code, 'title' => $program->title])->all()),
         ];
+    }
+
+    /**
+     * Who last changed the details of the course and when, from its history.
+     *
+     * @return array{by: string|null, at: string}|null
+     */
+    private static function lastChange(Course $course): ?array
+    {
+        $event = CourseEvent::query()
+            ->where('course_id', $course->id)
+            ->where('type', CourseEventType::DetailsChanged)
+            ->with('actor')
+            ->orderByDesc('id')
+            ->first();
+
+        return $event === null ? null : ['by' => $event->actor->name, 'at' => $event->created_at->toIso8601String()];
     }
 
     /**

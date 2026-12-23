@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Data;
 
+use App\Enums\CourseEventType;
 use App\Enums\CourseMove;
 use App\Models\Course;
 use App\Models\CourseEvent;
@@ -38,7 +39,7 @@ final class CourseLifecycleData
      *     changes: string,
      *     moves: list<string>,
      *     versions: list<array{id: string, number: int, publishedBy: string, publishedAt: string, note: string|null, latest: bool}>,
-     *     history: list<array{type: string, label: string, by: string, at: string, note: string|null, version: int|null}>|null
+     *     history: list<array{type: string, label: string, by: string, at: string, note: string|null, version: int|null, changed: list<string>}>|null
      * }
      */
     public static function for(Course $course, User $viewer, Organization $organization): array
@@ -103,7 +104,7 @@ final class CourseLifecycleData
     }
 
     /**
-     * @return list<array{type: string, label: string, by: string, at: string, note: string|null, version: int|null}>
+     * @return list<array{type: string, label: string, by: string, at: string, note: string|null, version: int|null, changed: list<string>}>
      */
     private static function history(Course $course): array
     {
@@ -114,6 +115,11 @@ final class CourseLifecycleData
             'at' => $event->created_at->toIso8601String(),
             'note' => $event->note,
             'version' => $event->version?->number,
+            // Which parts of the details changed, for a details change.
+            'changed' => array_map(
+                fn (string $key): string => (string) __(CourseEventType::detailLabels()[$key] ?? $key),
+                $event->changed ?? [],
+            ),
         ])->all());
     }
 }

@@ -98,7 +98,7 @@ resources/js/
   layouts/                Page frames (app, auth, settings)
   components/
     ui/                   shadcn primitives (vendored, restyled). No app logic.
-    form/                 Field, MobileInput, PasswordInput, SubmitButton, InputError
+    form/                 Field, MobileInput, PasswordInput, SubmitButton, InputError, EditLockField
     rich-text/            RichTextView (read-only), LazyRichTextEditor; view/, editor/, toolbar/
     data/                 Display of data: PageHeader, DataTable, StatCard, StatusBadge, Figure
     app/                  App shell: sidebar, header, navigation, breadcrumbs, user menu
@@ -179,7 +179,8 @@ Build pages from these before writing new markup:
 | `SectionCard` | `components/data/section-card.tsx` | A page section: card with an `<h2>`, description and content |
 | `DetailItem` | `components/data/detail-item.tsx` | One term/value pair inside a `<dl>` |
 | `IconButton` | `components/common/icon-button.tsx` | Icon-only button or link with tooltip; the label is its accessible name |
-| `ConfirmDialog` | `components/common/confirm-dialog.tsx` | Yes/no dialog for destructive actions |
+| `ConfirmDialog` | `components/common/confirm-dialog.tsx` | Yes/no dialog for destructive actions. It has no trigger of its own: pass `returnFocusTo` so focus goes back to the control that opened it |
+| `EditLockField` | `components/form/edit-lock-field.tsx` | The hidden `lock_version` field and the conflict notice of an edit form. See "Edit conflicts" below |
 | `focusFirstError` | `lib/focus-first-error.ts` | `<Form onError={focusFirstError}>`: focus the first invalid field after a failed submit |
 
 `resources/js/pages/dashboard.tsx` is the reference page. Sidebar entries are defined in `components/app/use-app-nav-sections.ts` as sections of `NavItem`s; an item with `items` becomes an expandable group. A page can put buttons in the top bar with `Page.layout = { breadcrumbs, actions }`.
@@ -230,6 +231,54 @@ Rules for working on it:
 - **Optional props are asked for when needed.** The publication report is an Inertia optional prop: `hooks/use-publication-report.ts` reloads it (`router.reload({ only: ['publication'] })`) each time a dialog that shows it opens, and the dialog shows a loading state until the answer is in.
 - **Focus after a dialog** goes back to the button that opened it, or to the card when that button is no longer offered (after publishing, "Publish" is gone).
 - **A piece another feature needs is passed in by the page.** The course list (`features/courses`) shows the status badge through `CoursesTable`'s `renderStatus` prop, and the version pages reuse `OutlineCard` with its `lessonHref` prop; no feature imports another.
+
+### Edit conflicts
+
+A record that several people can edit (a course's details, a module, a lesson) carries a change counter, `lockVersion` in its props. Its edit form sends the counter back as `lock_version`, and the server refuses the save when the record has changed since (openspec: `edit-conflicts`). The refusal comes back as a redirect with `errors.lock_version`, and the page props are refreshed at the same time, so they now hold the latest record: a larger `lockVersion`, and who changed it and when (`lastChange`, or `changedAt` for a module).
+
+Three pieces, each with one job:
+
+- **`hooks/use-loaded-version.ts`**: `useLoadedVersion(record.lockVersion)` returns `{ version, adopt }`. `version` is the counter of the first render and does not follow later props; `adopt(latest)` replaces it.
+- **`components/form/edit-conflict-notice.tsx`**: the alert at the top of the form. It shows the server's message, when the record was changed and by whom when that is known, and three choices: "Open the latest in a new tab" (a link), "Load the latest" (asks first, then a fresh visit to the same address, which re-mounts the page) and "Save mine over it" (`adopt()` with the counter the props hold now, then the form is submitted again). When the counters do not differ the form itself was out of date, and it offers "Reload" only; so does a use without choices (restoring a revision).
+- **`components/form/edit-lock-field.tsx`**: `EditLockField` puts the two together: the hidden `<input name="lock_version">` and, once `errors.lock_version` is set, the notice. Forms use this one.
+
+The rules, which are the whole point:
+
+1. **The form keeps the counter it loaded.** After a refused save the props hold a newer counter; the form must go on sending the old one, so that pressing "Save" again is refused again. Only "Save mine over it" takes the newer counter, and only the one the notice is describing: if the record changes once more, the server refuses once more and the notice shows the new facts. Never write `value={record.lockVersion}`.
+2. **Nothing the person entered is lost or replaced.** The form is not re-mounted by the refusal (do not key it on anything the refreshed props change), and its fields do not follow the refreshed props either. React writes a changed `defaultValue` into an input the person has not touched, so a form takes its starting values from the record it was opened with, kept in state (`const [opened] = useState(lesson)`), and passes the live record only to `EditLockField`. What the person may not change and the form sends back as it stands (a course's owner or instructors) is the exception: that comes from the live props.
+3. **The notice is announced, focused and leaves no trace.** It is a `role="alert"`, takes focus when it appears, and carries `data-field-name="lock_version"`, so `focusFirstError` finds it again when a second save is refused. "Save mine over it" is never the primary button. After a successful save the error is gone and so is the notice.
+
+To give another edit form the same protection:
+
+```tsx
+const [opened] = useState(question); // what the fields start from
+
+<Form {...update.form([organization, question.id])} onError={focusFirstError}>
+    {({ errors, processing }) => (
+        <>
+            <EditLockField
+                lockVersion={question.lockVersion}
+                lastChange={question.lastChange}
+                error={errors.lock_version}
+                latestHref={show.url([organization, question.id])}
+                saveOverNote={t("The other person's change cannot be brought back from here.")}
+                processing={processing}
+            />
+            <Field name="title" label={t('Title')} error={errors.title}>
+                <Input defaultValue={opened.title} />
+            </Field>
+        </>
+    )}
+</Form>
+```
+
+- Put it first inside the `<Form>`; in a dialog add `compact` (`features/course-outline/components/module-form.tsx`). A create form has no counter and leaves it out.
+- `saveOverNote` says what becomes of the other person's change: lessons keep revisions ("Their version stays in the lesson's revisions."), a module and a course's details do not.
+- A dialog that selected its record when it opened must be given the record as the props have it now, not the copy it selected (`outline-builder.tsx` looks the module up again), or the notice has nothing new to show.
+- The types: `lockVersion: number` and `lastChange: LastChange | null` (`types/edit-lock.ts`) on the record's prop shape.
+- On the server the form request uses `CarriesLockVersion` and the controller turns `EditConflict` into the field error; see "Edit conflicts and lesson revisions" in `docs/architecture.md`.
+
+A lesson's revision page restores with the same counter (`features/course-outline/components/restore-revision-button.tsx`): it has nothing typed to keep, so it uses the hook and the notice directly, and a refused restore offers "Reload".
 
 ### Locally modified shadcn components
 

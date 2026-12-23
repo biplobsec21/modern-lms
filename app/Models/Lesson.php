@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $body a rich-text document, as cleaned on saving
  * @property string|null $instructor_guidance
  * @property string|null $url
+ * @property int $lock_version the change counter, which is also the number of the newest revision
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Course $course
@@ -39,6 +41,11 @@ class Lesson extends Model
 {
     /** @use HasFactory<LessonFactory> */
     use BelongsToOrganization, HasFactory, HasPublicId;
+
+    /** @var array<string, int> a new record starts at change 1 */
+    protected $attributes = [
+        'lock_version' => 1,
+    ];
 
     /**
      * @return array<string, string>
@@ -51,12 +58,23 @@ class Lesson extends Model
             'estimated_minutes' => 'integer',
             'objectives' => 'array',
             'body' => 'array',
+            'lock_version' => 'integer',
         ];
     }
 
     public function getRouteKeyName(): string
     {
         return 'public_id';
+    }
+
+    /**
+     * The saved states of the lesson, newest first (CRS-15).
+     *
+     * @return HasMany<LessonRevision, $this>
+     */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(LessonRevision::class)->orderByDesc('number');
     }
 
     /**

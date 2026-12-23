@@ -26,6 +26,11 @@ export type ConfirmDialogProps = {
     processing?: boolean;
     /** `data-test` hook for the confirm button. */
     confirmTestId?: string;
+    /**
+     * The control that opened the dialog. The dialog has no trigger of its
+     * own, so focus is sent back there when it closes (A11Y-13).
+     */
+    returnFocusTo?: () => HTMLElement | null;
 };
 
 /**
@@ -43,10 +48,20 @@ export function ConfirmDialog({
     onConfirm,
     processing = false,
     confirmTestId,
+    returnFocusTo,
 }: ConfirmDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent
+                onCloseAutoFocus={(event) => {
+                    const opener = returnFocusTo?.();
+
+                    if (opener) {
+                        event.preventDefault();
+                        opener.focus();
+                    }
+                }}
+            >
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>

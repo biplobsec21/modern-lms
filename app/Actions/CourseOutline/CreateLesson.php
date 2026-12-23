@@ -20,6 +20,7 @@ use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
 use App\Support\Audit\ListChanges;
 use App\Support\Courses\LessonImages;
+use App\Support\Courses\LessonRevisions;
 use App\Support\Courses\OutlineRecords;
 use Illuminate\Support\Facades\DB;
 
@@ -58,6 +59,8 @@ class CreateLesson
             ]);
 
             LessonImages::sync($lesson, $images);
+            // The first saved state of the lesson (CRS-15).
+            LessonRevisions::record($organization, $lesson, $actor);
 
             $this->audit->record(
                 $organization,

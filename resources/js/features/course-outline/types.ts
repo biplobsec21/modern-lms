@@ -1,7 +1,8 @@
 /*
- * The shapes the server sends for a course's outline and its lessons
- * (CRS-04 to CRS-06; openspec: course-outline). See App\Data\CourseOutline
- * and App\Data\LessonDetails.
+ * The shapes the server sends for a course's outline, its lessons and a
+ * lesson's revisions (CRS-04 to CRS-06, CRS-15; openspec: course-outline,
+ * lesson-revisions, edit-conflicts). See App\Data\CourseOutline,
+ * App\Data\LessonDetails and App\Data\LessonRevisionDetails.
  */
 
 import type {
@@ -9,6 +10,7 @@ import type {
     RichTextImages,
     RichTextIssue,
 } from '@/components/rich-text/types';
+import type { LastChange } from '@/types/edit-lock';
 
 export type LessonTypeValue =
     | 'text'
@@ -39,7 +41,8 @@ export type OutlineLesson = {
     estimatedMinutes: number | null;
 };
 
-export type OutlineModule = {
+/** A module as any outline lists it. */
+export type OutlineModuleSummary = {
     id: string;
     title: string;
     summary: string | null;
@@ -47,11 +50,29 @@ export type OutlineModule = {
     lessons: OutlineLesson[];
 };
 
+/** A module of the course as it is now. */
+export type OutlineModule = OutlineModuleSummary & {
+    /** The change counter the rename dialog sends back as `lock_version`. */
+    lockVersion: number;
+    /** When the module was last changed (ISO 8601). Nobody is named. */
+    changedAt: string | null;
+};
+
+/** The outline of the course as it is now: the course page and the builder. */
 export type CourseOutline = {
     /** In order. */
     modules: OutlineModule[];
     lessonCount: number;
     totalMinutes: number;
+};
+
+/**
+ * An outline that is only read: the one a published version holds, whose
+ * modules carry no change counter. A `CourseOutline` is one too.
+ */
+export type ReadOnlyOutline = Omit<CourseOutline, 'modules'> & {
+    /** In order. */
+    modules: OutlineModuleSummary[];
 };
 
 export type OutlineLimits = {
@@ -64,8 +85,11 @@ export type OutlineLimits = {
 /** The course as the outline pages name it. */
 export type OutlineCourse = { id: string; code: string; title: string };
 
-/** A lesson as its own page and its form see it. */
-export type LessonDetails = {
+/**
+ * What a lesson holds, as its own page, a published version and a revision
+ * all show it.
+ */
+export type LessonContent = {
     id: string;
     title: string;
     type: LessonTypeRef;
@@ -88,6 +112,38 @@ export type LessonDetails = {
     /** Set for an external link lesson only. */
     url: string | null;
     module: { id: string; title: string };
+};
+
+/** One saved state of a lesson, as the lists and the revision page name it. */
+export type LessonRevisionSummary = {
+    id: string;
+    /** 1, 2, 3 and so on within the lesson. */
+    number: number;
+    /** Null for the state a lesson had before revisions were kept. */
+    savedBy: string | null;
+    /** ISO 8601. */
+    savedAt: string;
+    /** The number of the revision this one was restored from, if it was. */
+    restoredFrom: number | null;
+    /** Whether the lesson holds this revision now. */
+    current: boolean;
+};
+
+/** A lesson as its own page and its form see it. */
+export type LessonDetails = LessonContent & {
+    /**
+     * The change counter the edit form sends back as `lock_version`. It is
+     * also the number of the lesson's current revision. On a revision page
+     * it is the counter of the lesson as it is now.
+     */
+    lockVersion: number;
+    /** Who last saved the lesson and when. */
+    lastChange: LastChange | null;
+    /**
+     * Newest first. Null when the viewer may not see them, in the edit form
+     * and on a revision page.
+     */
+    revisions: LessonRevisionSummary[] | null;
 };
 
 /**

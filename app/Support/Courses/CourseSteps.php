@@ -8,6 +8,7 @@ use App\Domain\Courses\CourseMoveNotAllowed;
 use App\Domain\Courses\CourseNoteMissing;
 use App\Domain\Courses\CourseNotReady;
 use App\Domain\Courses\NothingToPublish;
+use App\Enums\CourseEventType;
 use App\Enums\CourseMove;
 use App\Models\Course;
 use App\Models\CourseEvent;
@@ -60,7 +61,7 @@ final class CourseSteps
         CourseEvent::query()->create([
             'organization_id' => $course->organization_id,
             'course_id' => $course->id,
-            'type' => $move,
+            'type' => CourseEventType::from($move->value),
             'actor_id' => $actor->id,
             'note' => $note,
             'from_status' => $from,

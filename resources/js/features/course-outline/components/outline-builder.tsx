@@ -84,6 +84,14 @@ export function OutlineBuilder({
     const [module, setModule] = useState<OutlineModule | null>(null);
     const [lesson, setLesson] = useState<OutlineLesson | null>(null);
 
+    // The rename dialog gets the module as the outline has it now: after a
+    // refused save that is the latest, with the change counter and the time
+    // its conflict notice shows (openspec: edit-conflicts).
+    const moduleNow =
+        module === null
+            ? null
+            : (modules.find((item) => item.id === module.id) ?? module);
+
     // The outline when the drag started, and as the drag has it now.
     const drag = useRef<{
         start: OutlineModule[];
@@ -309,7 +317,7 @@ export function OutlineBuilder({
 
             <ModuleDialog
                 courseId={course.id}
-                module={module}
+                module={moduleNow}
                 {...dialogProps('rename-module')}
                 returnFocusTo={() =>
                     module

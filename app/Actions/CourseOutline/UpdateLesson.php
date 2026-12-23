@@ -7,6 +7,7 @@ namespace App\Actions\CourseOutline;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\LessonImageNotUsable;
 use App\Domain\Courses\OutlineLimitExceeded;
+use App\Domain\Editing\EditConflict;
 use App\Domain\RichText\DocumentTooLarge;
 use App\Domain\RichText\InvalidDocument;
 use App\Enums\AuditAction;
@@ -16,8 +17,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
-use App\Support\Audit\ListChanges;
-use App\Support\Courses\LessonImages;
+use App\Support\Courses\LessonSaves;
 use App\Support\Courses\OutlineRecords;
 use Illuminate\Support\Facades\DB;
 
@@ -29,8 +29,11 @@ class UpdateLesson
      * Change a lesson's fields, its type included (CRS-05, CRS-06). A type
      * other than external link drops the address. A save that changes
      * nothing records nothing. The body is cleaned to an allowed document
-     * and may name only images the editor may use (CRS-21).
+     * and may name only images the editor may use (CRS-21). A save based
+     * on an out-of-date copy is refused; a save that changes the lesson
+     * keeps a revision (CRS-15).
      *
+     * @throws EditConflict
      * @throws OutlineLimitExceeded
      * @throws InvalidLessonLink
      * @throws InvalidDocument
@@ -42,15 +45,8 @@ class UpdateLesson
         return DB::transaction(function () use ($actor, $organization, $course, $lesson, $data): Lesson {
             $course = OutlineRecords::lockCourse($organization, $course);
             $lesson = OutlineRecords::lessonOf($course, $lesson);
-            $before = OutlineRecords::lessonSnapshot($lesson);
 
-            $attributes = OutlineRecords::lessonAttributes($data);
-            $images = LessonImages::resolve($actor, $organization, $lesson, $attributes['body']);
-
-            $lesson->fill($attributes)->save();
-            LessonImages::sync($lesson, $images);
-
-            $changes = ListChanges::between($before, OutlineRecords::lessonSnapshot($lesson), long: OutlineRecords::LESSON_LONG);
+            $changes = LessonSaves::apply($actor, $organization, $lesson, $data);
 
             if ($changes !== []) {
                 $this->audit->record(

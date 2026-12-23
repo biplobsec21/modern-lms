@@ -10,14 +10,18 @@ export type CourseHistoryCardProps = {
 };
 
 /**
- * The steps in the life of a course (CRS-15), newest first: what happened,
- * who did it, when, and the note or reason given. The server sends it only
- * to people who may see it, so the page renders this card only then.
+ * The history of a course (CRS-15), newest first: each step in its life and
+ * each change of its details, with who did it, when, and the note or reason
+ * given. A change of details names the parts that changed ("Details
+ * changed: Owner, Prerequisites"); the values are in the audit log. The
+ * server sends the history only to people who may see it, so the page
+ * renders this card only then.
  */
 export function CourseHistoryCard({ history }: CourseHistoryCardProps) {
     const { t, locale } = useTranslation();
     const { dateTime } = useDateFormat();
     const number = new Intl.NumberFormat(locale);
+    const list = new Intl.ListFormat(locale, { style: 'short', type: 'unit' });
 
     return (
         <SectionCard
@@ -40,8 +44,15 @@ export function CourseHistoryCard({ history }: CourseHistoryCardProps) {
                                 className="grid gap-0.5 border-t pt-3 first:border-t-0 first:pt-0"
                             >
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-medium">
-                                        {event.label}
+                                    <span className="font-medium break-words">
+                                        {event.changed.length > 0
+                                            ? t(':label: :parts', {
+                                                  label: event.label,
+                                                  parts: list.format(
+                                                      event.changed,
+                                                  ),
+                                              })
+                                            : event.label}
                                     </span>
                                     {event.version !== null ? (
                                         <Badge variant="secondary">

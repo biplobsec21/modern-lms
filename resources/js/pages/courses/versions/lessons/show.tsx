@@ -13,7 +13,7 @@ import { LessonGuidanceCard } from '@/features/course-outline/components/lesson-
 import { LessonNotice } from '@/features/course-outline/components/lesson-notice';
 import { LessonObjectivesCard } from '@/features/course-outline/components/lesson-objectives-card';
 import { LessonTypeBadge } from '@/features/course-outline/components/lesson-type-badge';
-import type { LessonDetails } from '@/features/course-outline/types';
+import type { LessonContent } from '@/features/course-outline/types';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { translate } from '@/lib/i18n';
@@ -34,7 +34,7 @@ import { show } from '@/routes/organization/courses/versions/lessons';
 type Props = {
     course: VersionCourse;
     version: CourseVersion;
-    lesson: LessonDetails;
+    lesson: LessonContent;
 };
 
 export default function CourseVersionLessonsShow({

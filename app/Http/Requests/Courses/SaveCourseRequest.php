@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Courses;
 
 use App\Actions\Courses\CourseData;
+use App\Concerns\CarriesLockVersion;
 use App\Domain\Courses\CourseRules;
 use App\Support\Tenancy\OrganizationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -17,6 +18,8 @@ use Illuminate\Validation\Rule;
  */
 class SaveCourseRequest extends FormRequest
 {
+    use CarriesLockVersion;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -25,6 +28,8 @@ class SaveCourseRequest extends FormRequest
         $organization = app(OrganizationRules::class);
 
         return [
+            // Only an edit has a loaded copy to be out of date.
+            'lock_version' => $this->lockVersionRules(required: $this->route('course') !== null),
             'title' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:30'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -43,6 +48,14 @@ class SaveCourseRequest extends FormRequest
             'instructors' => ['array', 'max:'.CourseRules::MAX_INSTRUCTORS],
             'instructors.*' => ['required', 'string', 'distinct', 'max:26'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->lockVersionMessages();
     }
 
     /**
@@ -103,6 +116,7 @@ class SaveCourseRequest extends FormRequest
             durationMinutes: $this->filled('duration_minutes') ? $this->integer('duration_minutes') : null,
             category: $category === '' ? null : $category,
             owner: $owner,
+            lockVersion: $this->lockVersion(),
             outcomes: $outcomes,
             tags: array_values(array_map(strval(...), (array) $this->input('tags', []))),
             prerequisites: array_values(array_map(strval(...), (array) $this->input('prerequisites', []))),

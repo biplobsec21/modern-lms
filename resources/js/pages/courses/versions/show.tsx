@@ -11,7 +11,7 @@ import type {
     VersionCourse,
 } from '@/features/course-lifecycle/types';
 import { OutlineCard } from '@/features/course-outline/components/outline-card';
-import type { CourseOutline } from '@/features/course-outline/types';
+import type { ReadOnlyOutline } from '@/features/course-outline/types';
 import { CourseDescriptionCard } from '@/features/courses/components/course-description-card';
 import { CourseOutcomesCard } from '@/features/courses/components/course-outcomes-card';
 import { useOrganizationSlug } from '@/hooks/use-organization-slug';
@@ -35,7 +35,7 @@ type Props = {
     course: VersionCourse;
     version: CourseVersion;
     details: CourseVersionDetails;
-    outline: CourseOutline;
+    outline: ReadOnlyOutline;
 };
 
 export default function CourseVersionsShow({
