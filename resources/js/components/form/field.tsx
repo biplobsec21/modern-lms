@@ -47,6 +47,10 @@ export function Field({
 }: FieldProps) {
     const generatedId = useId();
     const controlId = id ?? name ?? generatedId;
+    // For a control that is not a form element (the rich-text editor): it
+    // cannot be named through `htmlFor`, so it points here with
+    // `aria-labelledby`.
+    const labelId = `${controlId}-label`;
     const hintId = hint ? `${controlId}-hint` : undefined;
     const errorId = error ? `${controlId}-error` : undefined;
     const ariaDescribedBy =
@@ -60,11 +64,15 @@ export function Field({
         >
             {labelAction ? (
                 <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={controlId}>{label}</Label>
+                    <Label id={labelId} htmlFor={controlId}>
+                        {label}
+                    </Label>
                     {labelAction}
                 </div>
             ) : (
-                <Label htmlFor={controlId}>{label}</Label>
+                <Label id={labelId} htmlFor={controlId}>
+                    {label}
+                </Label>
             )}
 
             <Slot

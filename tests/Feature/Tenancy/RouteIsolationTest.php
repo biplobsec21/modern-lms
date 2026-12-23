@@ -10,9 +10,11 @@ declare(strict_types=1);
  */
 
 use App\Enums\Permission;
+use App\Support\Files\FileUrls;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/Support.php';
 
@@ -82,6 +84,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lesson_images')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'media_file_id'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -95,6 +98,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'courses' => [['id' => $b['course']->public_id, 'required' => false]],
             'type' => 'reading', 'body' => 'Taken over', 'summary' => 'Taken over',
             'order' => [['module' => $a['module']->public_id, 'lessons' => []]],
+            'ids' => [$a['image']->public_id], 'document' => ['type' => 'doc', 'content' => []],
         ]);
     }
 
@@ -117,5 +121,30 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lesson_images')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'media_file_id'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
+});
+
+it('never shows a lesson image of another organization', function () {
+    ['a' => $a, 'b' => $b] = twoOrganizations();
+    Storage::fake('files');
+    Storage::disk('files')->put($a['image']->path, 'bytes');
+
+    // A's link, followed by B's owner, finds no organization to enter.
+    $this->actingAs($b['owner'])->get(app(FileUrls::class)->download($a['organization'], $a['image']))->assertNotFound();
+    // A link made inside B's own organization finds no such file there.
+    $this->get(app(FileUrls::class)->download($b['organization'], $a['image']))->assertNotFound();
+
+    // Asked by name inside B, A's image is no different from one that does not exist.
+    $this->getJson(route('organization.courses.lesson-images.index', ['organization' => $b['organization'], 'course' => $b['course'], 'ids' => [$a['image']->public_id]]))
+        ->assertOk()
+        ->assertExactJson(['images' => [$a['image']->public_id => ['state' => 'unavailable', 'url' => null]]]);
+
+    // And a lesson of B cannot start using it.
+    $this->put(
+        route('organization.courses.lessons.update', ['organization' => $b['organization'], 'course' => $b['course'], 'lesson' => $b['lesson']]),
+        ['title' => 'Taken', 'type' => 'text', 'body' => json_encode(['type' => 'doc', 'content' => [['type' => 'image', 'attrs' => ['file' => $a['image']->public_id, 'alt' => 'x']]]])],
+    )->assertSessionHasErrors('body');
+
+    expect(DB::table('lesson_images')->where('media_file_id', $a['image']->id)->count())->toBe(1);
 });

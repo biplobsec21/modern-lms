@@ -3,6 +3,9 @@
  * has an error, so keyboard and screen reader users land on what to fix.
  * Use as a `<Form onError={focusFirstError}>` callback.
  *
+ * A control that submits through a hidden input (the rich-text editor) marks
+ * the element to focus with `data-field-name="<name>"`.
+ *
  * Runs on the next task, after the form has re-rendered with the error, so
  * the field is announced together with its message.
  */
@@ -11,7 +14,14 @@ export function focusFirstError(errors: Record<string, string | undefined>) {
 
     window.setTimeout(() => {
         const fields = names
-            .flatMap((name) => Array.from(document.getElementsByName(name)))
+            .flatMap((name) => [
+                ...Array.from(document.getElementsByName(name)),
+                ...Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        `[data-field-name="${CSS.escape(name)}"]`,
+                    ),
+                ),
+            ])
             .filter(
                 (element) =>
                     !(

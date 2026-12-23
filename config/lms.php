@@ -61,6 +61,8 @@ return [
         // Maximum upload size in bytes, per purpose.
         'limits' => [
             'organization_logo' => 2 * 1024 * 1024,
+            // The web server and PHP must accept uploads at least this large.
+            'lesson_image' => 5 * 1024 * 1024,
         ],
 
         // Download links expire this many seconds after they are issued.
@@ -125,6 +127,26 @@ return [
         'ms' => 'Bahasa Melayu',
         'ko' => '한국어',
         'ja' => '日本語',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rich text
+    |--------------------------------------------------------------------------
+    |
+    | Link texts that say nothing about where a link goes. The accessibility
+    | check reports a link whose whole text is one of these (A11Y-09). Case
+    | and punctuation are ignored. A language mark in rich text may name any
+    | of the course languages above.
+    |
+    */
+
+    'rich_text' => [
+        'generic_link_phrases' => [
+            'click here', 'here', 'click', 'read more', 'more', 'learn more', 'see more',
+            'this link', 'link', 'this', 'this page', 'details', 'more details',
+            'এখানে ক্লিক করুন', 'এখানে', 'ক্লিক করুন', 'আরও পড়ুন', 'আরও', 'আরও জানুন', 'লিংক', 'এই লিংক', 'বিস্তারিত',
+        ],
     ],
 
 ];

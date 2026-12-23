@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Domain\RichText\DocumentWalk;
 use App\Enums\PlatformRole;
 use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
+use App\Support\RichText\RichText;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Support\Facades\DB;
@@ -211,6 +213,16 @@ it('gives the demo organization sample courses and a program, once however often
         ->and($rows('course_modules')->count())->toBe(5)
         ->and($rows('lessons')->count())->toBe(13)
         ->and($rows('lessons')->where('type', 'external_link')->value('url'))->toBe('https://example.com/welding-safety');
+
+    // One lesson has formatted content to show: a heading, a list, a table
+    // and a formula, with nothing for the accessibility check to report.
+    $body = json_decode((string) $rows('lessons')->where('title', 'Workshop rules')->value('body'), true);
+    $types = array_map(fn (array $entry): string => $entry['part']['type'], iterator_to_array(DocumentWalk::parts($body), false));
+
+    expect($rows('lessons')->whereNotNull('body')->count())->toBe(1)
+        ->and($types)->toContain('heading', 'bulletList', 'table', 'tableHeader', 'formula', 'formulaBlock')
+        ->and(RichText::clean($body))->toBe($body)
+        ->and(RichText::check($body))->toBe([]);
 
     // The demo teacher owns the welding courses and can open them.
     $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();

@@ -4,6 +4,7 @@ import { LessonDeleteButton } from '@/features/course-outline/components/lesson-
 import { LessonForm } from '@/features/course-outline/components/lesson-form';
 import type {
     LessonDetails,
+    LessonEditorOptions,
     LessonTypeOption,
     OutlineCourse,
     OutlineLimits,
@@ -26,9 +27,17 @@ type Props = {
     lesson: LessonDetails;
     types: LessonTypeOption[];
     limits: OutlineLimits;
+    /** Languages and image limits for the body's editor. */
+    editor: LessonEditorOptions;
 };
 
-export default function LessonsEdit({ course, lesson, types, limits }: Props) {
+export default function LessonsEdit({
+    course,
+    lesson,
+    types,
+    limits,
+    editor,
+}: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
 
@@ -51,9 +60,11 @@ export default function LessonsEdit({ course, lesson, types, limits }: Props) {
 
                 <LessonForm
                     form={update.form([organization, course.id, lesson.id])}
+                    courseId={course.id}
                     lesson={lesson}
                     types={types}
                     limits={limits}
+                    editor={editor}
                     submitLabel={t('Save lesson')}
                     cancelHref={show([organization, course.id, lesson.id])}
                 />

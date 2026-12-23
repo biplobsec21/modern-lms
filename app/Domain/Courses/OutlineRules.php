@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Courses;
 
+use App\Domain\RichText\LinkAddress;
+
 /**
  * The rules of a course outline on plain values (CRS-04 to CRS-06): how
  * much it may hold, what a lesson link may be, and what a saved order must
@@ -16,6 +18,8 @@ final class OutlineRules
     public const int MAX_LESSONS_PER_MODULE = 100;
 
     public const int MAX_OBJECTIVES = 5;
+
+    public const int MAX_IMAGES_PER_LESSON = 30;
 
     public const int MAX_OBJECTIVE_LENGTH = 300;
 
@@ -59,10 +63,8 @@ final class OutlineRules
     public static function assertLink(?string $url): string
     {
         $url = trim((string) $url);
-        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        $host = (string) parse_url($url, PHP_URL_HOST);
 
-        if (! in_array($scheme, ['http', 'https'], true) || $host === '' || filter_var($url, FILTER_VALIDATE_URL) === false) {
+        if (! LinkAddress::isWeb($url)) {
             throw InvalidLessonLink::make();
         }
 

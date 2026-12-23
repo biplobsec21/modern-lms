@@ -4,6 +4,12 @@
  * and App\Data\LessonDetails.
  */
 
+import type {
+    RichTextDocument,
+    RichTextImages,
+    RichTextIssue,
+} from '@/components/rich-text/types';
+
 export type LessonTypeValue =
     | 'text'
     | 'video'
@@ -68,12 +74,41 @@ export type LessonDetails = {
     notice: string | null;
     estimatedMinutes: number | null;
     objectives: string[];
-    body: string | null;
+    /** The rich-text body (CRS-21), or null when there is none. */
+    body: RichTextDocument | null;
+    /** The body's images by file id, for the files the viewer may see. */
+    images: RichTextImages;
+    /**
+     * The accessibility report for the body (A11Y-09). Null when the viewer
+     * may not edit the lesson; empty when it was checked and is fine.
+     */
+    issues: RichTextIssue[] | null;
     /** For staff only. */
     instructorGuidance: string | null;
     /** Set for an external link lesson only. */
     url: string | null;
     module: { id: string; title: string };
+};
+
+/**
+ * What the lesson form's rich-text editor works with (CRS-06, CRS-21): the
+ * languages a run of text can be marked as and the limits for images. See
+ * App\Data\CourseOutline::editor().
+ */
+export type LessonEditorOptions = {
+    languages: { code: string; label: string }[];
+    image: {
+        /** The largest file accepted, in bytes. */
+        maxBytes: number;
+        /** The largest width and height accepted, in pixels. */
+        maxDimension: number;
+        /** How many images one lesson body may hold. */
+        maxCount: number;
+        /** The media types accepted, e.g. "image/png". */
+        types: string[];
+        /** The accepted types in words, e.g. "PNG, JPEG, WebP". */
+        typesLabel: string;
+    };
 };
 
 /** What `PUT courses/{course}/outline` takes as `order`. */

@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { PageHeader } from '@/components/data/page-header';
 import { LessonForm } from '@/features/course-outline/components/lesson-form';
 import type {
+    LessonEditorOptions,
     LessonTypeOption,
     OutlineCourse,
     OutlineLimits,
@@ -25,6 +26,8 @@ type Props = {
     module: { id: string; title: string };
     types: LessonTypeOption[];
     limits: OutlineLimits;
+    /** Languages and image limits for the body's editor. */
+    editor: LessonEditorOptions;
 };
 
 export default function LessonsCreate({
@@ -32,6 +35,7 @@ export default function LessonsCreate({
     module,
     types,
     limits,
+    editor,
 }: Props) {
     const { t } = useTranslation();
     const organization = useOrganizationSlug();
@@ -47,8 +51,10 @@ export default function LessonsCreate({
 
                 <LessonForm
                     form={store.form([organization, course.id, module.id])}
+                    courseId={course.id}
                     types={types}
                     limits={limits}
+                    editor={editor}
                     submitLabel={t('Create lesson')}
                     cancelHref={editOutline([organization, course.id])}
                 />

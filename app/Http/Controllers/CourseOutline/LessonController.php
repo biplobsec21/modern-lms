@@ -8,6 +8,10 @@ use App\Actions\CourseOutline\UpdateLesson;
 use App\Data\CourseOutline;
 use App\Data\LessonDetails;
 use App\Domain\Courses\InvalidLessonLink;
+use App\Domain\Courses\LessonImageNotUsable;
+use App\Domain\Courses\OutlineLimitExceeded;
+use App\Domain\RichText\DocumentTooLarge;
+use App\Domain\RichText\InvalidDocument;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CourseOutline\SaveLessonRequest;
 use App\Models\Course;
@@ -41,6 +45,7 @@ class LessonController extends Controller
             'module' => ['id' => $module->public_id, 'title' => $module->title],
             'types' => CourseOutline::lessonTypes(),
             'limits' => CourseOutline::limits(),
+            'editor' => CourseOutline::editor(),
         ]);
     }
 
@@ -56,28 +61,31 @@ class LessonController extends Controller
         return $this->toLesson($organization, $course, $lesson);
     }
 
-    public function show(Organization $organization, Course $course, Lesson $lesson): Response
+    public function show(Request $request, Organization $organization, Course $course, Lesson $lesson): Response
     {
         Gate::authorize('view', [$course, $organization]);
         abort_unless($lesson->course_id === $course->id, 404);
 
+        $canUpdate = Gate::allows('update', [$course, $organization]);
+
         return Inertia::render('courses/lessons/show', [
             'course' => CourseOutline::course($course),
-            'lesson' => LessonDetails::from($lesson),
-            'can' => ['update' => Gate::allows('update', [$course, $organization])],
+            'lesson' => LessonDetails::from($lesson, $this->actor($request), $organization, withReport: $canUpdate),
+            'can' => ['update' => $canUpdate],
         ]);
     }
 
-    public function edit(Organization $organization, Course $course, Lesson $lesson): Response
+    public function edit(Request $request, Organization $organization, Course $course, Lesson $lesson): Response
     {
         Gate::authorize('update', [$course, $organization]);
         abort_unless($lesson->course_id === $course->id, 404);
 
         return Inertia::render('courses/lessons/edit', [
             'course' => CourseOutline::course($course),
-            'lesson' => LessonDetails::from($lesson),
+            'lesson' => LessonDetails::from($lesson, $this->actor($request), $organization, withReport: true),
             'types' => CourseOutline::lessonTypes(),
             'limits' => CourseOutline::limits(),
+            'editor' => CourseOutline::editor(),
         ]);
     }
 
@@ -121,6 +129,15 @@ class LessonController extends Controller
             return $save();
         } catch (InvalidLessonLink $exception) {
             throw ValidationException::withMessages(['url' => __($exception->getMessage())]);
+        } catch (InvalidDocument|DocumentTooLarge|LessonImageNotUsable $exception) {
+            throw ValidationException::withMessages(['body' => __($exception->getMessage(), $exception->replacements())]);
+        } catch (OutlineLimitExceeded $exception) {
+            // Too many images is about the body; a full module is not.
+            if ($exception->getMessage() !== OutlineLimitExceeded::images()->getMessage()) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['body' => __($exception->getMessage(), $exception->replacements())]);
         }
     }
 

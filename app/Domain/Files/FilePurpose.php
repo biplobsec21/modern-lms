@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Files;
 
 use App\Actions\Organizations\ApplyOrganizationLogo;
+use App\Support\Files\NoCleanFileAction;
 
 /**
  * What an upload is for (RES-06). Each purpose declares its folder, the types
@@ -17,11 +18,13 @@ use App\Actions\Organizations\ApplyOrganizationLogo;
 enum FilePurpose: string
 {
     case OrganizationLogo = 'organization_logo';
+    case LessonImage = 'lesson_image';
 
     public function folder(): string
     {
         return match ($this) {
             self::OrganizationLogo => 'logos',
+            self::LessonImage => 'lesson-images',
         };
     }
 
@@ -34,7 +37,7 @@ enum FilePurpose: string
     public function allowedTypes(): array
     {
         return match ($this) {
-            self::OrganizationLogo => [
+            self::OrganizationLogo, self::LessonImage => [
                 'png' => 'image/png',
                 'jpg' => 'image/jpeg',
                 'jpeg' => 'image/jpeg',
@@ -49,7 +52,7 @@ enum FilePurpose: string
     public function typesLabel(): string
     {
         return match ($this) {
-            self::OrganizationLogo => 'PNG, JPEG, WebP',
+            self::OrganizationLogo, self::LessonImage => 'PNG, JPEG, WebP',
         };
     }
 
@@ -65,7 +68,7 @@ enum FilePurpose: string
     public function reencodesImages(): bool
     {
         return match ($this) {
-            self::OrganizationLogo => true,
+            self::OrganizationLogo, self::LessonImage => true,
         };
     }
 
@@ -75,7 +78,7 @@ enum FilePurpose: string
     public function maxDimension(): int
     {
         return match ($this) {
-            self::OrganizationLogo => 4096,
+            self::OrganizationLogo, self::LessonImage => 4096,
         };
     }
 
@@ -86,7 +89,7 @@ enum FilePurpose: string
     public function allowsInline(): bool
     {
         return match ($this) {
-            self::OrganizationLogo => true,
+            self::OrganizationLogo, self::LessonImage => true,
         };
     }
 
@@ -99,6 +102,8 @@ enum FilePurpose: string
     {
         return match ($this) {
             self::OrganizationLogo => ApplyOrganizationLogo::class,
+            // A lesson uses its image by reference, so nothing happens here.
+            self::LessonImage => NoCleanFileAction::class,
         };
     }
 }

@@ -6,6 +6,7 @@ use App\Domain\Files\FilePurpose;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Courses\LessonImages;
 
 /**
  * Who may download a stored file (RES-07, RES-09). Never a file of another
@@ -23,6 +24,8 @@ class MediaFilePolicy
         return match ($file->purpose) {
             // The logo is shown in navigation to every active member.
             FilePurpose::OrganizationLogo => $user->belongsToOrganization($organization),
+            // Its uploader until a lesson uses it, then whoever may view that lesson's course.
+            FilePurpose::LessonImage => LessonImages::visibleTo($user, $organization, $file),
         };
     }
 }

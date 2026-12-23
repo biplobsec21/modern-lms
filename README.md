@@ -25,6 +25,8 @@ composer setup
 
 Copy `.env` to `.env.testing` and set `APP_ENV=testing` and `DB_DATABASE=test_lms`.
 
+Herd's PHP accepts uploads up to 2 MB by default. Lesson images may be up to 5 MB, so raise "Max file upload size" in Herd's PHP settings to try larger ones locally. A queue worker must be running for an uploaded image to leave "being checked" (`herd composer dev` runs one).
+
 ## Daily commands
 
 Background jobs need Valkey (a Redis server). Start it once; it keeps running across restarts:
@@ -75,6 +77,7 @@ Uploaded files need three things in every deployed environment:
 
 - **Storage:** `FILES_DISK=files-s3` (S3-compatible, server-side encryption `FILES_S3_ENCRYPTION`, default `AES256`; bucket `FILES_BUCKET` or `AWS_BUCKET`) or `files` on a private local path. Files are never served directly, only through signed links that expire within 5 minutes.
 - **Malware scanning:** `FILE_SCANNER=clamav` with either `CLAMAV_SOCKET` or `CLAMAV_HOST`/`CLAMAV_PORT` (and `CLAMAV_TIMEOUT`). The application refuses to start in production with any other scanner. Locally, `FILE_SCANNER=local` treats only the EICAR test file as infected.
+- **Upload size:** the web server and PHP (`upload_max_filesize`, `post_max_size`) must accept at least the largest limit in `lms.files.limits`, which is 5 MB for lesson images. A larger request is answered with a clear "too large" message.
 - **A queue worker and the scheduler:** new files stay "being checked" until a worker runs the check, and `lms:files:prune` (daily) removes unused uploads, rejects checks that never finished after 7 days and deletes refused records after 30 days.
 
 Background jobs and scheduled tasks:

@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Courses\LessonImages;
 use App\Support\Courses\OutlineRecords;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,7 @@ class DeleteLesson
             $subject = AuditSubject::for($lesson);
             $module = CourseModule::query()->findOrFail($lesson->course_module_id);
 
+            LessonImages::release([$lesson]);
             $lesson->delete();
 
             OutlineRecords::closeLessonGaps($module);

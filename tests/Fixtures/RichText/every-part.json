@@ -1,0 +1,396 @@
+{
+    "type": "doc",
+    "content": [
+        {
+            "type": "heading",
+            "attrs": {
+                "level": 2
+            },
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Heading two"
+                }
+            ]
+        },
+        {
+            "type": "heading",
+            "attrs": {
+                "level": 3
+            },
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Heading three"
+                }
+            ]
+        },
+        {
+            "type": "heading",
+            "attrs": {
+                "level": 4
+            },
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Heading four"
+                }
+            ]
+        },
+        {
+            "type": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Plain "
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "bold"
+                        }
+                    ],
+                    "text": "bold"
+                },
+                {
+                    "type": "text",
+                    "text": " "
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "italic"
+                        }
+                    ],
+                    "text": "italic"
+                },
+                {
+                    "type": "text",
+                    "text": " "
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "code"
+                        }
+                    ],
+                    "text": "code"
+                },
+                {
+                    "type": "text",
+                    "text": " H"
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "subscript"
+                        }
+                    ],
+                    "text": "2"
+                },
+                {
+                    "type": "text",
+                    "text": "O x"
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "superscript"
+                        }
+                    ],
+                    "text": "2"
+                },
+                {
+                    "type": "hardBreak"
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "link",
+                            "attrs": {
+                                "href": "https://example.com/guide",
+                                "target": "_blank",
+                                "rel": "noopener noreferrer nofollow",
+                                "class": "font-medium text-accent-strong underline underline-offset-4",
+                                "title": null
+                            }
+                        }
+                    ],
+                    "text": "Safety guide"
+                },
+                {
+                    "type": "text",
+                    "text": " "
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "link",
+                            "attrs": {
+                                "href": "mailto:teacher@example.com",
+                                "target": "_blank",
+                                "rel": "noopener noreferrer nofollow",
+                                "class": "font-medium text-accent-strong underline underline-offset-4",
+                                "title": null
+                            }
+                        }
+                    ],
+                    "text": "write to us"
+                },
+                {
+                    "type": "text",
+                    "text": " "
+                },
+                {
+                    "type": "text",
+                    "marks": [
+                        {
+                            "type": "language",
+                            "attrs": {
+                                "code": "bn"
+                            }
+                        }
+                    ],
+                    "text": "বাংলা"
+                },
+                {
+                    "type": "text",
+                    "text": " "
+                },
+                {
+                    "type": "formula",
+                    "attrs": {
+                        "latex": "\\frac{a}{b}"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "bulletList",
+            "content": [
+                {
+                    "type": "listItem",
+                    "content": [
+                        {
+                            "type": "paragraph",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "one"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "orderedList",
+                            "attrs": {
+                                "start": 3,
+                                "type": null
+                            },
+                            "content": [
+                                {
+                                    "type": "listItem",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "three"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "orderedList",
+            "attrs": {
+                "start": 1,
+                "type": null
+            },
+            "content": [
+                {
+                    "type": "listItem",
+                    "content": [
+                        {
+                            "type": "paragraph",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "first"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "blockquote",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "quoted"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "codeBlock",
+            "attrs": {
+                "language": null
+            },
+            "content": [
+                {
+                    "type": "text",
+                    "text": "<div>\n  code\n</div>"
+                }
+            ]
+        },
+        {
+            "type": "horizontalRule"
+        },
+        {
+            "type": "table",
+            "content": [
+                {
+                    "type": "tableRow",
+                    "content": [
+                        {
+                            "type": "tableHeader",
+                            "attrs": {
+                                "colspan": 1,
+                                "rowspan": 1,
+                                "colwidth": null
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "H1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "tableHeader",
+                            "attrs": {
+                                "colspan": 1,
+                                "rowspan": 1,
+                                "colwidth": null
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "H2"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "type": "tableRow",
+                    "content": [
+                        {
+                            "type": "tableCell",
+                            "attrs": {
+                                "colspan": 1,
+                                "rowspan": 1,
+                                "colwidth": null
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "D1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "tableCell",
+                            "attrs": {
+                                "colspan": 1,
+                                "rowspan": 1,
+                                "colwidth": null
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "D2"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "image",
+            "attrs": {
+                "file": "01JFREADY0000000000000000A",
+                "alt": "A lathe",
+                "decorative": false,
+                "width": 800,
+                "height": 600
+            }
+        },
+        {
+            "type": "image",
+            "attrs": {
+                "file": "01JFREADY0000000000000000A",
+                "alt": "",
+                "decorative": true,
+                "width": null,
+                "height": null
+            }
+        },
+        {
+            "type": "formulaBlock",
+            "attrs": {
+                "latex": "E = mc^2"
+            }
+        },
+        {
+            "type": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "end"
+                }
+            ]
+        }
+    ]
+}

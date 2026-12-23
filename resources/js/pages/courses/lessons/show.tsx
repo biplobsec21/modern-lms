@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/data/page-header';
 import { Button } from '@/components/ui/button';
+import { LessonAccessibilityCard } from '@/features/course-outline/components/lesson-accessibility-card';
 import { LessonBodyCard } from '@/features/course-outline/components/lesson-body-card';
 import { LessonDeleteButton } from '@/features/course-outline/components/lesson-delete-button';
 import { LessonDetailsCard } from '@/features/course-outline/components/lesson-details-card';
@@ -22,8 +23,10 @@ import { edit, show } from '@/routes/organization/courses/lessons';
 
 /*
  * One lesson as staff see it (openspec: course-outline, CRS-05, CRS-06): its
- * details, objectives, body and the guidance for instructors. `can.update`
- * is already narrowed by the server to this lesson's course.
+ * details, objectives, rich-text body (CRS-21) and the guidance for
+ * instructors. `can.update` is already narrowed by the server to this
+ * lesson's course. `lesson.issues` is the accessibility report (A11Y-09),
+ * which the server sends only to people who may edit the lesson.
  */
 
 type Props = {
@@ -94,7 +97,10 @@ export default function LessonsShow({ course, lesson, can }: Props) {
 
                     <LessonDetailsCard lesson={lesson} />
                     <LessonObjectivesCard objectives={lesson.objectives} />
-                    <LessonBodyCard body={lesson.body} />
+                    <LessonBodyCard body={lesson.body} images={lesson.images} />
+                    {lesson.issues !== null ? (
+                        <LessonAccessibilityCard issues={lesson.issues} />
+                    ) : null}
                     <LessonGuidanceCard guidance={lesson.instructorGuidance} />
                 </div>
             </div>

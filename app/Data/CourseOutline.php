@@ -3,6 +3,7 @@
 namespace App\Data;
 
 use App\Domain\Courses\OutlineRules;
+use App\Domain\Files\FilePurpose;
 use App\Enums\LessonType;
 use App\Models\Course;
 use App\Models\CourseModule;
@@ -63,6 +64,36 @@ final class CourseOutline
             'lessonsPerModule' => OutlineRules::MAX_LESSONS_PER_MODULE,
             'objectives' => OutlineRules::MAX_OBJECTIVES,
             'objectiveLength' => OutlineRules::MAX_OBJECTIVE_LENGTH,
+        ];
+    }
+
+    /**
+     * What the lesson editor may offer: the languages a run of text can be
+     * marked as, and what an image upload accepts. The server checks both
+     * again.
+     *
+     * @return array{
+     *     languages: list<array{code: string, label: string}>,
+     *     image: array{maxBytes: int, maxDimension: int, maxCount: int, types: list<string>, typesLabel: string}
+     * }
+     */
+    public static function editor(): array
+    {
+        $languages = (array) config('lms.course_languages');
+        $purpose = FilePurpose::LessonImage;
+
+        return [
+            'languages' => array_map(
+                fn (string $code): array => ['code' => $code, 'label' => (string) $languages[$code]],
+                array_map(strval(...), array_keys($languages)),
+            ),
+            'image' => [
+                'maxBytes' => $purpose->maxBytes(),
+                'maxDimension' => $purpose->maxDimension(),
+                'maxCount' => OutlineRules::MAX_IMAGES_PER_LESSON,
+                'types' => array_values(array_unique($purpose->allowedTypes())),
+                'typesLabel' => $purpose->typesLabel(),
+            ],
         ];
     }
 

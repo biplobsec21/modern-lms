@@ -8,6 +8,7 @@ import { SubmitButton } from '@/components/form/submit-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { LessonBodyField } from '@/features/course-outline/components/lesson-body-field';
 import { LessonObjectivesEditor } from '@/features/course-outline/components/lesson-objectives-editor';
 import {
     defaultLessonType,
@@ -16,6 +17,7 @@ import {
 import { toWebAddress } from '@/features/course-outline/lib/lesson-link';
 import type {
     LessonDetails,
+    LessonEditorOptions,
     LessonTypeOption,
     LessonTypeValue,
     OutlineLimits,
@@ -27,11 +29,15 @@ import type { RouteFormDefinition } from '@/wayfinder';
 export type LessonFormProps = {
     /** `store.form(...)` or `update.form(...)`. */
     form: RouteFormDefinition<'post'>;
+    /** The course's public id. */
+    courseId: string;
     /** The lesson being edited; leave out for a new lesson. */
     lesson?: LessonDetails;
     /** The lesson types on offer, with their translated labels. */
     types: LessonTypeOption[];
     limits: OutlineLimits;
+    /** Languages and image limits for the body's editor. */
+    editor: LessonEditorOptions;
     submitLabel: string;
     /** Where "Cancel" goes. */
     cancelHref: NonNullable<InertiaLinkProps['href']>;
@@ -43,13 +49,16 @@ export type LessonFormProps = {
  * objectives are kept in state: the type decides whether the web address is
  * asked for, the address survives a change of type and back, and an empty
  * list of objectives is sent as an empty array. The address is sent as null
- * for a type that has no link.
+ * for a type that has no link. The body is written in the rich-text editor,
+ * which sends it as the JSON text of a document in the field `body`.
  */
 export function LessonForm({
     form,
+    courseId,
     lesson,
     types,
     limits,
+    editor,
     submitLabel,
     cancelHref,
 }: LessonFormProps) {
@@ -191,19 +200,15 @@ export function LessonForm({
                     </SectionCard>
 
                     <SectionCard title={t('Content')}>
-                        <div className="grid gap-4">
-                            <Field
-                                name="body"
-                                label={t('Body')}
+                        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+                            <LessonBodyField
+                                courseId={courseId}
+                                body={lesson?.body ?? null}
+                                images={lesson?.images ?? {}}
+                                issues={lesson?.issues ?? []}
+                                editor={editor}
                                 error={errors.body}
-                                hint={t('Plain text. Line breaks are kept.')}
-                            >
-                                <Textarea
-                                    rows={10}
-                                    maxLength={20000}
-                                    defaultValue={lesson?.body ?? ''}
-                                />
-                            </Field>
+                            />
                             <Field
                                 name="instructor_guidance"
                                 label={t('Guidance for instructors')}

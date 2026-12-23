@@ -1,23 +1,27 @@
 import { SectionCard } from '@/components/data/section-card';
+import { RichTextView } from '@/components/rich-text/rich-text-view';
+import type {
+    RichTextDocument,
+    RichTextImages,
+} from '@/components/rich-text/types';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type LessonBodyCardProps = {
-    body: string | null;
+    body: RichTextDocument | null;
+    /** The body's images by file id. */
+    images: RichTextImages;
 };
 
-/** A lesson's body as plain text, with its line breaks kept. */
-export function LessonBodyCard({ body }: LessonBodyCardProps) {
+/** A lesson's body, shown as the rich-text document it is (CRS-06, CRS-21). */
+export function LessonBodyCard({ body, images }: LessonBodyCardProps) {
     const { t } = useTranslation();
 
     return (
         <SectionCard title={t('Content')}>
             {body ? (
-                <p
-                    className="text-sm break-words whitespace-pre-line"
-                    data-test="lesson-body"
-                >
-                    {body}
-                </p>
+                <div data-test="lesson-body">
+                    <RichTextView document={body} images={images} />
+                </div>
             ) : (
                 <p className="text-sm text-muted-foreground">
                     {t('No content yet.')}

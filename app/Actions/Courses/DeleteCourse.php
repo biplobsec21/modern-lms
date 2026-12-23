@@ -17,6 +17,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit\AuditLog;
 use App\Support\Audit\AuditSubject;
+use App\Support\Courses\LessonImages;
 use Illuminate\Support\Facades\DB;
 
 class DeleteCourse
@@ -55,6 +56,9 @@ class DeleteCourse
             }
 
             $subject = AuditSubject::for($course);
+
+            // Images the lessons used go back to the file cleanup first.
+            LessonImages::release(Lesson::query()->where('course_id', $course->id)->get());
 
             // Lessons before modules: a lesson points at its module.
             foreach ([Lesson::class, CourseModule::class, CourseOutcome::class, CourseTag::class, CourseInstructor::class, CoursePrerequisite::class] as $child) {

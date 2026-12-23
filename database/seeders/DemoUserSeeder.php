@@ -24,7 +24,9 @@ use App\Models\ProgramOutcome;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Access\MemberRoles;
+use App\Support\Courses\LessonImages;
 use App\Support\Demo\DemoMode;
+use App\Support\RichText\RichText;
 use App\Support\Tenancy\Tenancy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -249,7 +251,9 @@ class DemoUserSeeder extends Seeder
     {
         $scope = ['organization_id' => $course->organization_id, 'course_id' => $course->id];
 
-        Lesson::query()->where('course_id', $course->id)->get()->each->delete();
+        $existing = Lesson::query()->where('course_id', $course->id)->get();
+        LessonImages::release($existing);
+        $existing->each->delete();
         CourseModule::query()->where('course_id', $course->id)->get()->each->delete();
 
         $position = 0;
@@ -266,9 +270,48 @@ class DemoUserSeeder extends Seeder
                     'type' => $type,
                     'estimated_minutes' => $minutes,
                     'url' => $type === LessonType::ExternalLink ? 'https://example.com/welding-safety' : null,
+                    'body' => $lessonTitle === 'Workshop rules' ? RichText::clean(self::workshopRules()) : null,
                 ]);
             }
         }
+    }
+
+    /**
+     * One demo lesson with formatted content, so the lesson page has a
+     * heading, a list, a table and a formula to show (CRS-06, CRS-21).
+     *
+     * @return array<string, mixed>
+     */
+    private static function workshopRules(): array
+    {
+        $text = fn (string $text, array $marks = []): array => ['type' => 'text', 'text' => $text, ...($marks === [] ? [] : ['marks' => $marks])];
+        $paragraph = fn (array ...$inline): array => ['type' => 'paragraph', 'content' => array_values($inline)];
+        $heading = fn (int $level, string $title): array => ['type' => 'heading', 'attrs' => ['level' => $level], 'content' => [$text($title)]];
+        $row = fn (string $type, string ...$cells): array => ['type' => 'tableRow', 'content' => array_map(
+            fn (string $cell): array => ['type' => $type, 'content' => [$paragraph($text($cell))]],
+            array_values($cells),
+        )];
+
+        return ['type' => 'doc', 'content' => [
+            $paragraph($text('Read these rules before you enter the workshop. '), $text('They apply to everyone, every day.', [['type' => 'bold']])),
+            $heading(2, 'Before you start'),
+            ['type' => 'bulletList', 'content' => array_map(
+                fn (string $item): array => ['type' => 'listItem', 'content' => [$paragraph($text($item))]],
+                ['Wear your helmet, gloves and safety boots.', 'Tie back long hair and remove loose jewellery.', 'Check that your work area is dry and clear.'],
+            )],
+            $heading(2, 'Protective lens shades'),
+            $paragraph($text('Choose the lens shade for the welding current you use.')),
+            ['type' => 'table', 'content' => [
+                $row('tableHeader', 'Current', 'Shade'),
+                $row('tableCell', 'Below 60 A', '9'),
+                $row('tableCell', '60 A to 160 A', '10'),
+                $row('tableCell', '160 A to 250 A', '12'),
+            ]],
+            $heading(2, 'Heat input'),
+            $paragraph($text('The heat put into a weld depends on voltage '), ['type' => 'formula', 'attrs' => ['latex' => 'V']], $text(', current '), ['type' => 'formula', 'attrs' => ['latex' => 'I']], $text(' and travel speed '), ['type' => 'formula', 'attrs' => ['latex' => 'S']], $text(':')),
+            ['type' => 'formulaBlock', 'attrs' => ['latex' => 'Q = \\frac{V \\times I \\times 60}{S \\times 1000}']],
+            $paragraph($text('More on this in the '), $text('welding safety guide', [['type' => 'link', 'attrs' => ['href' => 'https://example.com/welding-safety']]]), $text('.')),
+        ]];
     }
 
     /**
