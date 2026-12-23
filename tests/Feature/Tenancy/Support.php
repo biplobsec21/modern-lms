@@ -16,11 +16,13 @@ use App\Models\CourseModule;
 use App\Models\Invitation;
 use App\Models\Lesson;
 use App\Models\LessonImage;
+use App\Models\LibraryResource;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\OrganizationFeatureFlag;
 use App\Models\Program;
 use App\Models\ProgramCourse;
+use App\Models\ResourceVersion;
 use App\Models\SupportGrant;
 use App\Models\User;
 use App\Support\Courses\CourseSnapshot;
@@ -123,9 +125,42 @@ function twoOrganizations(): array
             'program_id' => $program->id, 'course_id' => $course->id, 'position' => 1, 'required' => true,
         ]));
 
+        // A file in the resource library, superseded once (RES-01, RES-05).
+        $resourceFiles = array_map(fn (int $number): MediaFile => MediaFile::factory()->attached()->create([
+            'organization_id' => $organization->id,
+            'uploaded_by' => $people['owner']->id,
+            'purpose' => FilePurpose::Resource,
+            'original_name' => "{$label} Resource file {$number} {$marker}.pdf",
+            'extension' => 'pdf',
+            'mime_type' => 'application/pdf',
+        ]), [1, 2]);
+        $resource = LibraryResource::factory()->addedBy($people['owner'])->withFile($resourceFiles[0])->create([
+            'organization_id' => $organization->id,
+            'title' => "{$label} Resource {$marker}",
+            'author' => "{$label} Author {$marker}",
+            'description' => "{$label} resource description {$marker}",
+            'rights_note' => "{$label} rights note {$marker}",
+        ]);
+        $resourceVersion = ResourceVersion::factory()->create([
+            'organization_id' => $organization->id,
+            'resource_id' => $resource->id,
+            'number' => 2,
+            'identifier' => "ISBN-{$marker}",
+            'media_file_id' => $resourceFiles[1]->id,
+            'file_name' => $resourceFiles[1]->original_name,
+            'file_extension' => 'pdf',
+            'file_size' => $resourceFiles[1]->size,
+            'note' => "{$label} version change {$marker}",
+            'created_by' => $people['owner']->id,
+        ]);
+        app(CurrentOrganization::class)->runAs($organization, fn () => $resource->forceFill(['current_version_id' => $resourceVersion->id])->save());
+
         return [
             'organization' => $organization,
             'category' => $category,
+            'resource' => $resource,
+            'resourceVersion' => $resourceVersion,
+            'resourceFiles' => $resourceFiles,
             'course' => $course,
             'module' => $module,
             'lesson' => $lesson,
@@ -198,6 +233,7 @@ function routeParameterFixtures(): array
         'revision' => fn (array $side): string => $side['revision']->public_id,
         'versionLesson' => fn (array $side): string => $side['versionLesson']->public_id,
         'program' => fn (array $side): string => $side['program']->public_id,
+        'resource' => fn (array $side): string => $side['resource']->public_id,
         // A catalogue key: the same value on both sides.
         'feature' => fn (array $side): string => Feature::DirectMessaging->value,
     ];

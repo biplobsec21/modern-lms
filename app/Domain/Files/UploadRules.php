@@ -36,18 +36,33 @@ final class UploadRules
 
         $extension = self::extensionOf($originalName);
         $mimeType = self::detectType($path);
+        $allowed = $purpose->allowedTypes();
+
+        // A Word, Excel or PowerPoint file is looked into (SEC-08). The
+        // detector names one by its office type only when its parts come
+        // in the order it expects and calls it a plain archive otherwise,
+        // so what the file declares inside decides.
+        $office = OfficeDocument::MEDIA_TYPES[$extension] ?? null;
+
+        if ($office !== null && array_key_exists($extension, $allowed) && in_array($mimeType, [$office, OfficeDocument::CONTAINER_TYPE], true)) {
+            $problem = OfficeDocument::problem($path, $extension);
+
+            if ($problem !== null) {
+                throw UploadRefused::document($problem);
+            }
+
+            $mimeType = $office;
+        }
 
         if (UploadPolicy::refuses($mimeType, $extension)) {
             throw UploadRefused::typeRefused();
         }
 
-        $allowed = $purpose->allowedTypes();
-
-        if (! in_array($mimeType, $allowed, true)) {
+        if (! in_array($mimeType, $purpose->mediaTypes(), true)) {
             throw UploadRefused::typeNotAllowed($purpose);
         }
 
-        if (($allowed[$extension] ?? null) !== $mimeType) {
+        if (! in_array($mimeType, $allowed[$extension] ?? [], true)) {
             throw UploadRefused::nameMismatch();
         }
 

@@ -79,7 +79,7 @@ class CheckFile
                 return;
             }
 
-            if ($file->purpose->reencodesImages()) {
+            if ($this->reencodes($file)) {
                 $problem = $this->reencode($file, $local);
 
                 if ($problem !== null) {
@@ -169,7 +169,7 @@ class CheckFile
                 return false;
             }
 
-            if ($locked->purpose->reencodesImages()) {
+            if ($this->reencodes($locked)) {
                 $stream = fopen($local, 'rb');
 
                 if ($stream === false) {
@@ -199,6 +199,15 @@ class CheckFile
         if ($released) {
             $this->handler($file)->handleCleanFile($file);
         }
+    }
+
+    /**
+     * Only an image is decoded and saved again; a document of a purpose that
+     * also takes images is released as it was uploaded.
+     */
+    private function reencodes(MediaFile $file): bool
+    {
+        return $file->purpose->reencodesImages() && str_starts_with($file->mime_type, 'image/');
     }
 
     private function handler(MediaFile $file): HandlesCleanFile

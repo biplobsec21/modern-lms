@@ -6,6 +6,7 @@ import { SectionCard } from '@/components/data/section-card';
 import { EditLockField } from '@/components/form/edit-lock-field';
 import { Field } from '@/components/form/field';
 import { SubmitButton } from '@/components/form/submit-button';
+import { TagInput } from '@/components/form/tag-input';
 import { Button } from '@/components/ui/button';
 import { CourseBasicsFields } from '@/features/courses/components/course-basics-fields';
 import { CourseOwnerField } from '@/features/courses/components/course-owner-field';
@@ -13,7 +14,6 @@ import { DurationFields } from '@/features/courses/components/duration-fields';
 import { OptionChecklist } from '@/features/courses/components/option-checklist';
 import { OutcomeListEditor } from '@/components/form/outcome-list-editor';
 import type { OutcomeItem } from '@/components/form/outcome-list-editor';
-import { TagInput } from '@/features/courses/components/tag-input';
 import { joinDuration } from '@/features/courses/lib/duration';
 import { focusableErrors, listError } from '@/features/courses/lib/form-errors';
 import { includeCurrent } from '@/features/courses/lib/include-current';
@@ -164,6 +164,7 @@ export function CourseForm({
                                     suggestions={opened.options.tags}
                                     max={COURSE_LIMITS.tags}
                                     maxLength={COURSE_LIMITS.tagLength}
+                                    tagTestId="course-tag"
                                 />
                             </Field>
                         </div>

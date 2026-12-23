@@ -1,4 +1,5 @@
 import { useFlashToast } from '@/hooks/use-flash-toast';
+import { useTooLargeToast } from '@/hooks/use-too-large-toast';
 import { useAppearance } from '@/hooks/use-appearance';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
@@ -6,6 +7,7 @@ function Toaster({ ...props }: ToasterProps) {
     const { appearance } = useAppearance();
 
     useFlashToast();
+    useTooLargeToast();
 
     return (
         <Sonner

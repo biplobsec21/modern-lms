@@ -59,6 +59,13 @@ enum AuditAction: string
     case CourseRestored = 'course.restored';
     case CourseRetired = 'course.retired';
 
+    case ResourceCreated = 'resource.created';
+    case ResourceUpdated = 'resource.updated';
+    case ResourceSuperseded = 'resource.superseded';
+    case ResourceArchived = 'resource.archived';
+    case ResourceRestored = 'resource.restored';
+    case ResourceDeleted = 'resource.deleted';
+
     case FileInfected = 'file.infected';
     case FileRejected = 'file.rejected';
 
@@ -143,7 +150,9 @@ enum AuditAction: string
             self::CourseOutlineReordered,
             self::CourseSubmittedForReview, self::CourseReviewWithdrawn, self::CourseSentBack,
             self::CoursePublished, self::CourseSuspended, self::CourseResumed,
-            self::CourseArchived, self::CourseRestored, self::CourseRetired => AuditActionGroup::Curriculum,
+            self::CourseArchived, self::CourseRestored, self::CourseRetired,
+            self::ResourceCreated, self::ResourceUpdated, self::ResourceSuperseded,
+            self::ResourceArchived, self::ResourceRestored, self::ResourceDeleted => AuditActionGroup::Curriculum,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
@@ -235,6 +244,12 @@ enum AuditAction: string
             self::CourseArchived => 'Course archived',
             self::CourseRestored => 'Course restored',
             self::CourseRetired => 'Course retired',
+            self::ResourceCreated => 'Resource added',
+            self::ResourceUpdated => 'Resource updated',
+            self::ResourceSuperseded => 'Resource superseded',
+            self::ResourceArchived => 'Resource archived',
+            self::ResourceRestored => 'Resource restored',
+            self::ResourceDeleted => 'Resource deleted',
             self::FileInfected => 'Uploaded file found infected',
             self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',

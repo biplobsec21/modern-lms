@@ -24,7 +24,10 @@ export type PermissionKey =
     | 'course:view'
     | 'course:author'
     | 'course:manage'
-    | 'program:manage';
+    | 'program:manage'
+    | 'resource:view'
+    | 'resource:author'
+    | 'resource:manage';
 
 /**
  * A role as `App\Data\RoleOption` sends it. Template names are already

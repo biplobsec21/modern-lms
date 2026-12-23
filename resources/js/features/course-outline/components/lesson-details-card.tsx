@@ -2,10 +2,10 @@ import { ExternalLink } from 'lucide-react';
 import { DetailItem } from '@/components/data/detail-item';
 import { SectionCard } from '@/components/data/section-card';
 import { formatDuration } from '@/lib/duration';
-import { isWebAddress } from '@/features/course-outline/lib/lesson-link';
 import { LESSON_TYPE_ICONS } from '@/features/course-outline/lib/lesson-type-icons';
 import type { LessonContent } from '@/features/course-outline/types';
 import { useTranslation } from '@/hooks/use-translation';
+import { isWebAddress } from '@/lib/web-address';
 
 export type LessonDetailsCardProps = {
     lesson: LessonContent;

@@ -15,6 +15,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 
 require_once __DIR__.'/Support.php';
 
@@ -90,6 +91,9 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
         DB::table('lesson_revisions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'number'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->pluck('lock_version', 'id')->all(),
+        DB::table('resources')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'kind', 'current_version_id', 'archived_at', 'lock_version'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('resource_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'resource_id', 'number', 'media_file_id', 'note'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('resource_tags')->where('organization_id', $a['organization']->id)->count(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -105,6 +109,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'order' => [['module' => $a['module']->public_id, 'lessons' => []]],
             'ids' => [$a['image']->public_id], 'document' => ['type' => 'doc', 'content' => []],
             'note' => 'Taken over', 'lock_version' => 1,
+            'kind' => 'link', 'url' => 'https://example.org/taken-over', 'identifier' => 'TAKEN-1', 'rights_note' => 'Taken over',
         ]);
     }
 
@@ -133,6 +138,9 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
         DB::table('lesson_revisions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'number'])->map(fn ($row) => (array) $row)->all(),
         DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->pluck('lock_version', 'id')->all(),
+        DB::table('resources')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'kind', 'current_version_id', 'archived_at', 'lock_version'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('resource_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'resource_id', 'number', 'media_file_id', 'note'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('resource_tags')->where('organization_id', $a['organization']->id)->count(),
     ]))->toBe($before);
 });
 
@@ -177,6 +185,38 @@ it('never shows a version of another organization\'s course', function () {
 
     expect(DB::table('course_versions')->where('course_id', $a['course']->id)->count())->toBe(1)
         ->and(DB::table('courses')->where('id', $a['course']->id)->value('status'))->toBe('published');
+});
+
+it('never shows, changes or serves a library resource of another organization', function () {
+    ['a' => $a, 'b' => $b] = twoOrganizations();
+
+    $this->withoutVite();
+    $this->actingAs($b['owner']);
+
+    $address = fn (string $name) => route("organization.resources.{$name}", ['organization' => $b['organization'], 'resource' => $a['resource']]);
+
+    $this->get($address('show'))->assertNotFound();
+    $this->get($address('edit'))->assertNotFound();
+    $this->get($address('versions.create'))->assertNotFound();
+    $this->put($address('update'), ['lock_version' => 1, 'title' => 'Taken over', 'rights_note' => 'Taken over'])->assertNotFound();
+    $this->post($address('versions.store'), ['lock_version' => 1, 'note' => 'Taken over'])->assertNotFound();
+    $this->post($address('archive'))->assertNotFound();
+    $this->post($address('restore'))->assertNotFound();
+    $this->delete($address('destroy'))->assertNotFound();
+
+    // A's files through B's address, with a link B's owner could sign for B's own file.
+    foreach ($a['resourceFiles'] as $file) {
+        $this->get(app(FileUrls::class)->download($b['organization'], $file))->assertNotFound();
+    }
+
+    // B's library never lists or finds A's resource.
+    $this->get(route('organization.resources.index', ['organization' => $b['organization'], 'search' => $a['resource']->title]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('resources.data', []));
+
+    expect(DB::table('resources')->where('id', $a['resource']->id)->value('title'))->toBe($a['resource']->title)
+        ->and(DB::table('resource_versions')->where('resource_id', $a['resource']->id)->count())->toBe(2)
+        ->and(DB::table('resources')->where('organization_id', $b['organization']->id)->count())->toBe(1);
 });
 
 it('never shows or restores a lesson revision of another organization', function () {

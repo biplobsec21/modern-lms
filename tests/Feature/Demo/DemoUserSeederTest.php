@@ -241,6 +241,17 @@ it('gives the demo organization sample courses and a program, once however often
         ->and($rows('lesson_revisions')->pluck('number')->unique()->all())->toBe([1])
         ->and($rows('lessons')->pluck('lock_version')->unique()->all())->toBe([1]);
 
+    // Two resources in the library, added once: a link, and a catalog
+    // reference with two versions (RES-01, RES-05).
+    expect($rows('resources')->orderBy('title')->pluck('kind', 'title')->all())->toBe([
+        'Welding safety guide' => 'link', 'Welding: Principles and Practice' => 'reference',
+    ])
+        ->and($rows('resource_versions')->count())->toBe(3)
+        ->and($rows('resource_versions')->orderBy('id')->pluck('identifier')->filter()->values()->all())->toBe(['LIB-WLD-0042', 'LIB-WLD-0057'])
+        ->and($rows('resources')->where('kind', 'reference')->value('lock_version'))->toBe(2)
+        ->and($rows('media_files')->where('purpose', 'resource')->count())->toBe(0)
+        ->and(DB::table('resources')->where('organization_id', '!=', $organization->id)->count())->toBe(0);
+
     // The demo teacher owns the welding courses and can open them.
     $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();
 

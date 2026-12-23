@@ -77,6 +77,84 @@ final class FileSamples
         return (string) file_get_contents($path);
     }
 
+    public static function pdf(): string
+    {
+        return "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
+    }
+
+    public static function text(): string
+    {
+        return "Workshop safety checklist\n\n1. Wear eye protection.\n2. Check the cables.\n";
+    }
+
+    /**
+     * With a header row and commas the detector calls it CSV; one column is
+     * plain text to it.
+     */
+    public static function csv(bool $oneColumn = false): string
+    {
+        return $oneColumn ? "Tools to bring\nGloves\nGoggles\n" : "name,score\nAmina,82\nRahim,74\n";
+    }
+
+    /**
+     * A minimal Word, Excel or PowerPoint container. Options:
+     *
+     *  - `main`: the content type declared for the main part, in place of the
+     *    format's own;
+     *  - `parts`: extra parts, name => content;
+     *  - `contentTypes`: false leaves the list of parts out;
+     *  - `relsFirst`: true writes the relationships before the list of parts,
+     *    an order the type detector does not recognize;
+     *  - `filler`: a number of extra empty parts.
+     *
+     * @param  array{main?: string, parts?: array<string, string>, contentTypes?: bool, relsFirst?: bool, filler?: int}  $options
+     */
+    public static function office(string $extension, array $options = []): string
+    {
+        [$format, $mainPart] = match ($extension) {
+            'docx' => ['wordprocessingml.document', 'word/document.xml'],
+            'xlsx' => ['spreadsheetml.sheet', 'xl/workbook.xml'],
+            'pptx' => ['presentationml.presentation', 'ppt/presentation.xml'],
+            default => throw new RuntimeException("No office sample for [{$extension}]."),
+        };
+
+        $main = $options['main'] ?? "application/vnd.openxmlformats-officedocument.{$format}.main+xml";
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $contentTypes = $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/'.$mainPart.'" ContentType="'.$main.'"/></Types>';
+        $rels = $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="'.$mainPart.'"/></Relationships>';
+
+        $parts = ($options['relsFirst'] ?? false)
+            ? ['_rels/.rels' => $rels, '[Content_Types].xml' => $contentTypes]
+            : ['[Content_Types].xml' => $contentTypes, '_rels/.rels' => $rels];
+
+        if (($options['contentTypes'] ?? true) === false) {
+            unset($parts['[Content_Types].xml']);
+        }
+
+        $parts[$mainPart] = $xml.'<root/>';
+        $parts = [...$parts, ...($options['parts'] ?? [])];
+
+        for ($index = 0; $index < ($options['filler'] ?? 0); $index++) {
+            $parts["filler/part{$index}.xml"] = '';
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'lms-office');
+        $zip = new ZipArchive;
+        $zip->open((string) $path, ZipArchive::OVERWRITE);
+
+        foreach ($parts as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+
+        $zip->close();
+
+        return (string) file_get_contents((string) $path);
+    }
+
     /**
      * Bytes in a temporary file, as an upload with the given client name.
      */

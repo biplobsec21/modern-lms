@@ -94,7 +94,7 @@ final class CourseOutline
                 'maxBytes' => $purpose->maxBytes(),
                 'maxDimension' => $purpose->maxDimension(),
                 'maxCount' => OutlineRules::MAX_IMAGES_PER_LESSON,
-                'types' => array_values(array_unique($purpose->allowedTypes())),
+                'types' => $purpose->mediaTypes(),
                 'typesLabel' => $purpose->typesLabel(),
             ],
         ];

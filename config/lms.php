@@ -63,6 +63,8 @@ return [
             'organization_logo' => 2 * 1024 * 1024,
             // The web server and PHP must accept uploads at least this large.
             'lesson_image' => 5 * 1024 * 1024,
+            // A file in the resource library (RES-06).
+            'resource' => 25 * 1024 * 1024,
         ],
 
         // Download links expire this many seconds after they are issued.
