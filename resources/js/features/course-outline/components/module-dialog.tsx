@@ -1,29 +1,15 @@
-import { Form } from '@inertiajs/react';
-import { Field } from '@/components/form/field';
-import { SubmitButton } from '@/components/form/submit-button';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import type { OutlineModule } from '@/features/course-outline/types';
-import { useOrganizationSlug } from '@/hooks/use-organization-slug';
-import { useTranslation } from '@/hooks/use-translation';
-import { focusFirstError } from '@/lib/focus-first-error';
-import { store, update } from '@/routes/organization/courses/modules';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ModuleForm } from '@/features/course-outline/components/module-form';
+import type { ModuleFormModule } from '@/features/course-outline/components/module-form';
 
 export type ModuleDialogProps = {
     /** The course's public id. */
     courseId: string;
-    /** The module to rename, or null to add one. */
-    module: Pick<OutlineModule, 'id' | 'title' | 'summary'> | null;
+    /**
+     * The module to rename, as the live page props hold it, or null to add
+     * one.
+     */
+    module: ModuleFormModule | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /**
@@ -36,7 +22,8 @@ export type ModuleDialogProps = {
 /**
  * Adds a module to a course or renames one (CRS-04): its title and summary.
  * The form is re-mounted each time the dialog opens, so it starts from what
- * is saved. The server answers with a toast and the fresh outline.
+ * is saved, with the change counter of that moment. The server answers with
+ * a toast and the fresh outline.
  */
 export function ModuleDialog({
     courseId,
@@ -45,15 +32,12 @@ export function ModuleDialog({
     onOpenChange,
     returnFocusTo,
 }: ModuleDialogProps) {
-    const { t } = useTranslation();
-    const organization = useOrganizationSlug();
-    const form = module
-        ? update.form([organization, courseId, module.id])
-        : store.form([organization, courseId]);
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
+                // With the conflict notice the dialog can be taller than a
+                // small or zoomed window: it scrolls then.
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
                 onCloseAutoFocus={(event) => {
                     const opener = returnFocusTo?.();
 
@@ -63,85 +47,12 @@ export function ModuleDialog({
                     }
                 }}
             >
-                <Form
+                <ModuleForm
                     key={`${String(open)}-${module?.id ?? 'new'}`}
-                    {...form}
-                    className="space-y-6"
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => onOpenChange(false)}
-                    onError={focusFirstError}
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <DialogHeader>
-                                <DialogTitle>
-                                    {module
-                                        ? t('Rename module')
-                                        : t('Add module')}
-                                </DialogTitle>
-                                <DialogDescription>
-                                    {module
-                                        ? t(
-                                              "Change the module's title and summary.",
-                                          )
-                                        : t(
-                                              'A module groups lessons of this course.',
-                                          )}
-                                </DialogDescription>
-                            </DialogHeader>
-
-                            <div className="grid gap-4">
-                                <Field
-                                    id="module-title"
-                                    name="title"
-                                    label={t('Title')}
-                                    error={errors.title}
-                                >
-                                    <Input
-                                        required
-                                        maxLength={150}
-                                        autoComplete="off"
-                                        autoFocus
-                                        defaultValue={module?.title ?? ''}
-                                        data-test="module-title"
-                                    />
-                                </Field>
-
-                                <Field
-                                    id="module-summary"
-                                    name="summary"
-                                    label={t('Summary')}
-                                    error={errors.summary}
-                                    hint={t(
-                                        'What the module covers, in a few sentences. Optional.',
-                                    )}
-                                >
-                                    <Textarea
-                                        maxLength={2000}
-                                        rows={3}
-                                        defaultValue={module?.summary ?? ''}
-                                        data-test="module-summary"
-                                    />
-                                </Field>
-                            </div>
-
-                            <DialogFooter className="gap-2">
-                                <DialogClose asChild>
-                                    <Button variant="secondary">
-                                        {t('Cancel')}
-                                    </Button>
-                                </DialogClose>
-
-                                <SubmitButton
-                                    processing={processing}
-                                    data-test="module-save"
-                                >
-                                    {module ? t('Save') : t('Add module')}
-                                </SubmitButton>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
+                    courseId={courseId}
+                    module={module}
+                    onSaved={() => onOpenChange(false)}
+                />
             </DialogContent>
         </Dialog>
     );

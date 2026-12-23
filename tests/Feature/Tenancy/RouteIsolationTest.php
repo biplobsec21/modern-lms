@@ -88,6 +88,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'latest_version_id', 'review_requested_at'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'number', 'content_hash'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
+        DB::table('lesson_revisions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'number'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->pluck('lock_version', 'id')->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -102,7 +104,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'type' => 'reading', 'body' => 'Taken over', 'summary' => 'Taken over',
             'order' => [['module' => $a['module']->public_id, 'lessons' => []]],
             'ids' => [$a['image']->public_id], 'document' => ['type' => 'doc', 'content' => []],
-            'note' => 'Taken over',
+            'note' => 'Taken over', 'lock_version' => 1,
         ]);
     }
 
@@ -129,6 +131,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'status', 'latest_version_id', 'review_requested_at'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_versions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'number', 'content_hash'])->map(fn ($row) => (array) $row)->all(),
         DB::table('course_events')->where('organization_id', $a['organization']->id)->count(),
+        DB::table('lesson_revisions')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'lesson_id', 'number'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->pluck('lock_version', 'id')->all(),
     ]))->toBe($before);
 });
 
@@ -150,7 +154,7 @@ it('never shows a lesson image of another organization', function () {
     // And a lesson of B cannot start using it.
     $this->put(
         route('organization.courses.lessons.update', ['organization' => $b['organization'], 'course' => $b['course'], 'lesson' => $b['lesson']]),
-        ['title' => 'Taken', 'type' => 'text', 'body' => json_encode(['type' => 'doc', 'content' => [['type' => 'image', 'attrs' => ['file' => $a['image']->public_id, 'alt' => 'x']]]])],
+        ['title' => 'Taken', 'type' => 'text', 'lock_version' => 1, 'body' => json_encode(['type' => 'doc', 'content' => [['type' => 'image', 'attrs' => ['file' => $a['image']->public_id, 'alt' => 'x']]]])],
     )->assertSessionHasErrors('body');
 
     expect(DB::table('lesson_images')->where('media_file_id', $a['image']->id)->count())->toBe(1);
@@ -173,4 +177,21 @@ it('never shows a version of another organization\'s course', function () {
 
     expect(DB::table('course_versions')->where('course_id', $a['course']->id)->count())->toBe(1)
         ->and(DB::table('courses')->where('id', $a['course']->id)->value('status'))->toBe('published');
+});
+
+it('never shows or restores a lesson revision of another organization', function () {
+    ['a' => $a, 'b' => $b] = twoOrganizations();
+
+    $this->actingAs($b['owner']);
+
+    $address = fn (string $name) => route("organization.courses.lessons.revisions.{$name}", [
+        'organization' => $b['organization'], 'course' => $b['course'], 'lesson' => $b['lesson'], 'revision' => $a['revision'],
+    ]);
+
+    // A's revision under B's own lesson.
+    $this->get($address('show'))->assertNotFound();
+    $this->post($address('restore'), ['lock_version' => 1])->assertNotFound();
+
+    expect(DB::table('lesson_revisions')->where('lesson_id', $a['lesson']->id)->count())->toBe(1)
+        ->and(DB::table('lesson_revisions')->where('lesson_id', $b['lesson']->id)->count())->toBe(1);
 });

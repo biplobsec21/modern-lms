@@ -10,6 +10,7 @@ use App\Data\LessonDetails;
 use App\Domain\Courses\InvalidLessonLink;
 use App\Domain\Courses\LessonImageNotUsable;
 use App\Domain\Courses\OutlineLimitExceeded;
+use App\Domain\Editing\EditConflict;
 use App\Domain\RichText\DocumentTooLarge;
 use App\Domain\RichText\InvalidDocument;
 use App\Http\Controllers\Controller;
@@ -70,7 +71,13 @@ class LessonController extends Controller
 
         return Inertia::render('courses/lessons/show', [
             'course' => CourseOutline::course($course),
-            'lesson' => LessonDetails::from($lesson, $this->actor($request), $organization, withReport: $canUpdate),
+            'lesson' => LessonDetails::from(
+                $lesson,
+                $this->actor($request),
+                $organization,
+                withReport: $canUpdate,
+                withRevisions: Gate::allows('author', [$course, $organization]),
+            ),
             'can' => ['update' => $canUpdate],
         ]);
     }
@@ -127,6 +134,8 @@ class LessonController extends Controller
         // domain conflict with its message; see DomainExceptionResponse.
         try {
             return $save();
+        } catch (EditConflict $conflict) {
+            throw SaveLessonRequest::conflict($conflict);
         } catch (InvalidLessonLink $exception) {
             throw ValidationException::withMessages(['url' => __($exception->getMessage())]);
         } catch (InvalidDocument|DocumentTooLarge|LessonImageNotUsable $exception) {

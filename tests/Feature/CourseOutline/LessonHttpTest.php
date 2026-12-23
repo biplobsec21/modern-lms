@@ -49,6 +49,8 @@ function lessonForm(array $overrides = []): array
     return [
         'title' => 'Reading the drawing', 'type' => 'reading', 'estimated_minutes' => 15, 'objectives' => [],
         'body' => null, 'instructor_guidance' => null, 'url' => null,
+        // The change counter of a lesson that was saved once.
+        'lock_version' => 1,
         ...$overrides,
     ];
 }
@@ -65,13 +67,16 @@ it('shows a lesson, guidance included, to anyone who may view courses', function
         ->assertInertia(fn (Assert $page) => $page
             ->component('courses/lessons/show')
             ->where('course', ['id' => $this->course->public_id, 'code' => 'WLD-101', 'title' => 'Welding Basics'])
-            ->where('lesson', [
+            ->where('lesson', fn ($lesson) => collect($lesson)->except('lastChange')->all() == [
                 'id' => $this->lesson->public_id, 'title' => 'Workshop rules', 'type' => ['value' => 'text', 'label' => 'Text'],
                 'activity' => false, 'notice' => null, 'estimatedMinutes' => 20, 'objectives' => ['Name the rules'],
                 'body' => richText('Read these before entering.'), 'images' => [], 'issues' => null,
                 'instructorGuidance' => 'Walk the floor first.', 'url' => null,
                 'module' => ['id' => $this->module->public_id, 'title' => 'Basics'],
+                // The counter the edit form sends back; no revisions for someone who only views.
+                'lockVersion' => 1, 'revisions' => null,
             ])
+            ->where('lesson.lastChange.by', 'Tara Teacher')
             ->where('can', ['update' => false]));
 });
 

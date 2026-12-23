@@ -61,8 +61,8 @@ describe('viewing', function () {
                 ->where('outline.lessonCount', 4)
                 ->where('outline.totalMinutes', 90)
                 ->has('outline.modules', 2)
-                ->where('outline.modules.0', [
-                    'id' => $this->basics->public_id, 'title' => 'Basics', 'summary' => 'Where everyone starts.',
+                ->where('outline.modules.0', fn ($module) => collect($module)->except('changedAt')->all() == [
+                    'id' => $this->basics->public_id, 'title' => 'Basics', 'summary' => 'Where everyone starts.', 'lockVersion' => 1,
                     'lessons' => [
                         ['id' => $this->rules->public_id, 'title' => 'Workshop rules', 'type' => ['value' => 'text', 'label' => 'Text'], 'estimatedMinutes' => 20],
                         ['id' => $this->quiz->public_id, 'title' => 'Safety quiz', 'type' => ['value' => 'quiz', 'label' => 'Quiz'], 'estimatedMinutes' => 30],
@@ -100,7 +100,7 @@ describe('modules', function () {
         expect(array_keys(outlineOf($this->organization, $this->course)))->toBe(['Basics', 'Practice', 'Getting started']);
 
         $this->actingAs($this->teacher)
-            ->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $this->practice]), ['title' => 'Hands on'])
+            ->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $this->practice]), ['title' => 'Hands on', 'lock_version' => 1])
             ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Module updated.']);
 
         $this->actingAs($this->teacher)
@@ -170,10 +170,10 @@ describe('refusals', function () {
         $before = outlineOf($this->organization, $this->course);
 
         $this->actingAs($stranger)->post(outlineUrl($this->organization, $this->course, 'modules.store'), ['title' => 'Mine'])->assertForbidden();
-        $this->actingAs($stranger)->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $this->basics]), ['title' => 'Mine'])->assertForbidden();
+        $this->actingAs($stranger)->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $this->basics]), ['title' => 'Mine', 'lock_version' => 1])->assertForbidden();
         $this->actingAs($stranger)->delete(outlineUrl($this->organization, $this->course, 'modules.destroy', ['module' => $this->basics]))->assertForbidden();
         $this->actingAs($stranger)->put(outlineUrl($this->organization, $this->course, 'outline.update'), orderPayload([[$this->practice, []], [$this->basics, [$this->rules, $this->quiz]]]))->assertForbidden();
-        $this->actingAs($stranger)->put(outlineUrl($this->organization, $this->course, 'lessons.update', ['lesson' => $this->rules]), ['title' => 'Mine', 'type' => 'text'])->assertForbidden();
+        $this->actingAs($stranger)->put(outlineUrl($this->organization, $this->course, 'lessons.update', ['lesson' => $this->rules]), ['title' => 'Mine', 'type' => 'text', 'lock_version' => 1])->assertForbidden();
         $this->actingAs($stranger)->delete(outlineUrl($this->organization, $this->course, 'lessons.destroy', ['lesson' => $this->rules]))->assertForbidden();
         $this->actingAs($stranger)->get(outlineUrl($this->organization, $this->course))->assertForbidden();
 
@@ -187,9 +187,9 @@ describe('refusals', function () {
 
         $this->actingAs($this->teacher)->get(outlineUrl($this->organization, $this->course, 'lessons.show', ['lesson' => $theirLesson]))->assertNotFound();
         $this->actingAs($this->teacher)->get(outlineUrl($this->organization, $this->course, 'lessons.edit', ['lesson' => $theirLesson]))->assertNotFound();
-        $this->actingAs($this->teacher)->put(outlineUrl($this->organization, $this->course, 'lessons.update', ['lesson' => $theirLesson]), ['title' => 'Taken over', 'type' => 'text'])->assertNotFound();
+        $this->actingAs($this->teacher)->put(outlineUrl($this->organization, $this->course, 'lessons.update', ['lesson' => $theirLesson]), ['lock_version' => 1, 'title' => 'Taken over', 'type' => 'text'])->assertNotFound();
         $this->actingAs($this->teacher)->delete(outlineUrl($this->organization, $this->course, 'lessons.destroy', ['lesson' => $theirLesson]))->assertNotFound();
-        $this->actingAs($this->teacher)->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $theirModule]), ['title' => 'Taken over'])->assertNotFound();
+        $this->actingAs($this->teacher)->put(outlineUrl($this->organization, $this->course, 'modules.update', ['module' => $theirModule]), ['title' => 'Taken over', 'lock_version' => 1])->assertNotFound();
         $this->actingAs($this->teacher)->delete(outlineUrl($this->organization, $this->course, 'modules.destroy', ['module' => $theirModule]))->assertNotFound();
         $this->actingAs($this->teacher)->post(outlineUrl($this->organization, $this->course, 'lessons.store', ['module' => $theirModule]), ['title' => 'Planted', 'type' => 'text'])->assertNotFound();
 

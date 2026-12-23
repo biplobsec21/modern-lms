@@ -235,6 +235,12 @@ it('gives the demo organization sample courses and a program, once however often
         ->and($rows('course_version_lessons')->count())->toBe(9)
         ->and($rows('courses')->whereNotNull('latest_version_id')->count())->toBe(2);
 
+    // Every demo lesson has its first saved state, and the second seeding,
+    // which changed nothing, added none (CRS-15).
+    expect($rows('lesson_revisions')->count())->toBe(13)
+        ->and($rows('lesson_revisions')->pluck('number')->unique()->all())->toBe([1])
+        ->and($rows('lessons')->pluck('lock_version')->unique()->all())->toBe([1]);
+
     // The demo teacher owns the welding courses and can open them.
     $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();
 

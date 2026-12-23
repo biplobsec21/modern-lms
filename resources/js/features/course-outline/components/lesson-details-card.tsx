@@ -4,11 +4,11 @@ import { SectionCard } from '@/components/data/section-card';
 import { formatDuration } from '@/lib/duration';
 import { isWebAddress } from '@/features/course-outline/lib/lesson-link';
 import { LESSON_TYPE_ICONS } from '@/features/course-outline/lib/lesson-type-icons';
-import type { LessonDetails } from '@/features/course-outline/types';
+import type { LessonContent } from '@/features/course-outline/types';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type LessonDetailsCardProps = {
-    lesson: LessonDetails;
+    lesson: LessonContent;
 };
 
 /**

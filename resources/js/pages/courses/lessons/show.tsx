@@ -9,6 +9,7 @@ import { LessonDetailsCard } from '@/features/course-outline/components/lesson-d
 import { LessonGuidanceCard } from '@/features/course-outline/components/lesson-guidance-card';
 import { LessonNotice } from '@/features/course-outline/components/lesson-notice';
 import { LessonObjectivesCard } from '@/features/course-outline/components/lesson-objectives-card';
+import { LessonRevisionsCard } from '@/features/course-outline/components/lesson-revisions-card';
 import { LessonTypeBadge } from '@/features/course-outline/components/lesson-type-badge';
 import type {
     LessonDetails,
@@ -27,6 +28,9 @@ import { edit, show } from '@/routes/organization/courses/lessons';
  * instructors. `can.update` is already narrowed by the server to this
  * lesson's course. `lesson.issues` is the accessibility report (A11Y-09),
  * which the server sends only to people who may edit the lesson.
+ * `lesson.revisions` are its saved states (CRS-15; openspec:
+ * lesson-revisions), which the server sends only to people who write the
+ * course.
  */
 
 type Props = {
@@ -102,6 +106,13 @@ export default function LessonsShow({ course, lesson, can }: Props) {
                         <LessonAccessibilityCard issues={lesson.issues} />
                     ) : null}
                     <LessonGuidanceCard guidance={lesson.instructorGuidance} />
+                    {lesson.revisions !== null ? (
+                        <LessonRevisionsCard
+                            courseId={course.id}
+                            lessonId={lesson.id}
+                            revisions={lesson.revisions}
+                        />
+                    ) : null}
                 </div>
             </div>
         </>

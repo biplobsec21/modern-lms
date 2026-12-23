@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import { useState } from 'react';
 import { SectionCard } from '@/components/data/section-card';
+import { EditLockField } from '@/components/form/edit-lock-field';
 import { Field } from '@/components/form/field';
 import { NativeSelect } from '@/components/form/native-select';
 import { SubmitButton } from '@/components/form/submit-button';
@@ -22,8 +23,10 @@ import type {
     LessonTypeValue,
     OutlineLimits,
 } from '@/features/course-outline/types';
+import { useOrganizationSlug } from '@/hooks/use-organization-slug';
 import { useTranslation } from '@/hooks/use-translation';
 import { focusFirstError } from '@/lib/focus-first-error';
+import { show } from '@/routes/organization/courses/lessons';
 import type { RouteFormDefinition } from '@/wayfinder';
 
 export type LessonFormProps = {
@@ -31,7 +34,10 @@ export type LessonFormProps = {
     form: RouteFormDefinition<'post'>;
     /** The course's public id. */
     courseId: string;
-    /** The lesson being edited; leave out for a new lesson. */
+    /**
+     * The lesson being edited, from the live page props; leave out for a
+     * new lesson.
+     */
     lesson?: LessonDetails;
     /** The lesson types on offer, with their translated labels. */
     types: LessonTypeOption[];
@@ -51,6 +57,12 @@ export type LessonFormProps = {
  * list of objectives is sent as an empty array. The address is sent as null
  * for a type that has no link. The body is written in the rich-text editor,
  * which sends it as the JSON text of a document in the field `body`.
+ *
+ * An edit form takes part in edit-conflict detection (openspec:
+ * edit-conflicts). The fields and the editor start from the lesson the
+ * form was opened with and never follow later props, so a refused save
+ * leaves everything as the person entered it; only the notice shows the
+ * latest.
  */
 export function LessonForm({
     form,
@@ -63,13 +75,18 @@ export function LessonForm({
     cancelHref,
 }: LessonFormProps) {
     const { t } = useTranslation();
+    const organization = useOrganizationSlug();
+
+    // The lesson the form was opened with. `lesson` is the live prop,
+    // which a refused save replaces with the latest.
+    const [opened] = useState(lesson);
 
     const [type, setType] = useState<LessonTypeValue>(
-        lesson?.type.value ?? defaultLessonType(types),
+        opened?.type.value ?? defaultLessonType(types),
     );
-    const [url, setUrl] = useState(lesson?.url ?? '');
+    const [url, setUrl] = useState(opened?.url ?? '');
     const [objectives, setObjectives] = useState<string[]>(
-        lesson?.objectives ?? [],
+        opened?.objectives ?? [],
     );
 
     const selected = types.find((option) => option.value === type);
@@ -90,6 +107,23 @@ export function LessonForm({
         >
             {({ errors, processing }) => (
                 <>
+                    {lesson ? (
+                        <EditLockField
+                            lockVersion={lesson.lockVersion}
+                            lastChange={lesson.lastChange}
+                            error={errors.lock_version}
+                            latestHref={show.url([
+                                organization,
+                                courseId,
+                                lesson.id,
+                            ])}
+                            saveOverNote={t(
+                                "Their version stays in the lesson's revisions.",
+                            )}
+                            processing={processing}
+                        />
+                    ) : null}
+
                     <SectionCard title={t('Details')}>
                         <div className="grid gap-4">
                             <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
@@ -137,7 +171,7 @@ export function LessonForm({
                                         required
                                         maxLength={150}
                                         autoComplete="off"
-                                        defaultValue={lesson?.title ?? ''}
+                                        defaultValue={opened?.title ?? ''}
                                         data-test="lesson-title"
                                     />
                                 </Field>
@@ -178,7 +212,7 @@ export function LessonForm({
                                     max={6000}
                                     step={1}
                                     defaultValue={
-                                        lesson?.estimatedMinutes ?? ''
+                                        opened?.estimatedMinutes ?? ''
                                     }
                                 />
                             </Field>
@@ -203,9 +237,9 @@ export function LessonForm({
                         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
                             <LessonBodyField
                                 courseId={courseId}
-                                body={lesson?.body ?? null}
-                                images={lesson?.images ?? {}}
-                                issues={lesson?.issues ?? []}
+                                body={opened?.body ?? null}
+                                images={opened?.images ?? {}}
+                                issues={opened?.issues ?? []}
                                 editor={editor}
                                 error={errors.body}
                             />
@@ -221,7 +255,7 @@ export function LessonForm({
                                     rows={5}
                                     maxLength={5000}
                                     defaultValue={
-                                        lesson?.instructorGuidance ?? ''
+                                        opened?.instructorGuidance ?? ''
                                     }
                                 />
                             </Field>

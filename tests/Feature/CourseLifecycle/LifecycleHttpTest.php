@@ -232,10 +232,10 @@ it('shows the history, newest first, to the people who write or publish the cour
     publishCourse($this->manager, $this->course);
 
     $expected = [
-        ['type' => 'published', 'label' => 'Published', 'by' => 'Mina Manager', 'at' => '2027-03-04T12:00:00+00:00', 'note' => null, 'version' => 1],
-        ['type' => 'submitted', 'label' => 'Submitted for review', 'by' => 'Tara Teacher', 'at' => '2027-03-03T11:00:00+00:00', 'note' => 'Added', 'version' => null],
-        ['type' => 'sent_back', 'label' => 'Sent back with changes requested', 'by' => 'Mina Manager', 'at' => '2027-03-02T10:00:00+00:00', 'note' => 'Add an assessment to module 3', 'version' => null],
-        ['type' => 'submitted', 'label' => 'Submitted for review', 'by' => 'Tara Teacher', 'at' => '2027-03-01T09:00:00+00:00', 'note' => 'First try', 'version' => null],
+        ['type' => 'published', 'label' => 'Published', 'by' => 'Mina Manager', 'at' => '2027-03-04T12:00:00+00:00', 'note' => null, 'version' => 1, 'changed' => []],
+        ['type' => 'submitted', 'label' => 'Submitted for review', 'by' => 'Tara Teacher', 'at' => '2027-03-03T11:00:00+00:00', 'note' => 'Added', 'version' => null, 'changed' => []],
+        ['type' => 'sent_back', 'label' => 'Sent back with changes requested', 'by' => 'Mina Manager', 'at' => '2027-03-02T10:00:00+00:00', 'note' => 'Add an assessment to module 3', 'version' => null, 'changed' => []],
+        ['type' => 'submitted', 'label' => 'Submitted for review', 'by' => 'Tara Teacher', 'at' => '2027-03-01T09:00:00+00:00', 'note' => 'First try', 'version' => null, 'changed' => []],
     ];
 
     foreach (['teacher', 'manager'] as $person) {
@@ -298,10 +298,10 @@ it('refuses every edit of a course in review, whoever asks', function () {
     $this->actingAs($this->manager);
 
     $this->get(lifecycleUrl('edit'))->assertForbidden();
-    $this->put(lifecycleUrl('update'), ['title' => 'Changed', 'code' => 'WLD-101', 'language' => 'en'])->assertForbidden();
+    $this->put(lifecycleUrl('update'), ['title' => 'Changed', 'code' => 'WLD-101', 'language' => 'en', 'lock_version' => 1])->assertForbidden();
     $this->get(lifecycleUrl('outline.edit'))->assertForbidden();
     $this->post(lifecycleUrl('modules.store'), ['title' => 'New'])->assertForbidden();
-    $this->put(lifecycleUrl('lessons.update', ['lesson' => $lesson]), ['title' => 'Changed', 'type' => 'text'])->assertForbidden();
+    $this->put(lifecycleUrl('lessons.update', ['lesson' => $lesson]), ['title' => 'Changed', 'type' => 'text', 'lock_version' => 1])->assertForbidden();
     $this->delete(lifecycleUrl('lessons.destroy', ['lesson' => $lesson]))->assertForbidden();
     $this->delete(lifecycleUrl('modules.destroy', ['module' => $module]))->assertForbidden();
     $this->delete(lifecycleUrl('destroy'))->assertForbidden();

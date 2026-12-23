@@ -17,6 +17,7 @@ final readonly class CourseData
      * @param  list<string>  $tags
      * @param  list<string>  $prerequisites  public identifiers of courses
      * @param  list<string>|null  $instructors  public identifiers of members; null keeps the current instructors
+     * @param  int|null  $lockVersion  the course's change counter as the form loaded it; null skips the edit-conflict check
      */
     public function __construct(
         public string $title,
@@ -31,5 +32,6 @@ final readonly class CourseData
         public array $tags = [],
         public array $prerequisites = [],
         public ?array $instructors = [],
+        public ?int $lockVersion = null,
     ) {}
 }

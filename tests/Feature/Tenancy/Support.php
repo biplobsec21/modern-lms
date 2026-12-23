@@ -25,6 +25,7 @@ use App\Models\SupportGrant;
 use App\Models\User;
 use App\Support\Courses\CourseSnapshot;
 use App\Support\Courses\CourseVersions;
+use App\Support\Courses\LessonRevisions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -103,6 +104,8 @@ function twoOrganizations(): array
             'instructor_guidance' => "{$label} guidance {$marker}",
         ]);
         LessonImage::factory()->create(['lesson_id' => $lesson->id, 'media_file_id' => $image->id]);
+        // The lesson's first saved state (CRS-15).
+        $revision = app(CurrentOrganization::class)->runAs($organization, fn () => LessonRevisions::record($organization, $lesson->refresh(), $people['owner']));
         // The course published once, so it has a version to ask for (CRS-09).
         $version = app(CurrentOrganization::class)->runAs($organization, function () use ($organization, $course, $people, $label, $marker) {
             $version = CourseVersions::write($organization, $course, CourseSnapshot::of($course), $people['owner'], "{$label} version note {$marker}");
@@ -127,6 +130,7 @@ function twoOrganizations(): array
             'module' => $module,
             'lesson' => $lesson,
             'image' => $image,
+            'revision' => $revision,
             'version' => $version,
             'versionLesson' => $version->lessons->firstOrFail(),
             'program' => $program,
@@ -191,6 +195,7 @@ function routeParameterFixtures(): array
         'module' => fn (array $side): string => $side['module']->public_id,
         'lesson' => fn (array $side): string => $side['lesson']->public_id,
         'version' => fn (array $side): string => $side['version']->public_id,
+        'revision' => fn (array $side): string => $side['revision']->public_id,
         'versionLesson' => fn (array $side): string => $side['versionLesson']->public_id,
         'program' => fn (array $side): string => $side['program']->public_id,
         // A catalogue key: the same value on both sides.

@@ -57,7 +57,11 @@ function putCourse(User $as, Organization $organization, Course $course, array $
 {
     return test()->actingAs($as)
         ->from(coursesUrl($organization, $course, 'edit'))
-        ->put(coursesUrl($organization, $course, 'update'), courseForm($overrides));
+        // The form sends the change counter of the course as it loaded it.
+        ->put(coursesUrl($organization, $course, 'update'), courseForm([
+            'lock_version' => DB::table('courses')->where('id', $course->id)->value('lock_version'),
+            ...$overrides,
+        ]));
 }
 
 function storedCourse(Organization $organization, string $code): ?Course
@@ -157,7 +161,9 @@ describe('the course page', function () {
                 ->where('course.requiredBy', [['id' => $advanced->public_id, 'code' => 'WLD-201', 'title' => 'Advanced Welding']])
                 ->where('course.programs', [])
                 ->where('can', ['update' => true, 'delete' => false])
-                ->has('course', 16));
+                ->has('course', 18)
+                ->where('course.lockVersion', 1)
+                ->where('course.lastChange', null));
     });
 
     it('says a course has no current owner once the owner has left, and refuses them', function () {

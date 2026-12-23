@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $review_requested_by
  * @property Carbon|null $review_requested_at
  * @property string|null $review_note
+ * @property int $lock_version the change counter of the course's details; see App\Support\Editing\EditLock
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read CourseCategory|null $category
@@ -64,6 +65,7 @@ class Course extends Model
 
     protected $attributes = [
         'status' => 'draft',
+        'lock_version' => 1,
     ];
 
     /**
@@ -75,6 +77,7 @@ class Course extends Model
             'status' => CourseStatus::class,
             'duration_minutes' => 'integer',
             'review_requested_at' => 'datetime',
+            'lock_version' => 'integer',
         ];
     }
 

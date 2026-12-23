@@ -7,6 +7,7 @@ use App\Domain\RichText\DocumentTooLarge;
 use App\Domain\RichText\InvalidDocument;
 use App\Domain\RichText\Issue;
 use App\Models\Lesson;
+use App\Models\LessonRevision;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\RichText\RichText;
@@ -28,10 +29,12 @@ final class LessonDetails
      *     id: string, title: string, type: array{value: string, label: string}, activity: bool, notice: string|null,
      *     estimatedMinutes: int|null, objectives: list<string>, body: array<string, mixed>|null,
      *     images: object, issues: list<array{code: string, message: string, path: list<int>, excerpt: string}>|null,
-     *     instructorGuidance: string|null, url: string|null, module: array{id: string, title: string}
+     *     instructorGuidance: string|null, url: string|null, module: array{id: string, title: string},
+     *     lockVersion: int, lastChange: array{by: string|null, at: string}|null,
+     *     revisions: list<array{id: string, number: int, savedBy: string|null, savedAt: string, restoredFrom: int|null, current: bool}>|null
      * }
      */
-    public static function from(Lesson $lesson, User $viewer, Organization $organization, bool $withReport = false): array
+    public static function from(Lesson $lesson, User $viewer, Organization $organization, bool $withReport = false, bool $withRevisions = false): array
     {
         $notice = $lesson->type->placeholderNotice();
         $body = self::body($lesson);
@@ -52,7 +55,40 @@ final class LessonDetails
             'instructorGuidance' => $lesson->instructor_guidance,
             'url' => $lesson->url,
             'module' => ['id' => $lesson->module->public_id, 'title' => $lesson->module->title],
+            // For the edit form: the counter it must send back, and who
+            // last saved the lesson (openspec: edit-conflicts).
+            'lockVersion' => $lesson->lock_version,
+            'lastChange' => self::lastChange($lesson),
+            // For the people who write the course (CRS-15); null otherwise.
+            'revisions' => $withRevisions ? self::revisions($lesson) : null,
         ];
+    }
+
+    /**
+     * @return array{by: string|null, at: string}|null
+     */
+    private static function lastChange(Lesson $lesson): ?array
+    {
+        $newest = $lesson->revisions()->with('author')->first();
+
+        return $newest === null ? null : ['by' => $newest->author?->name, 'at' => $newest->created_at->toIso8601String()];
+    }
+
+    /**
+     * The saved states of the lesson, newest first.
+     *
+     * @return list<array{id: string, number: int, savedBy: string|null, savedAt: string, restoredFrom: int|null, current: bool}>
+     */
+    public static function revisions(Lesson $lesson): array
+    {
+        return array_values($lesson->revisions()->with('author')->get()->map(fn (LessonRevision $revision): array => [
+            'id' => $revision->public_id,
+            'number' => $revision->number,
+            'savedBy' => $revision->author?->name,
+            'savedAt' => $revision->created_at->toIso8601String(),
+            'restoredFrom' => $revision->restored_from,
+            'current' => $revision->number === $lesson->lock_version,
+        ])->all());
     }
 
     /**

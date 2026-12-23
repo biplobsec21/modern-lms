@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $position
  * @property string $title
  * @property string|null $summary
+ * @property int $lock_version the change counter; see App\Support\Editing\EditLock
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Course $course
@@ -34,6 +35,11 @@ class CourseModule extends Model
     /** @use HasFactory<CourseModuleFactory> */
     use BelongsToOrganization, HasFactory, HasPublicId;
 
+    /** @var array<string, int> a new record starts at change 1 */
+    protected $attributes = [
+        'lock_version' => 1,
+    ];
+
     /**
      * @return array<string, string>
      */
@@ -41,6 +47,7 @@ class CourseModule extends Model
     {
         return [
             'position' => 'integer',
+            'lock_version' => 'integer',
         ];
     }
 

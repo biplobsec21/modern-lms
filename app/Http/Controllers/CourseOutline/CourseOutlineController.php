@@ -7,6 +7,7 @@ use App\Actions\CourseOutline\DeleteModule;
 use App\Actions\CourseOutline\ReorderOutline;
 use App\Actions\CourseOutline\UpdateModule;
 use App\Data\CourseOutline;
+use App\Domain\Editing\EditConflict;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CourseOutline\ReorderOutlineRequest;
 use App\Http\Requests\CourseOutline\SaveModuleRequest;
@@ -64,7 +65,11 @@ class CourseOutlineController extends Controller
         Gate::authorize('update', [$course, $organization]);
         abort_unless($module->course_id === $course->id, 404);
 
-        $updateModule->handle($this->actor($request), $organization, $course, $module, $request->title(), $request->summary());
+        try {
+            $updateModule->handle($this->actor($request), $organization, $course, $module, $request->title(), $request->summary(), $request->lockVersion());
+        } catch (EditConflict $conflict) {
+            throw SaveModuleRequest::conflict($conflict);
+        }
 
         return $this->back($organization, $course, 'Module updated.');
     }
