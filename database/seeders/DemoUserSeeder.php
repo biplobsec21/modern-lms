@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Domain\Identity\MobileNumber;
+use App\Enums\LessonType;
 use App\Enums\MembershipStatus;
 use App\Enums\OrganizationStatus;
 use App\Enums\PlatformRole;
@@ -11,8 +12,10 @@ use App\Enums\SystemRole;
 use App\Models\AcademicPeriod;
 use App\Models\Course;
 use App\Models\CourseCategory;
+use App\Models\CourseModule;
 use App\Models\CourseOutcome;
 use App\Models\CoursePrerequisite;
+use App\Models\Lesson;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Program;
@@ -51,23 +54,34 @@ class DemoUserSeeder extends Seeder
     /**
      * Sample courses of the demo organization, by code.
      *
-     * @var array<string, array{title: string, description: string, level: string, hours: int, category: string, owner: string, outcomes: list<string>}>
+     * @var array<string, array{title: string, description: string, level: string, hours: int, category: string, owner: string, outcomes: list<string>, outline: array<string, list<array{0: string, 1: LessonType, 2: int|null}>>}>
      */
     private const array COURSES = [
         'SAF-100' => [
             'title' => 'Site Safety', 'description' => 'Hazards, protective equipment and safe conduct on a working site.',
             'level' => 'Level 1', 'hours' => 12, 'category' => 'Workplace skills', 'owner' => 'training_manager',
             'outcomes' => ['Identify common site hazards', 'Choose and wear protective equipment'],
+            'outline' => [
+                'On site' => [['Hazards around you', LessonType::Text, 30], ['Protective equipment', LessonType::Video, 20], ['Safety check', LessonType::Quiz, 15]],
+            ],
         ],
         'WLD-101' => [
             'title' => 'Welding Basics', 'description' => 'Safe arc welding for beginners: equipment, set-up and flat-position welds.',
             'level' => 'Level 1', 'hours' => 40, 'category' => 'Construction trades', 'owner' => 'teacher',
             'outcomes' => ['Set up arc welding equipment', 'Strike and hold an arc', 'Produce a flat-position fillet weld'],
+            'outline' => [
+                'Getting started' => [['Workshop rules', LessonType::Text, 20], ['Welding safety guide', LessonType::ExternalLink, 15], ['Know your machine', LessonType::Reading, 40]],
+                'First welds' => [['Striking an arc', LessonType::Video, 25], ['Bench practice', LessonType::Practical, 180], ['Fillet weld assignment', LessonType::Assignment, null]],
+            ],
         ],
         'WLD-201' => [
             'title' => 'Advanced Welding', 'description' => 'Vertical and overhead welds, and reading weld symbols.',
             'level' => 'Level 2', 'hours' => 60, 'category' => 'Construction trades', 'owner' => 'teacher',
             'outcomes' => ['Produce vertical and overhead welds', 'Read weld symbols on a drawing'],
+            'outline' => [
+                'Positional welding' => [['Vertical welds', LessonType::Video, 30], ['Overhead welds', LessonType::Practical, 240]],
+                'Drawings' => [['Weld symbols', LessonType::Reading, 45], ['Review session', LessonType::LiveSession, 60]],
+            ],
         ],
     ];
 
@@ -199,6 +213,8 @@ class DemoUserSeeder extends Seeder
                 CourseOutcome::query()->create([...$scope, 'course_id' => $record->id, 'position' => $index + 1, 'statement' => $statement]);
             }
 
+            $this->outline($record, $course['outline']);
+
             $courses[$code] = $record->id;
         }
 
@@ -220,6 +236,38 @@ class DemoUserSeeder extends Seeder
                 [...$scope, 'program_id' => $program->id, 'course_id' => $courses[$code]],
                 ['position' => array_search($code, ['SAF-100', 'WLD-101', 'WLD-201'], true) + 1, 'required' => $required],
             );
+        }
+    }
+
+    /**
+     * Give a demo course its modules and lessons (CRS-04), replacing what a
+     * previous run left.
+     *
+     * @param  array<string, list<array{0: string, 1: LessonType, 2: int|null}>>  $outline  module title => lessons
+     */
+    private function outline(Course $course, array $outline): void
+    {
+        $scope = ['organization_id' => $course->organization_id, 'course_id' => $course->id];
+
+        Lesson::query()->where('course_id', $course->id)->get()->each->delete();
+        CourseModule::query()->where('course_id', $course->id)->get()->each->delete();
+
+        $position = 0;
+
+        foreach ($outline as $title => $lessons) {
+            $module = CourseModule::query()->create([...$scope, 'position' => ++$position, 'title' => $title]);
+
+            foreach ($lessons as $index => [$lessonTitle, $type, $minutes]) {
+                Lesson::query()->create([
+                    ...$scope,
+                    'course_module_id' => $module->id,
+                    'position' => $index + 1,
+                    'title' => $lessonTitle,
+                    'type' => $type,
+                    'estimated_minutes' => $minutes,
+                    'url' => $type === LessonType::ExternalLink ? 'https://example.com/welding-safety' : null,
+                ]);
+            }
         }
     }
 

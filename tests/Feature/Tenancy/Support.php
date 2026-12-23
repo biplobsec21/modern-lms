@@ -9,7 +9,9 @@ use App\Models\AcademicPeriod;
 use App\Models\Branch;
 use App\Models\Course;
 use App\Models\CourseCategory;
+use App\Models\CourseModule;
 use App\Models\Invitation;
+use App\Models\Lesson;
 use App\Models\MediaFile;
 use App\Models\Organization;
 use App\Models\OrganizationFeatureFlag;
@@ -76,6 +78,14 @@ function twoOrganizations(): array
             'course_category_id' => $category->id,
             'owner_id' => $people['owner']->id,
         ]);
+        // A module with a lesson inside the course (CRS-04).
+        $module = CourseModule::factory()->create(['course_id' => $course->id, 'title' => "{$label} Module {$marker}"]);
+        $lesson = Lesson::factory()->create([
+            'course_module_id' => $module->id,
+            'title' => "{$label} Lesson {$marker}",
+            'body' => "{$label} lesson body {$marker}",
+            'instructor_guidance' => "{$label} guidance {$marker}",
+        ]);
         $program = Program::factory()->create([
             'organization_id' => $organization->id,
             'title' => "{$label} Program {$marker}",
@@ -90,6 +100,8 @@ function twoOrganizations(): array
             'organization' => $organization,
             'category' => $category,
             'course' => $course,
+            'module' => $module,
+            'lesson' => $lesson,
             'program' => $program,
             'file' => $file,
             ...$people,
@@ -149,6 +161,8 @@ function routeParameterFixtures(): array
         'supportGrant' => fn (array $side): string => $side['supportGrant']->public_id,
         'course' => fn (array $side): string => $side['course']->public_id,
         'category' => fn (array $side): string => $side['category']->public_id,
+        'module' => fn (array $side): string => $side['module']->public_id,
+        'lesson' => fn (array $side): string => $side['lesson']->public_id,
         'program' => fn (array $side): string => $side['program']->public_id,
         // A catalogue key: the same value on both sides.
         'feature' => fn (array $side): string => Feature::DirectMessaging->value,

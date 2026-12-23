@@ -206,7 +206,11 @@ it('gives the demo organization sample courses and a program, once however often
         ->and($rows('course_prerequisites')->count())->toBe(1)
         ->and($rows('programs')->pluck('code')->all())->toBe(['CW-1'])
         ->and($rows('program_courses')->orderBy('position')->pluck('required')->map(fn ($required) => (bool) $required)->all())->toBe([true, true, false])
-        ->and($rows('program_outcomes')->count())->toBe(1);
+        ->and($rows('program_outcomes')->count())->toBe(1)
+        // Five modules and thirteen lessons across the three courses, once.
+        ->and($rows('course_modules')->count())->toBe(5)
+        ->and($rows('lessons')->count())->toBe(13)
+        ->and($rows('lessons')->where('type', 'external_link')->value('url'))->toBe('https://example.com/welding-safety');
 
     // The demo teacher owns the welding courses and can open them.
     $teacher = User::query()->where('name', 'Demo Teacher')->firstOrFail();

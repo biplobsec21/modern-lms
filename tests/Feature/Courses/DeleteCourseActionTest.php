@@ -11,6 +11,8 @@ use App\Actions\Courses\DeleteCourse;
 use App\Domain\Courses\CourseInUse;
 use App\Enums\AuditAction;
 use App\Models\Course;
+use App\Models\CourseModule;
+use App\Models\Lesson;
 use App\Models\Program;
 use App\Models\ProgramCourse;
 use Illuminate\Support\Facades\DB;
@@ -79,4 +81,15 @@ it('refuses while a program contains it, and names the program', function () {
 
     expect(DB::table('courses')->where('id', $this->basics->id)->exists())->toBeTrue()
         ->and(auditEntries($this->organization, AuditAction::CourseDeleted))->toHaveCount(0);
+});
+
+it('deletes the course\'s modules and lessons with it', function () {
+    $module = CourseModule::factory()->create(['course_id' => $this->basics->id]);
+    Lesson::factory()->count(2)->create(['course_module_id' => $module->id]);
+
+    deleteCourse($this->basics);
+
+    expect(DB::table('courses')->where('id', $this->basics->id)->exists())->toBeFalse()
+        ->and(DB::table('course_modules')->count())->toBe(0)
+        ->and(DB::table('lessons')->count())->toBe(0);
 });

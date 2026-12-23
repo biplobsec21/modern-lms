@@ -45,7 +45,8 @@ it('keeps the curriculum out of a support visit', function () {
 it('files every curriculum action in the organization\'s history', function () {
     $actions = AuditActionGroup::Curriculum->actions();
 
-    expect($actions)->toHaveCount(9)
+    // Nine for courses, categories and programs; seven for the outline.
+    expect($actions)->toHaveCount(16)
         ->and(AuditActionGroup::forOrganizations())->toContain(AuditActionGroup::Curriculum);
 
     foreach ($actions as $action) {

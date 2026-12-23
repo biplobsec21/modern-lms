@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Models;
+
+use App\Concerns\HasPublicId;
+use App\Enums\LessonType;
+use App\Support\Tenancy\BelongsToOrganization;
+use Database\Factories\LessonFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * A lesson in a module of a course (CRS-04 to CRS-06). Its module always
+ * belongs to its course: the database refuses anything else.
+ *
+ * @property int $id
+ * @property string $public_id
+ * @property int $organization_id
+ * @property int $course_id
+ * @property int $course_module_id
+ * @property int $position
+ * @property string $title
+ * @property LessonType $type
+ * @property int|null $estimated_minutes
+ * @property list<string>|null $objectives
+ * @property string|null $body
+ * @property string|null $instructor_guidance
+ * @property string|null $url
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Course $course
+ * @property-read CourseModule $module
+ */
+#[Fillable(['organization_id', 'course_id', 'course_module_id', 'position', 'title', 'type', 'estimated_minutes', 'objectives', 'body', 'instructor_guidance', 'url'])]
+class Lesson extends Model
+{
+    /** @use HasFactory<LessonFactory> */
+    use BelongsToOrganization, HasFactory, HasPublicId;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => LessonType::class,
+            'position' => 'integer',
+            'estimated_minutes' => 'integer',
+            'objectives' => 'array',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
+    /**
+     * @return BelongsTo<Course, $this>
+     */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * @return BelongsTo<CourseModule, $this>
+     */
+    public function module(): BelongsTo
+    {
+        return $this->belongsTo(CourseModule::class, 'course_module_id');
+    }
+}

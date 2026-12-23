@@ -10,15 +10,45 @@ import { useTranslation } from '@/hooks/use-translation';
 /** One learning outcome. `id` is null until the server has stored it. */
 export type OutcomeItem = { id: string | null; statement: string };
 
+/**
+ * The editor's wording, already translated. Numbers arrive formatted for the
+ * active language. The default speaks of outcomes; a list of something else
+ * (a lesson's objectives) replaces all of it.
+ */
+export type OutcomeListLabels = {
+    /** Label of a row's input: "Outcome 2". */
+    item: (number: string) => string;
+    /** The add button. */
+    add: string;
+    /** Shown while the list is empty. */
+    empty: string;
+    /** Shown next to the add button once the list is full. */
+    limit: (max: string) => string;
+    /** Accessible names of a row's buttons. */
+    moveUp: (number: string) => string;
+    moveDown: (number: string) => string;
+    remove: (number: string) => string;
+    /** Announced after a move and after a removal. */
+    moved: (position: string, total: string) => string;
+    removed: (number: string) => string;
+};
+
 export type OutcomeListEditorProps = {
     value: OutcomeItem[];
     onChange: (items: OutcomeItem[]) => void;
-    /** The form's validation errors; rows read `<name>.N.statement`. */
+    /** The form's validation errors; rows read `<name>.N<fieldSuffix>`. */
     errors?: Record<string, string | undefined>;
     /** Most outcomes allowed. */
     max?: number;
     /** Field name, which is also the prefix of the error keys. */
     name?: string;
+    /**
+     * What follows `<name>.N` in a row's input name and error key. Pass an
+     * empty string for a list of plain strings, whose errors are `<name>.N`.
+     */
+    fieldSuffix?: string;
+    /** Wording that replaces the default; what is left out keeps it. */
+    labels?: Partial<OutcomeListLabels>;
 };
 
 type RowAction = 'up' | 'down' | 'remove' | 'statement';
@@ -32,6 +62,9 @@ type RowAction = 'up' | 'down' | 'remove' | 'statement';
  * The inputs are named `<name>.N.statement` (and `<name>.N.id` for a stored
  * outcome), which an Inertia `<Form>` reads as a list and `focusFirstError`
  * finds by error key. A form that sends `value` itself is not affected.
+ *
+ * The same editor serves any ordered list of short statements: `labels`
+ * replaces the wording and `fieldSuffix` the `.statement` part of the names.
  */
 export function OutcomeListEditor({
     value,
@@ -39,9 +72,28 @@ export function OutcomeListEditor({
     errors = {},
     max = 30,
     name = 'outcomes',
+    fieldSuffix = '.statement',
+    labels,
 }: OutcomeListEditorProps) {
     const { t, locale } = useTranslation();
     const format = new Intl.NumberFormat(locale);
+    const text: OutcomeListLabels = {
+        item: (number) => t('Outcome :number', { number }),
+        add: t('Add outcome'),
+        empty: t('No outcomes yet.'),
+        limit: (max) =>
+            t('You have reached the limit of :max outcomes.', { max }),
+        moveUp: (number) => t('Move outcome :number up', { number }),
+        moveDown: (number) => t('Move outcome :number down', { number }),
+        remove: (number) => t('Remove outcome :number', { number }),
+        moved: (position, total) =>
+            t('Outcome moved to position :position of :total.', {
+                position,
+                total,
+            }),
+        removed: (number) => t('Outcome :number removed.', { number }),
+        ...labels,
+    };
     const baseId = useId();
     const [announcement, setAnnouncement] = useState('');
     const focusAfterRender = useRef<string | null>(null);
@@ -89,10 +141,7 @@ export function OutcomeListEditor({
             atEnd ? opposite : direction,
         );
         setAnnouncement(
-            t('Outcome moved to position :position of :total.', {
-                position: format.format(target + 1),
-                total: format.format(items.length),
-            }),
+            text.moved(format.format(target + 1), format.format(items.length)),
         );
         onChange(items);
     };
@@ -104,11 +153,7 @@ export function OutcomeListEditor({
             items.length === 0
                 ? addId
                 : controlId(Math.min(index, items.length - 1), 'remove');
-        setAnnouncement(
-            t('Outcome :number removed.', {
-                number: format.format(index + 1),
-            }),
-        );
+        setAnnouncement(text.removed(format.format(index + 1)));
         onChange(items);
     };
 
@@ -125,13 +170,12 @@ export function OutcomeListEditor({
     return (
         <div data-slot="outcome-list-editor" className="grid gap-3">
             {value.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                    {t('No outcomes yet.')}
-                </p>
+                <p className="text-sm text-muted-foreground">{text.empty}</p>
             ) : (
                 <ol className="grid gap-3">
                     {value.map((item, index) => {
                         const number = format.format(index + 1);
+                        const fieldName = `${name}.${index}${fieldSuffix}`;
 
                         return (
                             <li key={index} data-test="outcome-row">
@@ -144,19 +188,16 @@ export function OutcomeListEditor({
                                 ) : null}
                                 <Field
                                     id={controlId(index, 'statement')}
-                                    name={`${name}.${index}.statement`}
-                                    label={t('Outcome :number', { number })}
-                                    error={errors[`${name}.${index}.statement`]}
+                                    name={fieldName}
+                                    label={text.item(number)}
+                                    error={errors[fieldName]}
                                     labelAction={
                                         <div className="flex items-center gap-0.5">
                                             <IconButton
                                                 type="button"
                                                 id={controlId(index, 'up')}
                                                 icon={ArrowUp}
-                                                label={t(
-                                                    'Move outcome :number up',
-                                                    { number },
-                                                )}
+                                                label={text.moveUp(number)}
                                                 disabled={index === 0}
                                                 onClick={() =>
                                                     move(index, 'up')
@@ -166,10 +207,7 @@ export function OutcomeListEditor({
                                                 type="button"
                                                 id={controlId(index, 'down')}
                                                 icon={ArrowDown}
-                                                label={t(
-                                                    'Move outcome :number down',
-                                                    { number },
-                                                )}
+                                                label={text.moveDown(number)}
                                                 disabled={
                                                     index === value.length - 1
                                                 }
@@ -181,10 +219,7 @@ export function OutcomeListEditor({
                                                 type="button"
                                                 id={controlId(index, 'remove')}
                                                 icon={X}
-                                                label={t(
-                                                    'Remove outcome :number',
-                                                    { number },
-                                                )}
+                                                label={text.remove(number)}
                                                 onClick={() => remove(index)}
                                             />
                                         </div>
@@ -217,13 +252,11 @@ export function OutcomeListEditor({
                     onClick={add}
                 >
                     <Plus aria-hidden="true" />
-                    {t('Add outcome')}
+                    {text.add}
                 </Button>
                 {full ? (
                     <p className="text-xs text-muted-foreground">
-                        {t('You have reached the limit of :max outcomes.', {
-                            max: format.format(max),
-                        })}
+                        {text.limit(format.format(max))}
                     </p>
                 ) : null}
             </div>

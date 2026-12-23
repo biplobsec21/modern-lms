@@ -42,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Course> $requiredBy
  * @property-read Collection<int, User> $instructors
  * @property-read Collection<int, Program> $programs
+ * @property-read Collection<int, CourseModule> $modules
+ * @property-read Collection<int, Lesson> $lessons
  */
 #[Fillable(['organization_id', 'title', 'code', 'description', 'level', 'language', 'duration_minutes', 'status', 'course_category_id', 'owner_id'])]
 class Course extends Model
@@ -130,6 +132,26 @@ class Course extends Model
     public function instructors(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'course_instructors')->orderBy('users.name');
+    }
+
+    /**
+     * The course's modules in their set order (CRS-04).
+     *
+     * @return HasMany<CourseModule, $this>
+     */
+    public function modules(): HasMany
+    {
+        return $this->hasMany(CourseModule::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Every lesson of the course, whatever its module.
+     *
+     * @return HasMany<Lesson, $this>
+     */
+    public function lessons(): HasMany
+    {
+        return $this->hasMany(Lesson::class);
     }
 
     /**

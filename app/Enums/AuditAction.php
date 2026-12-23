@@ -39,6 +39,15 @@ enum AuditAction: string
     case ProgramUpdated = 'program.updated';
     case ProgramDeleted = 'program.deleted';
 
+    // The inside of a course: modules, lessons and their order (CRS-04 to CRS-06).
+    case CourseModuleCreated = 'course_module.created';
+    case CourseModuleUpdated = 'course_module.updated';
+    case CourseModuleDeleted = 'course_module.deleted';
+    case LessonCreated = 'lesson.created';
+    case LessonUpdated = 'lesson.updated';
+    case LessonDeleted = 'lesson.deleted';
+    case CourseOutlineReordered = 'course.outline_reordered';
+
     case FileInfected = 'file.infected';
     case FileRejected = 'file.rejected';
 
@@ -117,7 +126,10 @@ enum AuditAction: string
             self::FeatureChanged => AuditActionGroup::Features,
             self::CourseCreated, self::CourseUpdated, self::CourseDeleted,
             self::CourseCategoryCreated, self::CourseCategoryRenamed, self::CourseCategoryDeleted,
-            self::ProgramCreated, self::ProgramUpdated, self::ProgramDeleted => AuditActionGroup::Curriculum,
+            self::ProgramCreated, self::ProgramUpdated, self::ProgramDeleted,
+            self::CourseModuleCreated, self::CourseModuleUpdated, self::CourseModuleDeleted,
+            self::LessonCreated, self::LessonUpdated, self::LessonDeleted,
+            self::CourseOutlineReordered => AuditActionGroup::Curriculum,
             self::FileInfected, self::FileRejected => AuditActionGroup::Files,
             self::MemberRoleChanged, self::MemberRemoved, self::MemberJoined, self::MemberSuspended, self::MemberReinstated => AuditActionGroup::Membership,
             self::InvitationCreated, self::InvitationResent, self::InvitationCancelled, self::InvitationAccepted, self::InvitationDeclined => AuditActionGroup::Invitation,
@@ -193,6 +205,13 @@ enum AuditAction: string
             self::ProgramCreated => 'Program created',
             self::ProgramUpdated => 'Program updated',
             self::ProgramDeleted => 'Program deleted',
+            self::CourseModuleCreated => 'Module created',
+            self::CourseModuleUpdated => 'Module updated',
+            self::CourseModuleDeleted => 'Module deleted',
+            self::LessonCreated => 'Lesson created',
+            self::LessonUpdated => 'Lesson updated',
+            self::LessonDeleted => 'Lesson deleted',
+            self::CourseOutlineReordered => 'Course outline reordered',
             self::FileInfected => 'Uploaded file found infected',
             self::FileRejected => 'Uploaded file rejected',
             self::MemberRoleChanged => 'Member role changed',

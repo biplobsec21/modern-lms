@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Requests\CourseOutline;
+
+use App\Actions\CourseOutline\LessonData;
+use App\Domain\Courses\InvalidLessonLink;
+use App\Domain\Courses\OutlineRules;
+use App\Enums\LessonType;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * A lesson's fields (CRS-05, CRS-06). Shape and length are checked here for
+ * field errors; the Action checks the limits and the address again.
+ */
+class SaveLessonRequest extends FormRequest
+{
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:150'],
+            'type' => ['required', 'string', Rule::enum(LessonType::class)],
+            'estimated_minutes' => ['nullable', 'integer', 'min:1', 'max:6000'],
+            'objectives' => ['array', 'max:'.OutlineRules::MAX_OBJECTIVES],
+            'objectives.*' => ['required', 'string', 'max:'.OutlineRules::MAX_OBJECTIVE_LENGTH],
+            'body' => ['nullable', 'string', 'max:20000'],
+            'instructor_guidance' => ['nullable', 'string', 'max:5000'],
+            'url' => [
+                Rule::requiredIf(fn (): bool => $this->input('type') === LessonType::ExternalLink->value),
+                'nullable', 'string', 'max:2048', 'regex:#^https?://#i', 'url',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $link = __(InvalidLessonLink::make()->getMessage());
+
+        return ['url.required' => $link, 'url.regex' => $link, 'url.url' => $link];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'estimated_minutes' => __('estimated time'),
+            'objectives.*' => __('objective'),
+            'url' => __('web address'),
+        ];
+    }
+
+    public function toData(): LessonData
+    {
+        return new LessonData(
+            title: $this->string('title')->squish()->toString(),
+            type: LessonType::from($this->string('type')->toString()),
+            estimatedMinutes: $this->filled('estimated_minutes') ? $this->integer('estimated_minutes') : null,
+            objectives: array_values(array_map(strval(...), (array) $this->input('objectives', []))),
+            body: $this->filled('body') ? $this->string('body')->toString() : null,
+            instructorGuidance: $this->filled('instructor_guidance') ? $this->string('instructor_guidance')->toString() : null,
+            url: $this->filled('url') ? $this->string('url')->trim()->toString() : null,
+        );
+    }
+}

@@ -80,6 +80,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_categories')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
         DB::table('programs')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'electives_required'])->map(fn ($row) => (array) $row)->all(),
         DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
     ]);
 
     foreach (organizationRoutes(routeParameterFixtures()) as ['method' => $method, 'route' => $route]) {
@@ -91,6 +93,8 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
             'enabled' => false,
             'title' => 'Taken over', 'code' => 'TAKEN', 'language' => 'en', 'sequencing' => 'in_order', 'electives_required' => 0,
             'courses' => [['id' => $b['course']->public_id, 'required' => false]],
+            'type' => 'reading', 'body' => 'Taken over', 'summary' => 'Taken over',
+            'order' => [['module' => $a['module']->public_id, 'lessons' => []]],
         ]);
     }
 
@@ -111,5 +115,7 @@ it('changes nothing in organization A when B\'s owner sweeps its routes', functi
         DB::table('course_categories')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'name'])->map(fn ($row) => (array) $row)->all(),
         DB::table('programs')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'title', 'code', 'electives_required'])->map(fn ($row) => (array) $row)->all(),
         DB::table('program_courses')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'program_id', 'course_id', 'position', 'required'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('course_modules')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_id', 'position', 'title'])->map(fn ($row) => (array) $row)->all(),
+        DB::table('lessons')->where('organization_id', $a['organization']->id)->orderBy('id')->get(['id', 'course_module_id', 'position', 'title', 'type', 'body'])->map(fn ($row) => (array) $row)->all(),
     ]))->toBe($before);
 });
